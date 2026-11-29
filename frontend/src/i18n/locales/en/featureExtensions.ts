@@ -1,7 +1,7 @@
 export default {
   featureExtensions: {
-    "probesEnabled": "Enable V1 active probes with V3",
-    "probesHint": "Probe observations contribute to V3 status. Users continue to see V3.",
+    "probesEnabled": "Enable active probes",
+    "probesHint": "Probes each monitor on a schedule; results appear only in the admin channel monitor. The user-facing service status uses real user requests only.",
     "purchaseSettings": "Third-party redeem code purchase",
     "purchaseSettingsHint": "Configure the purchase card. The built-in payment switch still controls access to recharge/subscription.",
     "purchaseEnabled": "Enable third-party purchase",

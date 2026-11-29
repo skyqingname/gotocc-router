@@ -6843,11 +6843,11 @@
             </div>
 
             <div v-if="form.channel_monitor_enabled" class="space-y-5">
-              <div v-if="form.channel_monitor_mode === 'v3'" class="flex items-center justify-between gap-4">
+              <div class="flex items-center justify-between gap-4">
                 <div><label class="input-label">{{ t('featureExtensions.probesEnabled') }}</label><p class="text-xs surface-muted">{{ t('featureExtensions.probesHint') }}</p></div>
                 <Toggle v-model="form.channel_monitor_v1_enabled" />
               </div>
-              <div v-if="form.channel_monitor_mode === 'v1'">
+              <div>
                 <label class="input-label">
                   {{ t('admin.settings.features.channelMonitor.defaultInterval') }}
                   <span class="text-red-500">*</span>

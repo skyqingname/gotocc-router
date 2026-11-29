@@ -1,7 +1,7 @@
 export default {
   featureExtensions: {
-    "probesEnabled": "V3 额外开启 V1 主动探测",
-    "probesHint": "探测结果纳入 V3 状态；用户仍只看到 V3。",
+    "probesEnabled": "开启主动探测",
+    "probesHint": "按监控项定时探测，结果只在管理端「渠道监控」里看；用户端「服务状态」只看真实用户请求，不受影响。",
     "purchaseSettings": "第三方兑换码购买",
     "purchaseSettingsHint": "配置购买入口；充值/订阅入口仍由内置支付开关控制。",
     "purchaseEnabled": "开启第三方购买入口",

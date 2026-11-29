@@ -38,7 +38,8 @@
         </div>
 
 
-        <div v-if="isAgent" class="affiliate-stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <!-- 在站长中心里嵌入时，邀请链接、返利统计和说明已在上方，这里只留转入余额、邀请记录这些上方没有的部分。 -->
+        <div v-if="isAgent && !embedded" class="affiliate-stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div class="card gc-stat p-5" :data-tip="t('affiliate.tips.rateTip')">
             <p class="flex items-center gap-1.5 text-sm surface-muted">
               <Icon name="dollar" size="sm" class="text-primary-500" />
@@ -66,8 +67,8 @@
           </div>
         </div>
 
-        <div class="affiliate-top-row">
-          <section class="card affiliate-invitation">
+        <div class="affiliate-top-row" :class="{ 'affiliate-top-row-single': embedded }">
+          <section v-if="!embedded" class="card affiliate-invitation">
             <h3 class="text-base font-semibold">{{ t('affiliate.title') }}</h3>
             <p class="mt-1 text-sm surface-muted">{{ t('affiliate.description') }}</p>
             <div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -112,7 +113,7 @@
           </section>
         </div>
 
-        <section class="affiliate-guide" :aria-label="t('affiliate.tips.title')">
+        <section v-if="!embedded" class="affiliate-guide" :aria-label="t('affiliate.tips.title')">
           <h3 class="mb-3 text-sm font-semibold">{{ t('affiliate.tips.title') }}</h3>
           <ul class="affiliate-guide-grid">
             <li v-for="(tip, index) in visibleAffiliateTips" :key="tip.body" class="card affiliate-guide-card">
@@ -185,6 +186,7 @@ import { useClipboard } from '@/composables/useClipboard'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { exactCredit } from '@/utils/consoleTips'
+import { mainSiteOrigin } from '@/utils/mainSiteOrigin'
 
 defineProps<{ embedded?: boolean }>()
 // 开通代理、转入余额之后通知站长中心刷新概览里的返利数字。
@@ -258,7 +260,7 @@ watch(inviteePageCount, count => {
 const inviteLink = computed(() => {
   if (!detail.value) return ''
   if (typeof window === 'undefined') return `/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
-  return `${window.location.origin}/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
+  return `${mainSiteOrigin()}/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
 })
 
 const formattedRebateRates = computed(() =>
@@ -326,6 +328,7 @@ onMounted(() => {
 <style scoped>
 .affiliate-workspace { display: flex; flex-direction: column; gap: var(--shell-zone-gap); min-width: 0; }
 .affiliate-top-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.affiliate-top-row-single { grid-template-columns: minmax(0, 1fr); }
 .affiliate-top-row > .card { min-width: 0; min-height: 190px; padding: 20px 24px; border-radius: var(--surface-radius); }
 .affiliate-transfer { display: flex; flex-direction: column; justify-content: center; }
 .affiliate-transfer-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-top: 14px; }

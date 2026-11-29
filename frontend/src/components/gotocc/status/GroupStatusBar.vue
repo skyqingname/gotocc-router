@@ -23,19 +23,19 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { StatusBucket } from '@/api/serviceStatus'
-import { getLocale } from '@/i18n'
 
 // 近 24 小时的状态条：每小时一格（格数和每格时长来自根目录 service-status.json），按该小时的成功率着色，没请求的格子灰色；最后一格是当前这一小时。
 // 时刻按站点时区显示，和格子的整点对齐。
 const props = defineProps<{ buckets: StatusBucket[]; timezone: string }>()
-const { t } = useI18n()
-const clock = computed(() => new Intl.DateTimeFormat(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: props.timezone }))
-const percent = new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 })
+// 时刻和百分比的格式跟着界面语言切换。
+const { t, locale } = useI18n()
+const clock = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: props.timezone }))
+const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
 
 function tipOf(bucket: StatusBucket, now: boolean): string {
   const range = `${clock.value.format(new Date(bucket.start))}–${clock.value.format(new Date(bucket.end))}${now ? t('serviceStatus.tips.bucketNow') : ''}`
   if (!bucket.total) return t('serviceStatus.tips.bucketIdle', { range })
-  return t('serviceStatus.tips.bucket', { range, total: bucket.total, rate: percent.format(bucket.success / bucket.total) })
+  return t('serviceStatus.tips.bucket', { range, total: bucket.total, rate: percent.value.format(bucket.success / bucket.total) })
 }
 </script>
 

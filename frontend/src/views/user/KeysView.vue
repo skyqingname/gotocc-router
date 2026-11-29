@@ -933,7 +933,7 @@
     <KeyTestModal
       :show="showTestModal"
       :api-key="selectedTestKey"
-      :base-url="publicSettings?.api_base_url || ''"
+      :base-url="endpointBaseUrl"
       @close="closeTestModal"
     />
 
@@ -1866,9 +1866,18 @@ const tourSteps = computed<TourStep[]>(() => {
   ]
 })
 
+// 第 2 步导入 CC Switch：有密钥但没有能导入客户端的（停用、视频分组、团队密钥等）时，提示先建一把能用的并打开新建弹窗。
 const runOnboardingIntent = (intent: string) => {
   if (intent === 'create') showCreateModal.value = true
-  if (intent === 'ccswitch') openCcSwitch(clientConfigKeys.value[0])
+  if (intent === 'ccswitch') {
+    const first = clientConfigKeys.value[0]
+    if (first) {
+      openCcSwitch(first)
+    } else {
+      appStore.showInfo(t('consoleGuide.start.needClientKey'))
+      showCreateModal.value = true
+    }
+  }
 }
 
 const onTourFinish = () => {

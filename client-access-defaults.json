@@ -1,5 +1,7 @@
 {
   "openai_model": "gpt-6-astra",
   "grok_model": "grok-4.5",
+  "claude_model": "claude-sonnet-5-5",
+  "gemini_model": "gemini-3.8-flash",
   "openai_codex_client_tab": "codex-ws"
 }

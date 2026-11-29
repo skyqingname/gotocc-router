@@ -55,7 +55,7 @@
         </datalist>
         <div>
           <label class="input-label" for="ccs-model">{{ t('keyConsole.ccs.mainModel') }} <span class="text-red-500">*</span></label>
-          <input id="ccs-model" v-model="modelValues.model" type="text" class="input font-mono" :list="listId" :placeholder="t('keyConsole.ccs.modelPlaceholder')" autocomplete="off" data-test="ccs-model" />
+          <input id="ccs-model" v-model="modelValues.model" type="text" class="input font-mono" :list="listId" :placeholder="t('keyConsole.ccs.modelPlaceholder')" autocomplete="off" data-test="ccs-model" @input="modelTouched = true" />
         </div>
         <div v-if="extraFields.length" class="ccs-extra">
           <div v-for="field in extraFields" :key="field">
@@ -104,6 +104,7 @@ import {
   type CcSwitchModelField
 } from '@/utils/ccswitchImport'
 import type { ApiKey } from '@/types'
+import keyConsole from '../../../../key-console.json'
 
 const props = defineProps<{
   show: boolean
@@ -122,6 +123,7 @@ const listId = 'ccs-model-options'
 const appId = ref(apps[0].id)
 const name = ref('')
 const nameTouched = ref(false)
+const modelTouched = ref(false)
 const modelValues = reactive<Record<CcSwitchModelField, string>>({ model: '', haikuModel: '', sonnetModel: '', opusModel: '' })
 
 const app = computed(() => ccSwitchApp(appId.value))
@@ -131,9 +133,11 @@ const protocolIssue = computed(() => ccSwitchProtocolIssue(app.value.api_format,
 const endpoint = computed(() => ccSwitchEndpoint(app.value, props.baseUrl, platform.value))
 const ready = computed(() => name.value.trim() !== '' && modelValues.model.trim() !== '')
 
+// 主模型先填应用的默认模型，模型列表拉不到时也能直接导入；列表拉到了但没有默认模型时换成列表第一个。用户改过就不动。
 function preselectModel() {
+  if (modelTouched.value) return
   const preferred = defaultCcSwitchModel(appId.value)
-  if (!modelValues.model && preferred && models.value.includes(preferred)) modelValues.model = preferred
+  modelValues.model = models.value.length && !models.value.includes(preferred) ? models.value[0]! : preferred
 }
 
 function selectApp(id: string) {
@@ -141,6 +145,7 @@ function selectApp(id: string) {
   appId.value = id
   if (!nameTouched.value) name.value = app.value.default_name
   for (const field of Object.keys(modelValues) as CcSwitchModelField[]) modelValues[field] = ''
+  modelTouched.value = false
   preselectModel()
 }
 
@@ -159,6 +164,8 @@ watch(() => props.show, open => {
   name.value = app.value.default_name
   nameTouched.value = false
   for (const field of Object.keys(modelValues) as CcSwitchModelField[]) modelValues[field] = ''
+  modelTouched.value = false
+  preselectModel()
   void loadModels()
 }, { immediate: true })
 
@@ -173,12 +180,20 @@ function openCcSwitch() {
     apiKey: props.apiKey.key,
     models: modelValues
   })
+  // 拉起客户端时页面会失焦或被切到后台：在 launch_detect_ms（根目录 key-console.json）内看到才算拉起，
+  // 这时才记为「导入 CC Switch」完成；一直没有就提示没检测到 CC Switch。
+  let launched = false
+  const onBlur = () => { launched = true }
+  const onVisibility = () => { if (document.visibilityState === 'hidden') launched = true }
+  window.addEventListener('blur', onBlur)
+  document.addEventListener('visibilitychange', onVisibility)
   window.open(deeplink, '_self')
-  markCcSwitchImported()
-  // Still focused shortly after means no protocol handler took the link.
-  setTimeout(() => {
-    if (document.hasFocus()) appStore.showError(t('keys.ccSwitchNotInstalled'))
-  }, 100)
+  window.setTimeout(() => {
+    window.removeEventListener('blur', onBlur)
+    document.removeEventListener('visibilitychange', onVisibility)
+    if (launched) markCcSwitchImported()
+    else appStore.showError(t('keys.ccSwitchNotInstalled'))
+  }, keyConsole.ccswitch.launch_detect_ms)
   emit('close')
 }
 </script>

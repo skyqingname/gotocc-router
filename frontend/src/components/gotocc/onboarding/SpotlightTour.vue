@@ -103,11 +103,16 @@ async function show(step: number) {
   index.value = step
   const { target: selector, enter } = props.steps[step]
   if (enter) enter()
-  // 目标可能随弹窗打开才出现：逐帧等到它可见。
+  // 目标可能随弹窗打开才出现：逐帧等它可见，最多等 target_wait_ms（根目录 console-guide.json），到时跳到下一步或结束。
+  const deadline = performance.now() + config.target_wait_ms
   let element = visibleMatch(selector)
   while (!element) {
     await new Promise(resolve => requestAnimationFrame(resolve))
     if (current !== token) return
+    if (performance.now() > deadline) {
+      next()
+      return
+    }
     element = visibleMatch(selector)
   }
   target = element

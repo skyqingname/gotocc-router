@@ -15,7 +15,7 @@
       <template #footer>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary" @click="open = false">{{ t('common.close') }}</button>
-          <button type="button" class="btn btn-primary" @click="goToChannels">{{ t('billingRates.viewAvailableChannels') }}</button>
+          <button type="button" class="btn btn-primary" @click="goToServiceStatus">{{ t('billingRates.viewServiceStatus') }}</button>
         </div>
       </template>
     </BaseDialog>
@@ -39,8 +39,8 @@ defineProps<{ catalog?: SaleModelCatalog; dialog?: boolean }>()
 const { t } = useI18n()
 const router = useRouter()
 const open = ref(false)
-function goToChannels() {
+function goToServiceStatus() {
   open.value = false
-  void router.push('/available-channels')
+  void router.push('/monitor')
 }
 </script>

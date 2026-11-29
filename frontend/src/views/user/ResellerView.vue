@@ -10,7 +10,7 @@
         <div v-if="balanceEmpty" role="alert" class="hub-alert">
           <Icon name="exclamationTriangle" size="md" class="shrink-0" />
           <span class="min-w-0 flex-1">{{ tr('你的平台余额已用完：客户的请求会因站长余额不足而失败。', 'Your platform balance is used up: customer requests will fail until you top up.') }}</span>
-          <RouterLink to="/wallet" class="btn btn-primary btn-sm">{{ tr('去充值', 'Top up') }}</RouterLink>
+          <RouterLink :to="rechargePath(app.cachedPublicSettings)" class="btn btn-primary btn-sm">{{ tr('去充值', 'Top up') }}</RouterLink>
         </div>
         <!-- 两种赚钱方式，各用各的邀请链接 -->
         <p class="hub-lead">
@@ -65,7 +65,7 @@
 
         <!-- 概览：返利和客户经营分两组 -->
         <section class="hub-overview" :aria-label="tr('概览', 'Overview')">
-          <div v-if="affiliateOn && affiliate" class="hub-group">
+          <div v-if="affiliateOn && affiliate && isAgent" class="hub-group">
             <h3 class="hub-group-title">{{ tr('邀请返利', 'Referral rebates') }}</h3>
             <div class="hub-tiles hub-tiles-3">
               <div v-for="tile in affiliateTiles" :key="tile.key" class="card gc-stat hub-tile" :data-tip="tile.tip">
@@ -87,7 +87,7 @@
           </div>
         </section>
 
-        <WorkspaceTabs v-if="tabs.length > 1" v-model="tab" class="hub-tabs" :tabs="tabs" :label="tr('站长中心', 'Reseller center')" />
+        <WorkspaceTabs v-if="tabs.length > 1" :model-value="tab!" class="hub-tabs" @update:model-value="tab = $event" :tabs="tabs" :label="tr('站长中心', 'Reseller center')" />
         <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
 
         <div :key="tab" class="gc-reveal">
@@ -192,7 +192,7 @@
 
           <CustomerContactSettings v-else-if="tab === 'contact' && overview" :profile="overview.profile" @updated="updateProfile" />
           <ResellerAnnouncements v-else-if="tab === 'announcements' && overview" :profile="overview.profile" @updated="updateProfile" />
-          <AffiliateView v-else-if="tab === 'affiliate'" embedded @changed="loadAffiliate" />
+          <AffiliateView v-else-if="tab === 'affiliate'" :key="affiliateVersion" embedded @changed="onAffiliateChanged" />
         </div>
       </template>
     </div>
@@ -238,6 +238,8 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useClipboard } from '@/composables/useClipboard'
+import { rechargePath } from '@/router/walletRedirect'
+import { mainSiteOrigin } from '@/utils/mainSiteOrigin'
 import defaults from '../../../../reseller-defaults.json'
 import consoleGuide from '../../../../console-guide.json'
 
@@ -249,7 +251,7 @@ const resellerAccess = useResellerAccess(); const { copyToClipboard } = useClipb
 const loading = ref(true); const saving = ref(false); const error = ref(''); const dialogError = ref('')
 const initialCredit = ref(defaults.default_initial_credit); const initialSaving = ref(false)
 const overview = ref<ResellerOverview>(); const customers = ref<ResellerPage<ResellerCustomer>>(); const earnings = ref<ResellerPage<ResellerEarning>>(); const pricing = ref<ResellerPrices>()
-const affiliate = ref<UserAffiliateDetail>(); const agent = ref<AgentProfile>(); const affiliateError = ref(''); const applyingAgent = ref(false)
+const affiliate = ref<UserAffiliateDetail>(); const agent = ref<AgentProfile>(); const affiliateVersion = ref(0); const affiliateError = ref(''); const applyingAgent = ref(false)
 const search = ref(''); const customerPage = ref(1); const earningsPage = ref(1)
 const pricingOpen = ref(false); const priceCustomer = ref<ResellerCustomer|null>(null); const overallInput = ref(''); const groupInputs = ref<Record<number,string>>({})
 const workspaceOpen = ref(false); const workspaceCustomer = ref<ResellerCustomer|null>(null); const creditCustomer = ref<ResellerCustomer|null>(null)
@@ -268,8 +270,9 @@ const tabs = computed(() => [
   ] : []),
   ...(affiliateOn.value ? [{ value: 'affiliate' as HubTab, label: tr('邀请返利', 'Referral rebates'), tip: tr('邀请记录、返利比例和转入余额', 'Invitees, rebate rates and balance transfer') }] : []),
 ])
-const tab = computed<HubTab>({
-  get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? tabs.value[0]!.value,
+const tab = computed<HubTab | undefined>({
+  // 选项卡全部不可用时没有选中项，下方什么都不显示。
+  get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? tabs.value[0]?.value,
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
 
@@ -278,7 +281,7 @@ const date = (v: string) => new Date(v).toLocaleString(locale.value)
 const baseRate = (g: ResellerGroup) => g.platform === 'video' && g.video_independent ? g.video_multiplier : g.base_multiplier
 const inviteLink = computed(() => overview.value?.invitation_url ?? '')
 const customerSite = computed(() => inviteLink.value ? new URL(inviteLink.value).host : '')
-const affiliateLink = computed(() => affiliate.value ? `${window.location.origin}/register?invitation_code=${encodeURIComponent(affiliate.value.aff_code)}` : '')
+const affiliateLink = computed(() => affiliate.value ? `${mainSiteOrigin()}/register?invitation_code=${encodeURIComponent(affiliate.value.aff_code)}` : '')
 const rebateRates = computed(() => affiliate.value?.rebate_rates_percent.map(rate => `${Number(rate.toFixed(2))}%`).join(' / ') ?? '')
 const defaultMultiplier = computed(() => pricing.value?.default_multiplier ?? overview.value?.profile.default_multiplier ?? defaults.default_multiplier)
 const balanceEmpty = computed(() => !!overview.value && overview.value.summary.customer_count > 0 && overview.value.limits.balance <= 0)
@@ -334,6 +337,10 @@ async function refreshCustomerData() { await Promise.all([loadCustomers(), loadE
 function updateProfile(profile: ResellerProfile) { if (overview.value) overview.value.profile = profile }
 
 async function loadReseller() { overview.value = await resellerAPI.overview(); initialCredit.value = overview.value.profile.initial_credit; await Promise.all([loadCustomers(), loadEarnings(), loadPrices()]) }
+// 下方「邀请返利」选项卡开通代理或转入余额后：刷新上方的返利数字，站长再刷新平台余额和余额告警。
+async function onAffiliateChanged() {
+  await Promise.all([loadAffiliate(), resellerOn.value ? resellerAPI.overview().then(value => { overview.value = value }) : undefined])
+}
 async function loadAffiliate() {
   affiliateError.value = ''
   try { [affiliate.value, agent.value] = await Promise.all([userAPI.getAffiliateDetail(), userAPI.getAgentProfile()]) }
@@ -365,7 +372,7 @@ async function copyInvite() { if (await copyToClipboard(inviteLink.value, tr('�
 async function copyAffiliateLink() { if (await copyToClipboard(affiliateLink.value, tr('主站邀请链接已复制', 'Main-site link copied'))) markCopied('affiliate') }
 async function applyAgent() {
   applyingAgent.value = true
-  try { agent.value = await userAPI.applyForAgent(); await loadAffiliate(); app.showSuccess(tr('已开通代理，之后的充值开始计返利', 'You are now an agent; later top-ups earn rebates')) }
+  try { agent.value = await userAPI.applyForAgent(); await loadAffiliate(); affiliateVersion.value += 1; app.showSuccess(tr('已开通代理，之后的充值开始计返利', 'You are now an agent; later top-ups earn rebates')) }
   catch (e) { app.showError(extractApiErrorMessage(e, tr('开通代理失败', 'Could not enable agent'))) }
   finally { applyingAgent.value = false }
 }

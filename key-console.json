@@ -22,10 +22,16 @@
       "gemini": "gemini",
       "grok": "grokbuild"
     },
+    "default_model_by_format": {
+      "anthropic": "claude_model",
+      "openai_responses": "openai_model",
+      "openai_chat": "openai_model",
+      "gemini_native": "gemini_model"
+    },
     "default_model_by_app": {
-      "codex": "openai_model",
       "grokbuild": "grok_model"
     },
+    "launch_detect_ms": 1500,
     "apps": [
       { "id": "claude", "label": "Claude Code", "default_name": "My Claude", "api_format": "anthropic", "endpoint": "root", "icon": "anthropic", "model_fields": ["model", "haikuModel", "sonnetModel", "opusModel"] },
       { "id": "codex", "label": "Codex", "default_name": "My Codex", "api_format": "openai_responses", "endpoint": "v1", "icon": "openai", "model_fields": ["model"] },

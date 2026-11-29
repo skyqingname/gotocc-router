@@ -38,7 +38,7 @@ let flashTimer = 0
 let closedAt = Number.NEGATIVE_INFINITY
 let pressed: Element | null = null
 let titleObserver: MutationObserver | undefined
-let removalObserver: MutationObserver | undefined
+let removalObserver: IntersectionObserver | undefined
 let hoverCapable: MediaQueryList
 
 function iconOnly(element: Element) {
@@ -119,7 +119,7 @@ function claim(candidate: Candidate) {
     }
     titleObserver?.observe(owner, { attributes: true, attributeFilter: ['title'] })
   }
-  removalObserver?.observe(document.body, { childList: true, subtree: true })
+  removalObserver?.observe(owner)
 }
 
 function present(kind: 'delayed' | 'instant' | 'slide') {
@@ -241,6 +241,8 @@ onMounted(() => {
     titleObserver?.disconnect()
     owner.setAttribute('title', '')
     titleObserver?.observe(owner, { attributes: true, attributeFilter: ['title'] })
+    // data-tip 优先于 title：触点写了 data-tip 时，title 变化只清掉原生提示，不改气泡文字。
+    if (owner.getAttribute('data-tip')?.trim()) return
     if (!title?.trim()) return dismiss()
     text.value = title
     if (addedLabel) {
@@ -249,7 +251,10 @@ onMounted(() => {
     }
     void nextTick(place)
   })
-  removalObserver = new MutationObserver(() => { if (owner && !owner.isConnected) release() })
+  // 只盯当前触点：它被移出页面、隐藏或滚出视口时收起（IntersectionObserver 对移除的元素报告不相交）。
+  removalObserver = new IntersectionObserver((entries) => {
+    if (entries.some(entry => entry.target === owner && !entry.isIntersecting)) release()
+  })
   document.addEventListener('pointerover', onOver, true)
   document.addEventListener('pointerout', onOut, true)
   document.addEventListener('pointerdown', onPress, true)
