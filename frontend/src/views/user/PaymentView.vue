@@ -244,7 +244,7 @@
             </span>
             <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
           </button>
-          <button class="btn btn-secondary w-full" @click="selectedPlan = null">{{ t('common.cancel') }}</button>
+          <button class="btn btn-secondary w-full" @click="cancelPlan">{{ t('common.cancel') }}</button>
         </div>
       </template>
     </div>
@@ -323,6 +323,7 @@ import { planValiditySuffix as validitySuffixOf } from '@/components/payment/val
 import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSelector.vue'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
+import { walletPathForOrder } from '@/router/walletRedirect'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -470,7 +471,7 @@ function buildWechatOAuthAuthorizeUrl(
 
   try {
     const targetUrl = new URL(normalizedUrl, window.location.origin)
-    const redirectPath = targetUrl.searchParams.get('redirect') || '/purchase'
+    const redirectPath = targetUrl.searchParams.get('redirect') || walletPathForOrder(context.orderType)
     const redirectUrl = new URL(redirectPath, window.location.origin)
     const paymentType = normalizeVisibleMethod(context.paymentType) || context.paymentType.trim() || 'wxpay'
 
@@ -499,7 +500,7 @@ function buildWechatOAuthAuthorizeUrl(
 function onPaymentDone() {
   const wasSubscription = paymentState.value.orderType === 'subscription'
   resetPayment()
-  selectedPlan.value = null
+  cancelPlan()
   emit('update:tab', wasSubscription || checkout.value.balance_disabled ? 'subscription' : 'recharge')
   if (wasSubscription) {
     subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
@@ -790,6 +791,18 @@ function selectPlanFromModal(plan: SubscriptionPlan) {
 function closeRenewalModal() {
   showRenewalModal.value = false
   renewGroupId.value = null
+  clearRenewalQuery()
+}
+
+// 续费由地址里的 ?group= 打开；取消或付完后去掉它，再点同一个分组的「立即续费」才会重新打开。
+function clearRenewalQuery() {
+  const { group: _group, ...query } = route.query
+  void router.replace({ path: route.path, query, hash: route.hash })
+}
+
+function cancelPlan() {
+  selectedPlan.value = null
+  clearRenewalQuery()
 }
 
 async function handleSubmitRecharge() {

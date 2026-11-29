@@ -49,29 +49,25 @@ import { COUNT_UP_MS } from '@/components/gotocc/dashboard/motion'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { exactCredit } from '@/utils/consoleTips'
 import { withCreditUnit } from '@/utils/credits'
-import type { WalletTab } from '@/router/walletRedirect'
+import { defaultWalletTab, walletTabs, type WalletTab } from '@/router/walletRedirect'
+import { useAppStore } from '@/stores/app'
 
 // 充值与订阅：原「充值/订阅」「我的订阅」「我的订单」「兑换」四页合成一个入口。
-// 充值、订单要开着在线支付；订阅要开着订阅功能，其中可购买的套餐也要开着在线支付；兑换始终有。
-// 默认选项卡：支付开着是充值，关着是兑换。
+// 有哪些选项卡和默认选项卡见 router/walletRedirect.ts：充值要开着在线支付且没关余额充值；订单要开着在线支付；
+// 订阅要开着订阅功能，其中可购买的套餐也要开着在线支付；兑换始终有。默认是充值，没有充值时开着支付进订阅、关着进兑换。
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const view = useUserView()
+const appStore = useAppStore()
 
 const paymentEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))
-const subscriptionEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
 
-const tabs = computed(() => [
-  ...(paymentEnabled.value ? [{ value: 'recharge' as WalletTab, label: t('walletCenter.tabs.recharge'), tip: t('walletCenter.tips.recharge') }] : []),
-  ...(subscriptionEnabled.value ? [{ value: 'subscription' as WalletTab, label: t('walletCenter.tabs.subscription'), tip: t('walletCenter.tips.subscription') }] : []),
-  ...(paymentEnabled.value ? [{ value: 'orders' as WalletTab, label: t('walletCenter.tabs.orders'), tip: t('walletCenter.tips.orders') }] : []),
-  { value: 'redeem' as WalletTab, label: t('walletCenter.tabs.redeem'), tip: t('walletCenter.tips.redeem') },
-])
+const tabs = computed(() => walletTabs(appStore.cachedPublicSettings).map(value => ({ value, label: t(`walletCenter.tabs.${value}`), tip: t(`walletCenter.tips.${value}`) })))
 
 // 换选项卡时只留 tab，支付回跳、续费分组这类一次性参数不跟到别的选项卡。
 const tab = computed<WalletTab>({
-  get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? (paymentEnabled.value ? 'recharge' : 'redeem'),
+  get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? defaultWalletTab(appStore.cachedPublicSettings),
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
 

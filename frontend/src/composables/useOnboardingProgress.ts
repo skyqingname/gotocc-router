@@ -1,17 +1,20 @@
 import { computed, ref } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
-import { usageAPI } from '@/api/usage'
+import { useDashboardStats } from '@/composables/useDashboardStats'
+import { rechargePath } from '@/router/walletRedirect'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import consoleGuide from '../../../console-guide.json'
 
-// 「开始使用」三步的完成情况，全部来自真实数据：
-// 有密钥算第 1 步；在 CC Switch 导入弹窗里点过「打开 CC Switch」算第 2 步（记在本浏览器）；
-// 有用量记录算第 3 步。仪表盘的设置引导卡片收起后也记在本浏览器。
+// 「开始使用」四步的完成情况，全部来自真实数据：
+// 有密钥算第 1 步；余额大于 0、累计充值过或有生效订阅算第 2 步「充值」（站长客户是「向站长获取额度」，客户额度大于 0 算完成）；
+// 在 CC Switch 导入弹窗里确认拉起了 CC Switch 算第 3 步（记在本浏览器）；有用量记录算第 4 步。
+// 仪表盘的设置引导卡片收起后也记在本浏览器。密钥数和请求数取自与仪表盘重点卡共用的统计（只请求一次）。
 
-export type OnboardingStepId = 'key' | 'ccswitch' | 'request'
+export type OnboardingStepId = 'key' | 'recharge' | 'credits' | 'ccswitch' | 'request'
 
 const prefix = consoleGuide.onboarding.storage_prefix
-const counts = ref<{ keys: number; requests: number } | null>(null)
 const ccswitchDone = ref(false)
 const dismissed = ref(false)
 
@@ -22,38 +25,58 @@ function readFlags() {
   dismissed.value = localStorage.getItem(storageKey('dismissed')) === '1'
 }
 
-/** 每一步的去处：密钥页带上要直接打开的弹窗，使用记录直接进明细。 */
-export const ONBOARDING_STEP_ROUTES: Record<OnboardingStepId, RouteLocationRaw> = {
-  key: { path: '/keys', query: { onboarding: 'create' } },
-  ccswitch: { path: '/keys', query: { onboarding: 'ccswitch' } },
-  request: { path: '/usage', query: { view: 'records' } }
-}
-
-/** 第 2 步：用户在导入弹窗里点了「打开 CC Switch」。 */
+/** 第 3 步：用户在导入弹窗里拉起了 CC Switch。 */
 export function markCcSwitchImported() {
   localStorage.setItem(storageKey('ccswitch'), '1')
   ccswitchDone.value = true
 }
 
 export function useOnboardingProgress() {
+  const authStore = useAuthStore()
+  const appStore = useAppStore()
+  const subscriptionStore = useSubscriptionStore()
+  const { stats, load } = useDashboardStats()
+  const subscriptionEnabled = () => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription)
+  const isCustomer = computed(() => !!authStore.user?.reseller_customer)
+
   async function refresh() {
     readFlags()
-    const stats = await usageAPI.getDashboardStats()
-    counts.value = { keys: stats.total_api_keys, requests: stats.total_requests }
+    await Promise.all([
+      load(),
+      !isCustomer.value && subscriptionEnabled() ? subscriptionStore.fetchActiveSubscriptions() : undefined,
+    ])
   }
 
-  const steps = computed(() => counts.value
+  /** 每一步的去处：密钥页带上要直接打开的弹窗，充值去「去充值」的选项卡（开着支付是充值，关着是兑换），使用记录直接进明细。 */
+  function stepRoute(id: OnboardingStepId): string {
+    switch (id) {
+      case 'key': return '/keys?onboarding=create'
+      case 'recharge': return rechargePath(appStore.cachedPublicSettings)
+      case 'credits': return '/credits'
+      case 'ccswitch': return '/keys?onboarding=ccswitch'
+      case 'request': return '/usage?view=records'
+    }
+  }
+
+  const funded = computed(() => {
+    const user = authStore.user!
+    if (isCustomer.value) return user.balance > 0
+    return user.balance > 0 || user.total_recharged > 0 || subscriptionStore.activeSubscriptions.length > 0
+  })
+
+  const steps = computed(() => stats.value
     ? [
-        { id: 'key' as OnboardingStepId, done: counts.value.keys > 0 },
+        { id: 'key' as OnboardingStepId, done: stats.value.total_api_keys > 0 },
+        { id: (isCustomer.value ? 'credits' : 'recharge') as OnboardingStepId, done: funded.value },
         // A request already on record means a client is connected, whichever way it was set up.
-        { id: 'ccswitch' as OnboardingStepId, done: ccswitchDone.value || counts.value.requests > 0 },
-        { id: 'request' as OnboardingStepId, done: counts.value.requests > 0 }
+        { id: 'ccswitch' as OnboardingStepId, done: ccswitchDone.value || stats.value.total_requests > 0 },
+        { id: 'request' as OnboardingStepId, done: stats.value.total_requests > 0 }
       ]
     : [])
-  const loaded = computed(() => counts.value !== null)
+  const loaded = computed(() => stats.value !== null)
   const doneCount = computed(() => steps.value.filter(step => step.done).length)
   const allDone = computed(() => loaded.value && doneCount.value === steps.value.length)
-  const hasKey = computed(() => counts.value !== null && counts.value.keys > 0)
+  const hasKey = computed(() => stats.value !== null && stats.value.total_api_keys > 0)
 
   /** 仪表盘卡片收起。 */
   function dismiss() {
@@ -67,5 +90,5 @@ export function useOnboardingProgress() {
     dismissed.value = false
   }
 
-  return { refresh, steps, loaded, doneCount, allDone, hasKey, dismissed, dismiss, reopen }
+  return { refresh, steps, stepRoute, loaded, doneCount, allDone, hasKey, dismissed, dismiss, reopen }
 }
