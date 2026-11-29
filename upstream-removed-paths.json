@@ -33,5 +33,13 @@
   "frontend/src/i18n/locales/en/batchImage.ts",
   "frontend/src/i18n/locales/zh/batchImage.ts",
   "frontend/src/i18n/locales/en/imageTasks.ts",
-  "frontend/src/i18n/locales/zh/imageTasks.ts"
+  "frontend/src/i18n/locales/zh/imageTasks.ts",
+  "frontend/src/views/user/DashboardView.vue",
+  "frontend/src/components/user/UserCardScroll.vue",
+  "frontend/src/components/user/dashboard/UserDashboardCharts.vue",
+  "frontend/src/components/user/dashboard/UserDashboardRecentUsage.vue",
+  "frontend/src/components/user/dashboard/UserDashboardStats.vue",
+  "frontend/src/components/keys/EndpointPopover.vue",
+  "frontend/src/api/channelMonitor.ts",
+  "frontend/src/utils/availableChannelCatalogCache.ts"
 ]

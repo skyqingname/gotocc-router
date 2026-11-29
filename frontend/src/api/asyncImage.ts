@@ -1,5 +1,4 @@
-import { buildGatewayUrl, buildApiUrl } from './client'
-import { supportImageFetch } from '@/utils/adminSupportContext'
+// 网页生图（创作台）已下线；这里只留任务中心还在用的生图任务类型、下载校验和保存。
 
 export type AsyncImageTaskStatus = 'processing' | 'completed' | 'failed' | string
 
@@ -42,42 +41,6 @@ export interface AsyncImageTask {
   expires_at: number
 }
 
-export interface AsyncImageTaskListResponse {
-  object: string
-  data: AsyncImageTask[]
-  has_more: boolean
-}
-
-export interface AsyncImageObjectURL {
-  id: string
-  object: string
-  url: string
-  url_expires_at?: number
-}
-
-export interface AsyncImageListOptions {
-  status?: string
-  limit?: number
-  offset?: number
-}
-
-export interface AsyncImageGenerationRequest {
-  model: string
-  prompt: string
-  size?: string
-  n?: number
-  quality?: string
-  background?: string
-  // Gemini-compatible image models carry orientation here and keep size to a
-  // 1K/2K/4K tier; OpenAI-family models ignore this field.
-  aspect_ratio?: string
-}
-
-export interface AsyncImageEditRequest extends AsyncImageGenerationRequest {
-  images: File[]
-  mask?: File
-}
-
 export class AsyncImageDownloadValidationError extends Error {
   constructor() {
     super('async_image_download_invalid_archive')
@@ -85,123 +48,7 @@ export class AsyncImageDownloadValidationError extends Error {
   }
 }
 
-interface GatewayModel {
-  id?: unknown
-}
-
-async function parseAsyncImageError(response: Response): Promise<Error> {
-  try {
-    const body = await response.json()
-    const error = new Error(body?.error?.message || body?.message || response.statusText)
-    ;(error as Error & { status?: number; code?: string }).status = response.status
-    ;(error as Error & { status?: number; code?: string }).code = body?.error?.code || body?.error?.type
-    return error
-  } catch {
-    const error = new Error(response.statusText || `HTTP ${response.status}`)
-    ;(error as Error & { status?: number }).status = response.status
-    return error
-  }
-}
-
-function authHeaders(apiKey: string, extra?: HeadersInit): HeadersInit {
-  return { Authorization: `Bearer ${apiKey}`, ...extra }
-}
-
-export function preferredAsyncImageModel(models: string[]): string {
-  return models.includes('gpt-image-2') ? 'gpt-image-2' : models[0] || ''
-}
-
-export async function listAsyncImageModels(apiKey: string): Promise<string[]> {
-  const response = await imageFetch('/v1/models', apiKey, { headers: authHeaders(apiKey) })
-  if (!response.ok) throw await parseAsyncImageError(response)
-
-  const body = await response.json() as { data?: Array<GatewayModel | string> }
-  const seen = new Set<string>()
-  const models: string[] = []
-  for (const entry of body.data || []) {
-    const model = typeof entry === 'string' ? entry : entry?.id
-    if (typeof model !== 'string') continue
-    const id = model.trim()
-    if (!id || seen.has(id)) continue
-    seen.add(id)
-    models.push(id)
-  }
-  return models
-}
-
-export async function submitAsyncImageGeneration(apiKey: string, payload: AsyncImageGenerationRequest): Promise<AsyncImageTask> {
-  const response = await imageFetch('/v1/images/generations/async', apiKey, {
-    method: 'POST',
-    headers: authHeaders(apiKey, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  return response.json()
-}
-
-export async function submitAsyncImageEdit(apiKey: string, payload: AsyncImageEditRequest): Promise<AsyncImageTask> {
-  const form = new FormData()
-  form.set('model', payload.model)
-  form.set('prompt', payload.prompt)
-  if (payload.size) form.set('size', payload.size)
-  if (payload.n) form.set('n', String(payload.n))
-  if (payload.quality) form.set('quality', payload.quality)
-  if (payload.background) form.set('background', payload.background)
-  payload.images.forEach(image => form.append('image[]', image, image.name))
-  if (payload.mask) form.append('mask', payload.mask, payload.mask.name)
-
-  const response = await imageFetch('/v1/images/edits/async', apiKey, {
-    method: 'POST',
-    // Do not set Content-Type here. The browser supplies the multipart boundary.
-    headers: authHeaders(apiKey),
-    body: form,
-  })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  return response.json()
-}
-
-export async function listAsyncImageTasks(apiKey: string, options: AsyncImageListOptions = {}): Promise<AsyncImageTaskListResponse> {
-  const query = new URLSearchParams()
-  query.set('limit', String(options.limit || 20))
-  query.set('offset', String(options.offset || 0))
-  if (options.status) query.set('status', options.status)
-  const response = await imageFetch(`/v1/images/tasks?${query.toString()}`, apiKey, { headers: authHeaders(apiKey) })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  return response.json()
-}
-
-export async function getAsyncImageTask(apiKey: string, taskID: string): Promise<AsyncImageTask> {
-  const response = await imageFetch(`/v1/images/tasks/${encodeURIComponent(taskID)}`, apiKey, { headers: authHeaders(apiKey) })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  return response.json()
-}
-
-export async function getAsyncImageObjectURL(apiKey: string, objectID: string): Promise<AsyncImageObjectURL> {
-  const response = await imageFetch(`/v1/images/objects/${encodeURIComponent(objectID)}/url`, apiKey, { headers: authHeaders(apiKey) })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  return response.json()
-}
-
-export async function deleteAsyncImageTask(apiKey: string, taskID: string): Promise<void> {
-  const response = await imageFetch(`/v1/images/tasks/${encodeURIComponent(taskID)}`, apiKey, {
-    method: 'DELETE',
-    headers: authHeaders(apiKey),
-  })
-  if (!response.ok) throw await parseAsyncImageError(response)
-}
-
-export async function downloadAsyncImageZip(apiKey: string, taskID: string): Promise<Blob> {
-  const response = await imageFetch(`/v1/images/tasks/${encodeURIComponent(taskID)}/download`, apiKey, {
-    headers: authHeaders(apiKey),
-  })
-  if (!response.ok) throw await parseAsyncImageError(response)
-  const contentType = response.headers.get('content-type') || ''
-  const blob = await response.blob()
-  return assertAsyncImageZipResponse(contentType, blob)
-}
-
-// Shared by the gateway and console download paths: a 200 response that is not
-// a real ZIP must be reported as a failure instead of being saved as an archive.
+// A 200 response that is not a real ZIP must be reported as a failure instead of being saved as an archive.
 export async function assertAsyncImageZipResponse(contentType: string, blob: Blob): Promise<Blob> {
   if (!isZipContentType(contentType) || !(await hasZipFileHeader(blob))) {
     throw new AsyncImageDownloadValidationError()
@@ -239,8 +86,4 @@ function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
     reader.onload = () => resolve(reader.result as ArrayBuffer)
     reader.readAsArrayBuffer(blob)
   })
-}
-
-function imageFetch(path: string, apiKey: string, init: RequestInit): Promise<Response> {
-  return supportImageFetch(path, apiKey, init, buildGatewayUrl, buildApiUrl)
 }

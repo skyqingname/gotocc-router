@@ -30,7 +30,7 @@
  *     that ship enabled by default (Channel Monitor, Payment).
  *   - **`opt-in`**  (default disabled) — menu hidden when settings unloaded,
  *     visible only when the backend explicitly sends `true`. Use for features
- *     that ship disabled (Available Channels).
+ *     that ship disabled (Model Plaza).
  *
  * For `opt-in` flags to render immediately on refresh, the backend **must**
  * inject the field through `PublicSettingsInjectionPayload`. A drift test in
@@ -59,9 +59,9 @@
  * ```ts
  * import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
  *
- * const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
+ * const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
  * // ...
- * { path: '/available-channels', label: ..., featureFlag: flagAvailableChannels }
+ * { path: '/model-plaza', label: ..., featureFlag: flagModelPlaza }
  * ```
  *
  * `isFeatureFlagEnabled(flag)` returns the resolved boolean (`true` = show).
@@ -70,7 +70,6 @@
  */
 import { useAppStore } from '@/stores/app'
 import type { PublicSettings } from '@/types'
-import { DEFAULT_INTERVAL_SECONDS } from '@/constants/channelMonitor'
 
 export type FeatureFlagMode = 'opt-in' | 'opt-out'
 
@@ -98,11 +97,6 @@ export const FeatureFlags = {
     key: 'channel_monitor_enabled',
     mode: 'opt-out',
     label: 'Channel Monitor',
-  }),
-  availableChannels: defineFlag({
-    key: 'available_channels_enabled',
-    mode: 'opt-in',
-    label: 'Available Channels',
   }),
   subscription: defineFlag({
     key: 'subscription_enabled',
@@ -213,16 +207,4 @@ export function isChannelMonitorActiveProbeEnabled(): boolean {
 
 export function isChannelMonitorV2Mode(): boolean {
   return isChannelMonitorRouteEnabled() && getChannelMonitorMode() === 'v2'
-}
-
-export function getChannelMonitorRefreshIntervalSeconds(): number {
-  const appStore = useAppStore()
-  const configured = appStore.cachedPublicSettings?.channel_monitor_default_interval_seconds
-  return configured && configured > 0 ? configured : DEFAULT_INTERVAL_SECONDS
-}
-
-/** Hide the user ranking tab on user-facing monitor v2. Admin always keeps it. */
-export function isChannelMonitorUserRankingHidden(): boolean {
-  const appStore = useAppStore()
-  return Boolean(appStore.cachedPublicSettings?.channel_monitor_hide_user_ranking)
 }
