@@ -36,7 +36,7 @@ export default {
       average: '{days}-day daily average {amount}',
       runway: 'lasts about {days} days',
       runwayShort: 'not enough for another day',
-      noSpend: 'No balance charges in the last {days} days',
+      noSpend: 'No spend in the last {days} days',
       runwayTip: 'Estimated from the last {days} days of balance charges: balance ÷ daily average. Subscription and team wallet usage is not counted',
       remainingDaily: '{amount} left today',
       remainingWeekly: '{amount} left this week',

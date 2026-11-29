@@ -877,8 +877,8 @@ onBeforeUnmount(() => {
   padding: 6px;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-card);
-  background-color: var(--surface-solid);
-  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 35%);
+  background-color: var(--surface-panel);
+  box-shadow: var(--surface-shadow);
 }
 .sidebar-flyout-title {
   padding: 4px 10px 6px;

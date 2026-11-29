@@ -36,7 +36,7 @@ export default {
       average: '近 {days} 天日均消费 {amount}',
       runway: '按此约可用 {days} 天',
       runwayShort: '余额已不够用一天',
-      noSpend: '近 {days} 天没有从余额扣费',
+      noSpend: '近 {days} 天没有消费',
       runwayTip: '按近 {days} 天从余额实际扣费的日均值估算：余额 ÷ 日均消费；订阅和团队钱包的消费不算',
       remainingDaily: '今日剩 {amount}',
       remainingWeekly: '本周剩 {amount}',
