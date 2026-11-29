@@ -75,5 +75,9 @@ export default {
     },
     loadFailed: '签到信息加载失败',
     retry: '重试',
+    balanceHistory: {
+      type: '余额（每日签到）',
+      title: '每日签到奖励',
+    },
   },
 }

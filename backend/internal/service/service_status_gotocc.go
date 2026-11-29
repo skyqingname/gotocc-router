@@ -11,19 +11,22 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// 服务状态：只看真实用户请求的结果，不主动探测。每个分组一张卡：最近 N 次请求的成功率定
-// 当前状态，近 24 小时每小时一格。成功是请求最终正常完成（中途换号后成功也算）；失败是
-// 平台或上游原因（上游报错、超时、没有可用账号等）；用户自己的原因（参数、鉴权、余额、
-// 内容审核、客户端断开）既不算失败也不计入请求。阈值、窗口、条数和缓存时长来自根目录
-// service-status.json（tools/generate_service_status.py 生成 service_status_config_gotocc.go）。
+// 服务状态：只看真实用户请求的结果，不主动探测。每个分组一张卡：最近 RecentWindowHours 小时内
+// 最近 N 次请求的成功率定当前状态（这段时间没有请求就是「暂无请求」），近 24 小时每小时一格。
+// 成功是请求最终正常完成（中途换号后成功也算）；失败是平台或上游原因（上游报错、超时、没有可用
+// 账号等）；用户自己的原因（参数、鉴权、余额、内容审核、客户端断开）既不算失败也不计入请求。
+// 阈值、窗口、条数、缓存时长和查询超时来自根目录 service-status.json
+// （tools/generate_service_status.py 生成 service_status_config_gotocc.go）。
 
 type ServiceStatusConfig struct {
 	RecentRequests      int
+	RecentWindowHours   int
 	NormalSuccessRate   float64
 	DegradedSuccessRate float64
 	BucketCount         int
 	BucketMinutes       int
 	CacheSeconds        int
+	QueryTimeoutSeconds int
 }
 
 const (
@@ -50,7 +53,7 @@ type ServiceStatusGroupStats struct {
 }
 
 type ServiceStatusRepository interface {
-	Read(ctx context.Context, start, end time.Time, bucket time.Duration, buckets, recent int) (map[int64]*ServiceStatusGroupStats, error)
+	Read(ctx context.Context, start, end time.Time, bucket time.Duration, buckets, recent int, recentSince time.Time) (map[int64]*ServiceStatusGroupStats, error)
 }
 
 type ServiceStatusBucket struct {
@@ -131,6 +134,7 @@ func serviceStatusOf(counts ServiceStatusCounts) string {
 }
 
 // window 返回全站共用的统计，按 CacheSeconds 缓存；同一时刻多人打开只查一次库。
+// 这次查询不跟随第一个访问者的请求：他关页不会让同时等待的人一起报错，只受 QueryTimeoutSeconds 限制。
 func (s *ServiceStatusService) window(ctx context.Context) (*serviceStatusWindow, error) {
 	ttl := time.Duration(serviceStatusConfig.CacheSeconds) * time.Second
 	s.mu.Lock()
@@ -140,13 +144,16 @@ func (s *ServiceStatusService) window(ctx context.Context) (*serviceStatusWindow
 		return cached, nil
 	}
 	value, err, _ := s.load.Do("window", func() (any, error) {
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(serviceStatusConfig.QueryTimeoutSeconds)*time.Second)
+		defer cancel()
 		now := timezone.Now()
 		bucket := time.Duration(serviceStatusConfig.BucketMinutes) * time.Minute
 		// 最后一格是当前这一小时（按站点时区对齐），往前共 BucketCount 格。
 		current := time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), 0, 0, 0, now.Location())
 		current = current.Add(now.Sub(current).Truncate(bucket))
 		start := current.Add(-bucket * time.Duration(serviceStatusConfig.BucketCount-1))
-		stats, err := s.repo.Read(ctx, start, now, bucket, serviceStatusConfig.BucketCount, serviceStatusConfig.RecentRequests)
+		recentSince := now.Add(-time.Duration(serviceStatusConfig.RecentWindowHours) * time.Hour)
+		stats, err := s.repo.Read(loadCtx, start, now, bucket, serviceStatusConfig.BucketCount, serviceStatusConfig.RecentRequests, recentSince)
 		if err != nil {
 			return nil, err
 		}
@@ -167,8 +174,20 @@ func (s *ServiceStatusService) window(ctx context.Context) (*serviceStatusWindow
 	return value.(*serviceStatusWindow), nil
 }
 
-// Snapshot 按管理员排好的顺序列出 userID 能用的分组（与可用渠道同一套可见性规则）及其被动状态。倍率按该用户
-// 实际生效的倍率；站长客户拿到的分组已换成站长给他的客户价，不含站长成本。
+// serviceStatusBillingUnit 是分组主要的计费单位：视频分组按秒，按张计费的生图分组按张，其余按 Token。
+func serviceStatusBillingUnit(group *Group) string {
+	switch {
+	case group.Platform == PlatformVideo:
+		return billingUnitForMode("video")
+	case group.ImageCountBilling:
+		return billingUnitForMode("image")
+	default:
+		return billingUnitForMode("")
+	}
+}
+
+// Snapshot 按管理员排好的顺序列出 userID 能用的分组（与可用渠道同一套可见性规则）及其被动状态。倍率与计费
+// 同一规则：按分组的计费单位取该用户实际生效的倍率；站长客户拿到的分组已换成站长给他的客户价，不吃个人倍率。
 func (s *ServiceStatusService) Snapshot(ctx context.Context, userID int64, acceptLanguage string) (*ServiceStatusSnapshot, error) {
 	groups, err := s.groups.GetAvailableGroupsForScope(ctx, userID, "personal")
 	if err != nil {
@@ -198,7 +217,7 @@ func (s *ServiceStatusService) Snapshot(ctx context.Context, userID int64, accep
 		item := ServiceStatusGroup{
 			ID: group.ID, Name: name, Description: description, Platform: group.Platform,
 			SubscriptionType: group.SubscriptionType, IsExclusive: group.IsExclusive,
-			RateMultiplier: ResolveBillingRateQuote(&group, group.Platform, "", "token", personal, now).EffectiveMultiplier,
+			RateMultiplier: ResolveBillingRateQuote(&group, group.Platform, "", serviceStatusBillingUnit(&group), personal, now).EffectiveMultiplier,
 			Buckets:        make([]ServiceStatusBucket, len(window.buckets)),
 		}
 		copy(item.Buckets, window.buckets)

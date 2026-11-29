@@ -3,9 +3,11 @@ package service
 
 var serviceStatusConfig = ServiceStatusConfig{
 	RecentRequests:      20,
+	RecentWindowHours:   6,
 	NormalSuccessRate:   0.95,
 	DegradedSuccessRate: 0.8,
 	BucketCount:         24,
 	BucketMinutes:       60,
 	CacheSeconds:        60,
+	QueryTimeoutSeconds: 15,
 }

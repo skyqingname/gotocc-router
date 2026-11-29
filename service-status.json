@@ -1,9 +1,11 @@
 {
   "recent_requests": 20,
+  "recent_window_hours": 6,
   "normal_success_rate": 0.95,
   "degraded_success_rate": 0.8,
   "bucket_count": 24,
   "bucket_minutes": 60,
   "cache_seconds": 60,
+  "query_timeout_seconds": 15,
   "refresh_seconds": 60
 }

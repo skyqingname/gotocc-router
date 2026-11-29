@@ -8,7 +8,7 @@
               <span class="ss-summary-dot" :data-status="overall" aria-hidden="true"></span>
               <span :key="summary" class="gc-reveal">{{ summary }}</span>
             </h2>
-            <p class="ss-lead">{{ t('serviceStatus.lead', { n: snapshot?.recent_requests ?? '' }) }}</p>
+            <p class="ss-lead">{{ t('serviceStatus.lead', { n: snapshot?.recent_requests ?? '', hours: serviceStatusConfig.recent_window_hours }) }}</p>
           </div>
           <div class="ss-refresh">
             <span v-if="snapshot" :key="snapshot.generated_at" class="ss-updated gc-num gc-reveal" :data-tip="t('serviceStatus.tips.updatedAt', { n: REFRESH_SECONDS })">
@@ -118,7 +118,7 @@ const summary = computed(() => {
     counts.value.degraded ? t('serviceStatus.summary.degraded', { n: counts.value.degraded }) : '',
   ].filter(Boolean)
   if (parts.length) return parts.join(t('serviceStatus.summary.separator'))
-  return counts.value.normal ? t('serviceStatus.summary.allNormal') : t('serviceStatus.summary.idle')
+  return counts.value.normal ? t('serviceStatus.summary.allNormal') : t('serviceStatus.summary.idle', { hours: serviceStatusConfig.recent_window_hours })
 })
 const legend = computed(() => [
   { status: 'normal', text: t('serviceStatus.legend.normal', { rate: percent(serviceStatusConfig.normal_success_rate) }) },

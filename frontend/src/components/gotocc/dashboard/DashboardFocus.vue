@@ -1,6 +1,11 @@
 <template>
   <!-- 仪表盘第一行「重点」：余额（最大）、今天、服务质量。数据每分钟刷新，页面隐藏时暂停。 -->
   <div class="focus-grid" :aria-busy="!loaded">
+    <p v-if="loadFailed" role="alert" class="focus-failed" data-test="focus-load-failed">
+      <Icon name="exclamationTriangle" size="sm" class="shrink-0" />
+      <span class="min-w-0 flex-1">{{ t('dashboardFocus.loadFailed') }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="reloading" @click="retry">{{ t('dashboardFocus.retry') }}</button>
+    </p>
     <!-- 余额 -->
     <section class="card gc-stat focus-card focus-balance">
       <header class="focus-head">
@@ -12,11 +17,11 @@
         <span class="sr-only">{{ money(balance) }}</span>
       </div>
       <Skeleton v-if="!loaded" :width="220" :height="16" />
-      <p v-else class="focus-line" :data-tip="t('dashboardFocus.balance.runwayTip')">
+      <p v-else class="focus-line" :data-tip="t('dashboardFocus.balance.runwayTip', { days: RUNWAY_DAYS })">
         <template v-if="weekCost > 0">
-          {{ t('dashboardFocus.balance.average', { amount: formatCostAuto(dailyAverage) }) }}<span class="focus-sep">·</span><strong :class="runwayTone">{{ runwayText }}</strong>
+          {{ t('dashboardFocus.balance.average', { days: RUNWAY_DAYS, amount: formatCostAuto(dailyAverage) }) }}<span class="focus-sep">·</span><strong :class="runwayTone">{{ runwayText }}</strong>
         </template>
-        <template v-else>{{ t('dashboardFocus.balance.noSpend') }}</template>
+        <template v-else>{{ t('dashboardFocus.balance.noSpend', { days: RUNWAY_DAYS }) }}</template>
       </p>
       <ul v-if="subscriptionRows.length" class="focus-subs">
         <li v-for="row in subscriptionRows" :key="row.id" class="focus-sub" :data-tip="row.tip">
@@ -31,8 +36,8 @@
           <RouterLink to="/credits" class="btn btn-primary btn-sm">{{ t('dashboardFocus.balance.credits') }}</RouterLink>
         </template>
         <template v-else>
-          <RouterLink v-if="paymentEnabled" :to="{ path: '/wallet', query: { tab: 'recharge' } }" class="btn btn-primary btn-sm" :data-tip="t('dashboardFocus.balance.rechargeTip')">{{ t('dashboardFocus.balance.recharge') }}</RouterLink>
-          <RouterLink :to="{ path: '/wallet', query: { tab: 'redeem' } }" class="btn btn-sm" :class="paymentEnabled ? 'btn-secondary' : 'btn-primary'" :data-tip="t('dashboardFocus.balance.redeemTip')">{{ t('dashboardFocus.balance.redeem') }}</RouterLink>
+          <RouterLink v-if="rechargeAvailable" to="/wallet?tab=recharge" class="btn btn-primary btn-sm" :data-tip="t('dashboardFocus.balance.rechargeTip')">{{ t('dashboardFocus.balance.recharge') }}</RouterLink>
+          <RouterLink to="/wallet?tab=redeem" class="btn btn-sm" :class="rechargeAvailable ? 'btn-secondary' : 'btn-primary'" :data-tip="t('dashboardFocus.balance.redeemTip')">{{ t('dashboardFocus.balance.redeem') }}</RouterLink>
         </template>
       </div>
     </section>
@@ -98,8 +103,9 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Skeleton from '@/components/common/Skeleton.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { usageAPI, type UserDashboardStats } from '@/api/usage'
+import { useDashboardStats } from '@/composables/useDashboardStats'
 import { useUserView } from '@/composables/useUserView'
+import { walletTabs } from '@/router/walletRedirect'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { useAppStore } from '@/stores/app'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -112,24 +118,28 @@ import { COUNT_UP_MS } from './motion'
 import { METRIC_TONES } from './tones'
 import { useCountUp } from './useCountUp'
 import type { UserSubscription } from '@/types'
+import focusConfig from '../../../../../dashboard-focus.json'
+import serviceStatusConfig from '../../../../../service-status.json'
 
-// 统计接口每分钟刷新一次（RPM/TPM 是近 5 分钟均值），页面隐藏时暂停，回来立即刷新。
-const POLL_INTERVAL_MS = 60 * 1000
-// 余额卡按近 7 天的实际扣费算日均消费。
-const RUNWAY_DAYS = 7
+// 统计接口每 refresh_seconds 秒刷新一次（RPM/TPM 是近 5 分钟均值），页面隐藏时暂停，回来立即刷新；参数在根目录 dashboard-focus.json。
+const POLL_INTERVAL_MS = focusConfig.refresh_seconds * 1000
+// 余额卡按近 runway_window_days 天从余额实际扣费算日均消费（订阅和团队钱包不算，后端同一参数）。
+const RUNWAY_DAYS = focusConfig.runway_window_days
 
 const { t } = useI18n()
 const view = useUserView()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
 
-const stats = ref<UserDashboardStats | null>(null)
+const { stats, load: loadStats } = useDashboardStats()
 const loaded = ref(false)
+const loadFailed = ref(false)
+const reloading = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
 const supportMode = computed(() => adminSupportContext.value !== null)
 const isCustomer = computed(() => !!view.user?.reseller_customer)
-const paymentEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))
+const rechargeAvailable = computed(() => walletTabs(appStore.cachedPublicSettings).includes('recharge'))
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
 
 const balance = computed(() => Number(view.user?.balance ?? 0))
@@ -148,7 +158,7 @@ const weekCost = computed(() => stats.value?.last7d_actual_cost ?? 0)
 const dailyAverage = computed(() => weekCost.value / RUNWAY_DAYS)
 const runwayDays = computed(() => Math.floor(balance.value / dailyAverage.value))
 const runwayText = computed(() => (runwayDays.value < 1 ? t('dashboardFocus.balance.runwayShort') : t('dashboardFocus.balance.runway', { days: formatNumber(runwayDays.value) })))
-const runwayTone = computed(() => (runwayDays.value < 3 ? 'focus-bad' : runwayDays.value < 7 ? 'focus-warn' : 'focus-good'))
+const runwayTone = computed(() => (runwayDays.value < focusConfig.runway_bad_days ? 'focus-bad' : runwayDays.value < focusConfig.runway_warn_days ? 'focus-warn' : 'focus-good'))
 
 // 生效中的订阅：名称、到期和最近一个有上限的窗口还剩多少。
 function remainingOf(subscription: UserSubscription): string {
@@ -175,7 +185,8 @@ const success = computed(() => stats.value?.last24h_success ?? 0)
 const platformFailed = computed(() => stats.value?.last24h_platform_failed ?? 0)
 const failed = computed(() => stats.value?.last24h_failed ?? 0)
 const successRate = computed(() => (success.value + platformFailed.value > 0 ? (success.value / (success.value + platformFailed.value)) * 100 : null))
-const successTone = computed(() => (successRate.value === null ? '' : successRate.value >= 99 ? 'focus-good' : successRate.value >= 95 ? 'focus-warn' : 'focus-bad'))
+// 颜色分界与服务状态页同一组阈值（根目录 service-status.json）。
+const successTone = computed(() => (successRate.value === null ? '' : successRate.value >= serviceStatusConfig.normal_success_rate * 100 ? 'focus-good' : successRate.value >= serviceStatusConfig.degraded_success_rate * 100 ? 'focus-warn' : 'focus-bad'))
 const successTip = computed(() => t('dashboardFocus.quality.successTip', { success: formatNumber(success.value), failed: formatNumber(platformFailed.value) }))
 const failedTip = computed(() => t(errorViewEnabled.value ? 'dashboardFocus.quality.failedTipLink' : 'dashboardFocus.quality.failedTip', { platform: formatNumber(platformFailed.value) }))
 const ttftText = computed(() => {
@@ -185,10 +196,22 @@ const ttftText = computed(() => {
 })
 const formatRpm = (value: number) => formatNumber(Math.round(value * 10) / 10)
 
+// 加载失败就地提示，可点重试；保留上一次的数据，不往外抛。
 const load = async () => {
-  stats.value = await usageAPI.getDashboardStats().finally(() => {
+  try {
+    await loadStats()
+    loadFailed.value = false
+  } catch {
+    loadFailed.value = true
+  } finally {
     loaded.value = true
-  })
+  }
+}
+
+const retry = async () => {
+  reloading.value = true
+  await load()
+  reloading.value = false
 }
 
 const startPolling = () => {
@@ -222,6 +245,8 @@ defineExpose({ reload: () => Promise.all([load(), isFeatureFlagEnabled(FeatureFl
 
 <style scoped>
 .focus-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); gap: 16px; }
+.focus-failed { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid rgb(239 68 68 / 30%); border-radius: var(--surface-radius-card); background: rgb(239 68 68 / 8%); font-size: 13px; color: var(--surface-text); }
+.focus-failed > svg { color: theme('colors.red.500'); }
 .focus-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 18px 20px; overflow: hidden; border-radius: var(--surface-radius); }
 .focus-balance::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(24rem 11rem at 0% 0%, rgb(99 102 241 / 14%), transparent 70%), radial-gradient(16rem 9rem at 100% 100%, rgb(245 158 11 / 10%), transparent 70%); }
 .focus-card > * { position: relative; }

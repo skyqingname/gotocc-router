@@ -75,5 +75,9 @@ export default {
     },
     loadFailed: 'Failed to load check-in',
     retry: 'Retry',
+    balanceHistory: {
+      type: 'Balance (daily check-in)',
+      title: 'Daily check-in reward',
+    },
   },
 }

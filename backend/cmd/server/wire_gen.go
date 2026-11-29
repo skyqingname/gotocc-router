@@ -399,7 +399,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	videoTaskUserService := service.NewVideoTaskUserService(openAIVideoTaskUserRepository, accountRepository, openAIGatewayService)
 	videoTaskUserHandler := handler.NewVideoTaskUserHandler(videoTaskUserService)
 	dailyCheckinRepository := repository.NewDailyCheckinRepository(client)
-	dailyCheckinService := service.NewDailyCheckinService(dailyCheckinRepository, userRepository, resellerRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
+	dailyCheckinService := service.NewDailyCheckinService(dailyCheckinRepository, resellerRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
 	checkinHandler := handler.NewCheckinHandler(dailyCheckinService)
 	serviceStatusRepository := repository.NewServiceStatusRepository(db)
 	serviceStatusService := service.NewServiceStatusService(serviceStatusRepository, apiKeyService, modelPlazaService)

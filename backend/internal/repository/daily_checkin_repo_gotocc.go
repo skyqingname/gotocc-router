@@ -73,6 +73,21 @@ func (r *dailyCheckinRepository) HasRecharge(ctx context.Context, userID int64, 
 	return found, err
 }
 
+func (r *dailyCheckinRepository) LockUser(ctx context.Context, userID int64) error {
+	var id int64
+	return scanSingleRow(ctx, clientFromContext(ctx, r.client), `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, []any{userID}, &id)
+}
+
+func (r *dailyCheckinRepository) Credit(ctx context.Context, userID int64, amount float64) (service.BalanceChange, error) {
+	var change service.BalanceChange
+	err := scanSingleRow(ctx, clientFromContext(ctx, r.client), `
+		UPDATE users SET balance = balance + $1, updated_at = NOW()
+		WHERE id = $2 AND deleted_at IS NULL
+		RETURNING balance - $1, balance`,
+		[]any{amount, userID}, &change.Old, &change.New)
+	return change, err
+}
+
 func (r *dailyCheckinRepository) Insert(ctx context.Context, userID int64, record service.DailyCheckinRecord) (bool, error) {
 	result, err := clientFromContext(ctx, r.client).ExecContext(ctx, `
 		INSERT INTO daily_checkins (user_id, checkin_date, daily_reward, milestone_days, milestone_reward)

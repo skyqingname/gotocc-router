@@ -49,8 +49,12 @@ type DailyCheckinRepository interface {
 	TotalReward(ctx context.Context, userID int64) (float64, error)
 	HasRecharge(ctx context.Context, userID int64, since, until time.Time, redeemTypes, paymentStatuses []string) (bool, error)
 	CountRange(ctx context.Context, userID int64, from, until string) (int, error)
+	// LockUser 在事务里锁住该用户行，同一用户的签到串行计数与入账。
+	LockUser(ctx context.Context, userID int64) error
 	// Insert 在同一用户同一天已有记录时不写入，返回 false。
 	Insert(ctx context.Context, userID int64, record DailyCheckinRecord) (bool, error)
+	// Credit 把签到奖励加到余额上；只加不减，余额为负的用户也能签到。
+	Credit(ctx context.Context, userID int64, amount float64) (BalanceChange, error)
 }
 
 type DailyCheckinDay struct {
@@ -98,15 +102,14 @@ type DailyCheckinResult struct {
 
 type DailyCheckinService struct {
 	repo         DailyCheckinRepository
-	users        UserRepository
 	resellers    ResellerRepository
 	entClient    *dbent.Client
 	billingCache *BillingCacheService
 	authCache    APIKeyAuthCacheInvalidator
 }
 
-func NewDailyCheckinService(repo DailyCheckinRepository, users UserRepository, resellers ResellerRepository, entClient *dbent.Client, billingCache *BillingCacheService, authCache APIKeyAuthCacheInvalidator) *DailyCheckinService {
-	return &DailyCheckinService{repo: repo, users: users, resellers: resellers, entClient: entClient, billingCache: billingCache, authCache: authCache}
+func NewDailyCheckinService(repo DailyCheckinRepository, resellers ResellerRepository, entClient *dbent.Client, billingCache *BillingCacheService, authCache APIKeyAuthCacheInvalidator) *DailyCheckinService {
+	return &DailyCheckinService{repo: repo, resellers: resellers, entClient: entClient, billingCache: billingCache, authCache: authCache}
 }
 
 // dailyCheckinCalendar 是站点时区里的今天和本月起止。
@@ -249,7 +252,11 @@ func (s *DailyCheckinService) CheckIn(ctx context.Context, userID int64) (*Daily
 	defer func() { _ = tx.Rollback() }()
 	txCtx := dbent.NewTxContext(ctx, tx)
 
-	// 同一天的并发签到在唯一键上排队，后到的那次不写入；不同日期不会并发，先数后写即可。
+	// 先锁住用户行再数本月天数：同一用户的签到（含跨零点的两天）串行执行，里程碑不会多发或漏发；
+	// 同一天的第二次在唯一键上不写入。
+	if err := s.repo.LockUser(txCtx, userID); err != nil {
+		return nil, err
+	}
 	signed, err := s.repo.CountRange(txCtx, userID, cal.month.Format(dailyCheckinDateLayout), cal.nextMonth.Format(dailyCheckinDateLayout))
 	if err != nil {
 		return nil, err
@@ -264,7 +271,7 @@ func (s *DailyCheckinService) CheckIn(ctx context.Context, userID int64) (*Daily
 		return nil, ErrDailyCheckinAlreadyDone
 	}
 	total := QuantizeUsageBillingAmount(record.DailyReward + record.MilestoneReward)
-	change, err := s.users.AdjustBalance(txCtx, userID, total)
+	change, err := s.repo.Credit(txCtx, userID, total)
 	if err != nil {
 		return nil, err
 	}
