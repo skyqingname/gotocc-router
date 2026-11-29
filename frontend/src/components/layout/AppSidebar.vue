@@ -48,12 +48,16 @@
                 type="button"
                 class="sidebar-link mb-1 w-full surface-control"
                 :class="{
-                  'sidebar-link-active': isGroupActive(item) && !isGroupExpanded(item),
+                  'sidebar-link-active': isGroupActive(item) && (sidebarCollapsed || !isGroupExpanded(item)),
                   'sidebar-link-collapsed': sidebarCollapsed
                 }"
-                :data-tip="sidebarCollapsed ? item.label : t('consoleTips.nav.groupToggle')"
+                :aria-expanded="sidebarCollapsed ? flyout?.item.path === item.path : isGroupExpanded(item)"
+                :data-tip="sidebarCollapsed ? undefined : t('consoleTips.nav.groupToggle')"
                 data-tip-side="right"
-                @click="handleGroupClick(item)"
+                data-flyout-group
+                @click="handleGroupClick(item, $event)"
+                @mouseenter="openFlyout(item, $event)"
+                @mouseleave="leaveFlyout"
               >
                 <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
                 <span
@@ -128,7 +132,7 @@
             <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">{{ section.title }}</span>
           </div>
           <template v-for="item in section.items" :key="item.path">
-            <!-- 可展开的组（开始使用）：当前页在组内时自动展开；侧栏收起时点它直接进第一项。 -->
+            <!-- 可展开的组（开始使用）：当前页在组内时自动展开；侧栏收起时悬停或点击在右侧弹出子项。 -->
             <template v-if="item.children?.length">
               <button
                 type="button"
@@ -137,10 +141,13 @@
                   'sidebar-link-active': isGroupActive(item) && (sidebarCollapsed || !isGroupExpanded(item)),
                   'sidebar-link-collapsed': sidebarCollapsed
                 }"
-                :aria-expanded="sidebarCollapsed ? undefined : isGroupExpanded(item)"
-                :data-tip="sidebarCollapsed ? item.label : item.tip"
+                :aria-expanded="sidebarCollapsed ? flyout?.item.path === item.path : isGroupExpanded(item)"
+                :data-tip="sidebarCollapsed ? undefined : item.tip"
                 data-tip-side="right"
-                @click="handleGroupClick(item)"
+                data-flyout-group
+                @click="handleGroupClick(item, $event)"
+                @mouseenter="openFlyout(item, $event)"
+                @mouseleave="leaveFlyout"
               >
                 <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
                 <span
@@ -254,6 +261,35 @@
     </div>
   </aside>
 
+  <!-- 侧栏收起时分组的子项 -->
+  <Teleport to="body">
+    <div
+      v-if="flyout"
+      ref="flyoutRef"
+      class="sidebar-flyout"
+      role="menu"
+      :aria-label="flyout.item.label"
+      :style="{ top: `${flyout.top}px`, left: `${flyout.left}px` }"
+      @mouseleave="leaveFlyout"
+    >
+      <div class="sidebar-flyout-panel">
+        <p class="sidebar-flyout-title">{{ flyout.item.label }}</p>
+        <router-link
+          v-for="child in flyout.item.children"
+          :key="child.path"
+          :to="child.path"
+          role="menuitem"
+          class="sidebar-link py-1.5 text-sm"
+          :class="{ 'sidebar-link-active': isActive(child.path) }"
+          @click="handleMenuItemClick(child.path); closeFlyout()"
+        >
+          <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
+          <span>{{ child.label }}</span>
+        </router-link>
+      </div>
+    </div>
+  </Teleport>
+
   <!-- Mobile Overlay -->
   <transition name="fade">
     <div
@@ -272,14 +308,12 @@ import { useMediaQuery } from '@vueuse/core'
 import { useDialogFocus } from '@/composables/useDialogFocus'
 import { useI18n } from 'vue-i18n'
 import { useResellerAccess } from '@/composables/useResellerAccess'
-import { useResellerCustomer } from '@/composables/useResellerCustomer'
 import { useTheme } from '@/composables/useTheme'
 // 侧栏图标用 GoToCC 的 Lucide 图形，悬停时播放动效。
 import {
-  BellIcon, CalendarCheckIcon, CanvasIcon, ChannelIcon, ChartIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CogIcon,
-  CompassIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, ModelPlazaIcon, MoonIcon, OrderIcon,
-  PluginIcon, PriceTagIcon, RechargeSubscriptionIcon, ResellerIcon, RocketIcon, ServerIcon, ShieldIcon, SignalIcon,
-  SunIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserCheckIcon, UserIcon, UsersIcon,
+  BellIcon, ChannelIcon, ChartIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CogIcon, CreditCardIcon, DashboardIcon,
+  FolderIcon, GiftIcon, GlobeIcon, MoonIcon, OrderIcon, PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon,
+  SunIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
@@ -289,15 +323,13 @@ import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import Icon from '@/components/icons/Icon.vue'
 import { usePortalArea } from '@/composables/usePortalArea'
-import { supportPathForPersonalPath } from '@/utils/adminSupport'
+import { useUserNav, type UserNavEntry } from '@/components/gotocc/nav/userNav'
 import {
-  adminSupportContext,
   beginSupportTransition,
   endSupportTransition,
   setAdminSupportContext
 } from '@/utils/adminSupportContext'
 import { ADMIN_PORTAL_HOME, USER_PORTAL_HOME } from '@/utils/portalArea'
-import navigationLinks from '../../../../navigation-links.json'
 import { vHoverSlide } from '@/components/gotocc/vHoverSlide'
 
 interface NavItem {
@@ -348,7 +380,6 @@ const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const resellerAccess = useResellerAccess()
-const resellerCustomer = useResellerCustomer()
 watch(() => authStore.user?.id, () => { void resellerAccess.load(true).catch(() => { resellerAccess.enabled.value = false }) }, { immediate: true })
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
@@ -403,12 +434,10 @@ const ChevronDownIcon = {
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
-const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
 const flagGlobalIpAccessControl = makeSidebarFlag(FeatureFlags.globalIpAccessControl)
 const flagPluginManagement = makeSidebarFlag(FeatureFlags.pluginManagement)
-const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagTeam = () => appStore.cachedPublicSettings?.team_enabled !== false
@@ -419,102 +448,28 @@ interface NavSection {
   items: NavItem[]
 }
 
-// buildSelfNavSections 构造用户端的个人导航，分三段：
-// 开始：仪表盘、开始使用（新手指引、签到中心）；
-// 使用：模型广场、API 密钥、使用记录、任务中心、服务状态、走进画布；
-// 账户：充值与订阅（站长客户是「我的额度」）、站长中心、我的团队、个人资料、MCP、管理员配置的自定义菜单。
-function buildSelfNavSections(): NavSection[] {
-  return [
-    {
-      key: 'start',
-      title: t('nav.sectionStart'),
-      items: [
-        { path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, tip: t('consoleTips.nav.dashboard') },
-        {
-          path: '/getting-started',
-          label: t('nav.startGroup'),
-          icon: RocketIcon,
-          tip: t('consoleTips.nav.startGroup'),
-          expandOnly: true,
-          children: [
-            { path: '/getting-started', label: t('nav.guide'), icon: CompassIcon, tip: t('consoleGuide.start.navDescription') },
-            { path: '/checkin', label: t('nav.checkin'), icon: CalendarCheckIcon, tip: t('consoleTips.nav.checkin') },
-          ],
-        },
-      ],
-    },
-    {
-      key: 'use',
-      title: t('nav.sectionUse'),
-      items: [
-        // 带 embedded=1 在后台布局内打开，与页眉入口一致。
-        { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, tip: t('consoleTips.nav.modelPlaza'), featureFlag: flagModelPlaza },
-        { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, tip: t('keys.description') },
-        { path: '/usage', label: t('nav.usage'), icon: ChartIcon, tip: t('usage.description'), hideInSimpleMode: true },
-        { path: '/tasks', label: t('gotocc.taskCenter.title'), icon: TaskCenterIcon, tip: t('consoleTips.nav.tasks'), hideInSimpleMode: true },
-        { path: '/monitor', label: t('nav.serviceStatus'), icon: SignalIcon, tip: t('consoleTips.nav.serviceStatus') },
-        { path: navigationLinks.canvas_url, label: t('nav.enterCanvas'), icon: CanvasIcon, tip: t('consoleTips.nav.canvas'), external: true, hideInSimpleMode: true },
-      ],
-    },
-    {
-      key: 'account',
-      title: t('nav.sectionAccount'),
-      items: [
-        resellerCustomer.isCustomer.value
-          ? { path: '/credits', label: t('nav.customerCredits'), icon: GiftIcon, tip: t('consoleTips.nav.credits'), hideInSimpleMode: true }
-          : { path: '/wallet', label: t('nav.wallet'), icon: RechargeSubscriptionIcon, tip: t('consoleTips.nav.wallet'), hideInSimpleMode: true },
-        // 站长中心含发展客户和邀请返利两部分，任一可用就显示。
-        // 没有站长资格的人（站长客户、被关闭的站长）在这里只有邀请返利，入口就叫邀请返利。
-        ...(resellerAccess.enabled.value || flagAffiliate() ? [{ path: '/reseller', label: resellerAccess.enabled.value ? t('nav.reseller') : t('nav.affiliate'), icon: ResellerIcon, tip: resellerAccess.enabled.value ? t('consoleTips.nav.reseller') : t('affiliate.description'), hideInSimpleMode: true }] : []),
-        { path: '/team', label: t('nav.team'), icon: TeamIcon, tip: t('team.description'), hideInSimpleMode: true, featureFlag: flagTeam },
-        { path: '/profile', label: t('nav.profile'), icon: UserIcon, tip: t('profile.description') },
-        { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, tip: t('mcp.description'), featureFlag: flagMCP },
-        ...customMenuItemsForUser.value.map((item): NavItem => ({
-          path: `/custom/${item.id}`,
-          label: item.label,
-          icon: null,
-          iconSvg: item.icon_svg,
-          tip: t('consoleTips.nav.custom', { name: item.label }),
-        })),
-      ],
-    },
-  ]
-}
-
-// finalizeNav 合并三重过滤：站长客户可见范围、featureFlag 过滤、简易模式过滤。
-function finalizeNav(items: NavItem[]): NavItem[] {
-  const visible = applyFeatureFlags(items.filter(item => resellerCustomer.canVisit(item.path)))
-  return authStore.isSimpleMode ? visible.filter(item => !item.hideInSimpleMode) : visible
-}
-
-// 管理员代看用户时，个人页面换成协助视图的路径；组内子项同样换。
-function toSupportPath(id: number, item: NavItem): NavItem {
-  if (item.external) return item
+// 用户端的个人导航取自共用页面清单（components/gotocc/nav/userNav.ts），分开始、使用、账户三段；
+// 显示条件（功能开关、站长客户、简易模式、管理员代看）都在清单里判断，代看时路径换成协助视图。
+const userNav = useUserNav()
+function toNavItem(entry: UserNavEntry): NavItem {
   return {
-    ...item,
-    path: supportPathForPersonalPath(id, item.path) || item.path,
-    children: item.children?.map(child => toSupportPath(id, child)),
+    path: entry.external ? entry.path : userNav.to(entry.path),
+    label: entry.title,
+    icon: entry.icon ?? null,
+    iconSvg: entry.iconSvg,
+    external: entry.external,
+    tip: entry.tip,
+    expandOnly: entry.children ? true : undefined,
+    children: entry.children?.map(toNavItem),
   }
 }
 
 // User navigation sections (regular users and administrators in the user portal).
-const userNavSections = computed((): NavSection[] => {
-  const id = adminSupportContext.value?.userId
-  return buildSelfNavSections()
-    .map(section => {
-      const items = finalizeNav(section.items)
-      return { ...section, items: id ? items.map(item => toSupportPath(id, item)) : items }
-    })
-    .filter(section => section.items.length > 0)
-})
-
-// Custom menu items filtered by visibility
-const customMenuItemsForUser = computed(() => {
-  const items = appStore.cachedPublicSettings?.custom_menu_items ?? []
-  return items
-    .filter((item) => item.visibility === 'user')
-    .sort((a, b) => a.sort_order - b.sort_order)
-})
+const userNavSections = computed((): NavSection[] => userNav.sections.value.map(section => ({
+  key: section.key,
+  title: section.title,
+  items: section.entries.map(toNavItem),
+})))
 
 const customMenuItemsForAdmin = computed(() => {
   return adminSettingsStore.customMenuItems
@@ -680,20 +635,43 @@ function toggleGroup(item: NavItem) {
   groupExpandOverrides.value.set(item.path, !isGroupExpanded(item))
 }
 
+// 侧栏收起时，分组的子项在右侧弹出：悬停或点击分组打开，指针移出分组和弹出层、点别处或按 Esc 收起。
+const flyout = ref<{ item: NavItem; top: number; left: number } | null>(null)
+const flyoutRef = ref<HTMLElement | null>(null)
+function openFlyout(item: NavItem, event: Event) {
+  if (!sidebarCollapsed.value) return
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  flyout.value = { item, top: rect.top, left: rect.right }
+}
+function leaveFlyout(event: MouseEvent) {
+  const next = event.relatedTarget as Node | null
+  if (next && (flyoutRef.value?.contains(next) || (next as Element).closest?.('[data-flyout-group]'))) return
+  flyout.value = null
+}
+function closeFlyout() {
+  flyout.value = null
+}
+watch(sidebarCollapsed, closeFlyout)
+watch(() => route.fullPath, closeFlyout)
+function onFlyoutOutside(event: PointerEvent) {
+  const target = event.target as Element
+  if (flyout.value && !flyoutRef.value?.contains(target) && !target.closest('[data-flyout-group]')) closeFlyout()
+}
+function onFlyoutKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeFlyout()
+}
+
 /**
  * Click handler for collapsible parent items.
- * - When sidebar is collapsed: do nothing (children are not visible).
+ * - When sidebar is collapsed: open the flyout with the children.
  * - When `expandOnly` is true: only toggle expand state.
  * - Otherwise (default, e.g. /admin/orders): navigate to the parent path
  *   (router-link semantics) and ensure the group is expanded.
  */
-function handleGroupClick(item: NavItem) {
+function handleGroupClick(item: NavItem, event: Event) {
   if (sidebarCollapsed.value) {
-    // 收起时看不到子项：用户端的组直接进第一项，管理端保持原样。
-    if (!isAdmin.value) {
-      handleMenuItemClick(item.children![0].path)
-      void router.push(item.children![0].path)
-    }
+    if (flyout.value?.item.path === item.path) closeFlyout()
+    else openFlyout(item, event)
     return
   }
   if (item.expandOnly) {
@@ -719,6 +697,8 @@ watch(
 )
 
 onMounted(() => {
+  document.addEventListener('pointerdown', onFlyoutOutside, true)
+  document.addEventListener('keydown', onFlyoutKey)
   if (authStore.isAdmin) {
     adminSettingsStore.fetch()
   }
@@ -733,6 +713,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onFlyoutOutside, true)
+  document.removeEventListener('keydown', onFlyoutKey)
   if (sidebarNavRef.value) {
     appStore.sidebarScrollTop = sidebarNavRef.value.scrollTop
   }
@@ -879,5 +861,42 @@ onBeforeUnmount(() => {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+/* 收起侧栏时分组的弹出子项：贴着分组右边，左侧留一段透明边，指针从分组移过来不会断开。 */
+.sidebar-flyout {
+  position: fixed;
+  z-index: 60;
+  padding-left: 8px;
+}
+.sidebar-flyout-panel {
+  display: flex;
+  min-width: 11rem;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 35%);
+}
+.sidebar-flyout-title {
+  padding: 4px 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--surface-muted);
+}
+.sidebar-flyout .sidebar-link {
+  min-height: 36px;
+  border-radius: var(--surface-radius-control);
+  color: var(--surface-muted);
+}
+.sidebar-flyout .sidebar-link:is(:hover, :focus-visible),
+.sidebar-flyout .sidebar-link-active {
+  background-color: var(--surface-hover);
+  color: var(--surface-text);
+}
+.sidebar-flyout .sidebar-link-active {
+  font-weight: 600;
 }
 </style>

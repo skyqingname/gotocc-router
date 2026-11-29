@@ -6,7 +6,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useResellerAccess } from '@/composables/useResellerAccess'
-import { isPlatformFundingPage } from '@/composables/useResellerCustomer'
+import { isCustomerHiddenPage } from '@/composables/useResellerCustomer'
 import { useAppStore } from '@/stores/app'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
@@ -1032,7 +1032,7 @@ router.beforeEach(async (to, _from, next) => {
   if (!authStore.isAdmin) {
     try { await useResellerAccess().load() }
     catch { appStore.showError('无法读取客户身份，请重试 / Could not load account access'); next(false); return }
-    if (authStore.user?.reseller_customer && isPlatformFundingPage(to.path)) { next('/credits'); return }
+    if (authStore.user?.reseller_customer && isCustomerHiddenPage(to.path)) { next('/credits'); return }
     if (!authStore.user?.reseller_customer && to.path === '/credits') { next('/dashboard'); return }
   }
 

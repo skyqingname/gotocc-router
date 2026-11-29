@@ -21,7 +21,7 @@ import { useAdminSupportViewStore } from '@/stores/adminSupportView'
 import { parseAdminSupportTargetId, type AdminSupportResource } from '@/utils/adminSupport'
 
 const pages = {
-  overview: defineAsyncComponent(() => import('@/views/user/DashboardView.vue')),
+  overview: defineAsyncComponent(() => import('@/views/user/GotoCCDashboardView.vue')),
   'api-keys': defineAsyncComponent(() => import('@/views/user/KeysView.vue')),
   usage: defineAsyncComponent(() => import('@/views/user/UsageView.vue')),
   'channel-status': defineAsyncComponent(() => import('@/views/user/ChannelStatusView.vue')),

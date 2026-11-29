@@ -66,11 +66,13 @@ export function accountSelectionDestination(
   return adminSupportPath(targetUserId, resource) + (resource === 'custom' ? '/' + currentPath.split('/custom/')[1] : '')
 }
 
+// 个人页面路径换成协助视图的路径，查询串（如 ?tab=）原样带上；没有协助视图的页面返回 null。
 export function supportPathForPersonalPath(userId: number, path: string): string | null {
-  const entry = Object.entries(selfPaths).find(([, self]) => self === path || (self === '/custom/:id' && path.startsWith('/custom/')))
+  const [pathname, query] = path.split('?') as [string, string | undefined]
+  const entry = Object.entries(selfPaths).find(([, self]) => self === pathname || (self === '/custom/:id' && pathname.startsWith('/custom/')))
   if (!entry) return null
   const resource = entry[0] as AdminSupportResource
-  return adminSupportPath(userId, resource) + (resource === 'custom' ? '/' + path.slice('/custom/'.length) : '')
+  return adminSupportPath(userId, resource) + (resource === 'custom' ? '/' + pathname.slice('/custom/'.length) : '') + (query ? `?${query}` : '')
 }
 
 // An invalid target must never fall back to the caller's writable personal
