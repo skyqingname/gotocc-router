@@ -84,15 +84,21 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	defer func() { returnErr = openAISessionRouteForwardError(ctx, account, returnErr, nil, false) }()
 
 	err := s.proxyResponsesWebSocketFromClient(ctx, c, clientConn, account, token, firstClientMessage, hooks)
-	if !IsOpenAIWSAvailabilityFallback(err) {
+	if !isOpenAIWSIngressHTTPBridgeFallback(err) {
 		return err
 	}
-	if hooks != nil && hooks.OnAvailabilityHTTPFallback != nil {
-		if err := hooks.OnAvailabilityHTTPFallback(); err != nil {
+	// Only the "no serving account" fallback marks the bridged HTTP attempt;
+	// a relay without WebSocket support keeps the ordinary HTTP error handling.
+	availability := IsOpenAIWSAvailabilityFallback(err)
+	if hooks != nil && hooks.OnHTTPBridgeFallback != nil {
+		if err := hooks.OnHTTPBridgeFallback(availability); err != nil {
 			return err
 		}
 	}
-	ctx = WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID)
+	if availability {
+		ctx = WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID)
+	}
+	ctx = s.WithResponsesWebSocketInflightTransport(ctx, account, firstClientMessage)
 	return s.proxyResponsesWebSocketFromClient(ctx, c, clientConn, account, token, firstClientMessage, hooks)
 }
 
@@ -892,7 +898,13 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 			}
 			if bridgeErr != nil {
 				var failoverErr *UpstreamFailoverError
-				if !IsAutoRoutingRequest(ctx) && turn > 1 && errors.As(bridgeErr, &failoverErr) && failoverErr != nil {
+				if turn > 1 && errors.As(bridgeErr, &failoverErr) && failoverErr != nil {
+					// A smart-routing turn keeps its own route state, which a
+					// replacement account cannot rebuild. The nil current-turn
+					// payload makes the handler close instead of replaying turn 1.
+					if IsAutoRoutingRequest(ctx) {
+						return newOpenAIWSCurrentTurnFailoverError(bridgeErr, nil)
+					}
 					retryPayload, retrySafe, retryPayloadErr := buildOpenAIWSCurrentTurnRetryPayload(
 						currentBridgePayload.accountIdentitySourceRaw,
 						turnAccountFailoverInput,
@@ -1086,6 +1098,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 			canonicalModel := canonicalOpenAIAccountSchedulingModel(account, ingressSessionOriginalModel)
 			if turn == 1 {
 				if fallback := s.openAIUpstreamUnavailableWSFallback(c, account, nil, acquireErr, false); fallback != nil {
+					return nil, fallback
+				}
+				if fallback := s.openAIWSIngressTransportUnsupportedFallback(c, account, acquireErr, false); fallback != nil {
 					return nil, fallback
 				}
 			}

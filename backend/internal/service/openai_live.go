@@ -428,9 +428,10 @@ func (s *OpenAIGatewayService) createUpstreamLiveCall(
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		logLiveUpstreamFailure(ctx, account.ID, resp.StatusCode, resp.Header, responseBody)
 		return nil, &UpstreamFailoverError{
-			StatusCode:      resp.StatusCode,
-			ResponseBody:    responseBody,
-			ResponseHeaders: resp.Header.Clone(),
+			openAIRejectionMessage: openAIClientRejectionText(account, resp.StatusCode, responseBody),
+			StatusCode:             resp.StatusCode,
+			ResponseBody:           responseBody,
+			ResponseHeaders:        resp.Header.Clone(),
 		}
 	}
 	if locationErr != nil {

@@ -25,13 +25,18 @@ func openAIUpstreamUnavailableHTTPMessage(account *Account, status int, body []b
 		return "", false
 	}
 	message := strings.TrimSpace(extractUpstreamErrorMessage(body))
+	// Capacity shedding is request-scoped even inside the WS fallback window:
+	// its own handling neither cools the account nor switches it as a fault.
+	if isOpenAIHTTPCapacityShed(status, message, body) {
+		return "", false
+	}
 	if afterWSFallback && openAIWSFallbackHTTPStatusUnavailable(status) {
 		if message == "" {
 			message = http.StatusText(status)
 		}
 		return message, true
 	}
-	if (status != http.StatusBadGateway && status != http.StatusServiceUnavailable) || isOpenAIHTTPCapacityShed(status, message, body) {
+	if status != http.StatusBadGateway && status != http.StatusServiceUnavailable {
 		return "", false
 	}
 	upstreamText := strings.ToLower(string(body) + "\n" + message)
@@ -80,8 +85,11 @@ func isOpenAIWSAvailabilityHTTPFallback(ctx context.Context, account *Account) b
 	return account != nil && account.IsOpenAI() && id == account.ID
 }
 
+// A 429 keeps the rate-limit accounting (Retry-After, OAuth 429 stop) and a
+// WS handshake 404/405/426 keeps the transport-unsupported fallback; only a
+// 5xx means the upstream is temporarily without a serving account.
 func openAIWSFallbackHTTPStatusUnavailable(status int) bool {
-	return status == http.StatusTooManyRequests || status >= 500 && status <= 599
+	return status >= 500 && status <= 599
 }
 
 func IsOpenAIWSAvailabilityFallback(err error) bool {
@@ -103,17 +111,13 @@ func (s *OpenAIGatewayService) openAIUpstreamUnavailableWSFallback(
 	case errors.As(err, &closeErr) && closeErr.Code == coderws.StatusTryAgainLater:
 		closeCode = int(closeErr.Code)
 		message = closeErr.Reason
-	case errors.As(err, &dialErr):
+	case errors.As(err, &dialErr) && openAIWSFallbackHTTPStatusUnavailable(dialErr.StatusCode):
 		upstreamStatus = dialErr.StatusCode
-		switch upstreamStatus {
-		case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusUpgradeRequired:
-		default:
-			if !openAIWSFallbackHTTPStatusUnavailable(upstreamStatus) {
-				return nil
-			}
+		message = extractUpstreamErrorMessage(dialErr.ResponseBody)
+		if isOpenAIHTTPCapacityShed(upstreamStatus, message, dialErr.ResponseBody) {
+			return nil
 		}
 		headers = dialErr.ResponseHeaders
-		message = extractUpstreamErrorMessage(dialErr.ResponseBody)
 		if strings.TrimSpace(message) == "" {
 			message = http.StatusText(upstreamStatus)
 		}
@@ -128,6 +132,51 @@ func (s *OpenAIGatewayService) openAIUpstreamUnavailableWSFallback(
 		Passthrough: passthrough, Kind: "ws_fallback", Reason: openAIWSAvailabilityFallbackReason, Message: sanitizeUpstreamErrorMessage(message),
 	})
 	return wrapOpenAIWSFallback(openAIWSAvailabilityFallbackReason, err)
+}
+
+// openAIWSIngressTransportUnsupportedFallback keeps a WS client on the HTTP
+// bridge when the first upstream handshake says the relay does not serve
+// WebSocket (404/405/426). The account cools with the transport-unsupported
+// reason and its own cooldown; it carries no "no serving account" mark.
+func (s *OpenAIGatewayService) openAIWSIngressTransportUnsupportedFallback(c *gin.Context, account *Account, err error, passthrough bool) error {
+	var dialErr *openAIWSDialError
+	if !account.IsOpenAI() || !errors.As(err, &dialErr) {
+		return nil
+	}
+	var reason string
+	switch dialErr.StatusCode {
+	case http.StatusUpgradeRequired:
+		reason = "upgrade_required"
+	case http.StatusNotFound, http.StatusMethodNotAllowed:
+		reason = "ws_unsupported"
+	default:
+		return nil
+	}
+	s.markOpenAIWSFallbackCooling(account.ID, reason)
+	proxyID, proxyName := opsUpstreamWSProxyAttribution(account)
+	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
+		Platform: account.Platform, AccountID: account.ID, AccountName: account.Name, ProxyID: proxyID, ProxyName: proxyName,
+		UpstreamStatusCode: dialErr.StatusCode, UpstreamRequestID: dialErr.ResponseHeaders.Get("x-request-id"),
+		Passthrough: passthrough, Kind: "ws_fallback", Reason: reason,
+		Message: sanitizeUpstreamErrorMessage(extractUpstreamErrorMessage(dialErr.ResponseBody)),
+	})
+	return wrapOpenAIWSFallback(reason, err)
+}
+
+// isOpenAIWSIngressHTTPBridgeFallback reports a first-turn WS ingress failure
+// that is replayed on the same account over the HTTP bridge.
+func isOpenAIWSIngressHTTPBridgeFallback(err error) bool {
+	var fallback *openAIWSFallbackError
+	var dialErr *openAIWSDialError
+	return IsOpenAIWSAvailabilityFallback(err) ||
+		errors.As(err, &fallback) && isOpenAIWSTransportUnsupportedReason(fallback.Reason) && errors.As(err, &dialErr)
+}
+
+// openAIWSIngressBridgeCooling covers both fallback windows that keep new WS
+// sessions of this account on the HTTP bridge.
+func (s *OpenAIGatewayService) openAIWSIngressBridgeCooling(accountID int64) bool {
+	reason := s.openAIWSFallbackCoolingReason(accountID)
+	return reason == openAIWSAvailabilityFallbackReason || isOpenAIWSTransportUnsupportedReason(reason)
 }
 
 func (s *OpenAIGatewayService) cooldownOpenAIUnavailableAccount(

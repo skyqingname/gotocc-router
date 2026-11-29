@@ -3247,8 +3247,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		var aggregateTurnKey atomic.Pointer[service.APIKey]
 		aggregateTurnKey.Store(apiKey)
 		hooks := &service.OpenAIWSIngressHooks{
-			OnAvailabilityHTTPFallback: func() error {
-				ctx = service.WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID)
+			OnHTTPBridgeFallback: func(availability bool) error {
+				if availability {
+					ctx = service.WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID)
+				}
 				if err := prepareAttemptInflight(account, wsFirstMessage); err != nil {
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)
 				}

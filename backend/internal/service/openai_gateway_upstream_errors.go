@@ -460,6 +460,7 @@ func isOpenAIProxyRetryBufferLimitError(statusCode int, upstreamMsg string, upst
 }
 
 func newOpenAIUpstreamFailoverError(
+	account *Account,
 	statusCode int,
 	responseHeaders http.Header,
 	responseBody []byte,
@@ -471,6 +472,7 @@ func newOpenAIUpstreamFailoverError(
 	}
 	requestScopedCapacity := isOpenAIHTTPCapacityShed(statusCode, upstreamMsg, responseBody)
 	failoverErr := &UpstreamFailoverError{
+		openAIRejectionMessage: openAIClientRejectionText(account, statusCode, responseBody),
 		StatusCode:             statusCode,
 		ResponseBody:           responseBody,
 		ResponseHeaders:        responseHeaders.Clone(),
@@ -577,13 +579,14 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		return newOpenAIRelayIncompatibleFailoverError(account, responseHeaders, responseBody)
 	}
 	if account != nil && account.Platform == PlatformOpenAI && statusCode == http.StatusTooManyRequests && openAISharedRateLimit(classificationHeaders, responseBody) {
-		failure := newOpenAIUpstreamFailoverError(statusCode, responseHeaders, responseBody, upstreamMsg, false)
+		failure := newOpenAIUpstreamFailoverError(account, statusCode, responseHeaders, responseBody, upstreamMsg, false)
 		failure.Scope = GatewayFailureScopeProvider
 		failure.NextAccountAction = NextAccountStop
 		return failure
 	}
 	oauth429Retry := s.shouldRetryOpenAIOAuth429OnSameAccountWithResponse(account, statusCode, shouldDisable, classificationHeaders, responseBody)
 	failoverErr := newOpenAIUpstreamFailoverError(
+		account,
 		statusCode,
 		responseHeaders,
 		responseBody,
@@ -652,7 +655,7 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamConnectivityHTTPError(
 		event.AccountName = account.Name
 	}
 	appendOpsUpstreamError(c, event)
-	return newOpenAIUpstreamFailoverError(resp.StatusCode, resp.Header, body, upstreamMsg, false)
+	return newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, body, upstreamMsg, false)
 }
 
 func marshalOpenAIUpstreamJSON(v any) ([]byte, error) {
@@ -768,7 +771,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 			Message:            OpenAIProxyRetryBufferLimitClientMessage,
 			Detail:             upstreamDetail,
 		})
-		return nil, newOpenAIUpstreamFailoverError(resp.StatusCode, resp.Header, body, upstreamMsg, false)
+		return nil, newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, body, upstreamMsg, false)
 	}
 	if connectivityErr := s.handleOpenAIUpstreamConnectivityHTTPError(c, account, resp, body, upstreamMsg, upstreamDetail, false); connectivityErr != nil {
 		return nil, connectivityErr
@@ -800,6 +803,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		})
 		s.handleOpenAIAccountUpstreamError(ctx, account, resp.StatusCode, resp.Header, body, requestedModel...)
 		return nil, newOpenAIUpstreamFailoverError(
+			account,
 			resp.StatusCode,
 			resp.Header,
 			body,
@@ -817,7 +821,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		"upstream_error",
 		"Upstream request failed",
 	); matched {
-		SetOpenAIErrorMessageSource(c, resp.StatusCode, body)
+		setOpenAIErrorMessageSource(c, resp.StatusCode, body, account)
 		MarkResponseCommitted(c)
 		c.JSON(status, gin.H{
 			"error": gin.H{
@@ -890,6 +894,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 	})
 	if shouldDisable && (s.accountRepo != nil || !isOpenAIModelNotFoundError(resp.StatusCode, body)) {
 		return nil, &UpstreamFailoverError{
+			openAIRejectionMessage: openAIClientRejectionText(account, resp.StatusCode, body),
 			StatusCode:             resp.StatusCode,
 			ResponseBody:           body,
 			RetryableOnSameAccount: false,
@@ -909,7 +914,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 	// 回真实状态码 + invalid_request_error + 真实 message；/v1/images 还额外透传
 	// code/param。原生 Responses 是唯一漏掉的一条。
 	if isOpenAIDeterministicClientError(resp.StatusCode) || isOpenAIModelNotFoundError(resp.StatusCode, body) {
-		writeOpenAIUpstreamClientError(c, resp.StatusCode, body, upstreamMsg)
+		writeOpenAIUpstreamClientError(c, account, resp.StatusCode, body, upstreamMsg)
 		if isOpenAIModelNotFoundError(resp.StatusCode, body) || openAIInputTerminalCode(resp.StatusCode, body) != "" {
 			return nil, &openAIRequestTerminalError{cause: fmt.Errorf("upstream error: %d message=%s", resp.StatusCode, upstreamMsg)}
 		}
@@ -953,7 +958,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		SetCodexPublicErrorFinal(c, key, publicStatus)
 		if definition, ok := codexPublicErrorByKey(key); ok {
 			errType = definition.ErrorType
-			errMsg = CodexPublicErrorResponseMessage(key, definition.DefaultMessage, resp.StatusCode, body)
+			errMsg = CodexPublicErrorResponseMessage(account, key, definition.DefaultMessage, resp.StatusCode, body)
 		}
 	}
 	c.JSON(statusCode, gin.H{
@@ -1103,6 +1108,7 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 	})
 	if shouldDisable {
 		return nil, &UpstreamFailoverError{
+			openAIRejectionMessage: openAIClientRejectionText(account, resp.StatusCode, body),
 			StatusCode:             resp.StatusCode,
 			ResponseBody:           body,
 			RetryableOnSameAccount: false,
@@ -1126,14 +1132,14 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 	}
 	if account != nil && account.Platform == PlatformOpenAI {
 		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
-			SetOpenAIErrorMessageSource(c, resp.StatusCode, body)
+			setOpenAIErrorMessageSource(c, resp.StatusCode, body, account)
 		}
 		key, publicStatus := ClassifyCodexPublicFailure(resp.StatusCode, body)
 		statusCode = publicStatus
 		SetCodexPublicErrorFinal(c, key, publicStatus)
 		if definition, ok := codexPublicErrorByKey(key); ok {
 			errType = definition.ErrorType
-			upstreamMsg = CodexPublicErrorResponseMessage(key, definition.DefaultMessage, resp.StatusCode, body)
+			upstreamMsg = CodexPublicErrorResponseMessage(account, key, definition.DefaultMessage, resp.StatusCode, body)
 		}
 	}
 

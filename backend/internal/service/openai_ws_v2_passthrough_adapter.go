@@ -779,7 +779,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 	firstTurnSettled := false
 	defer func() {
-		if firstTurnSettled || IsOpenAIWSAvailabilityFallback(returnErr) || hooks == nil || hooks.AfterTurn == nil {
+		if firstTurnSettled || isOpenAIWSIngressHTTPBridgeFallback(returnErr) || hooks == nil || hooks.AfterTurn == nil {
 			return
 		}
 		hooks.AfterTurn(1, nil, wrapOpenAIWSIngressTurnError("write_upstream", errors.New("first websocket turn did not reach upstream"), false))
@@ -997,6 +997,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			truncateOpenAIWSLogValue(err.Error(), openAIWSLogValueMaxLen),
 		)
 		if fallback := s.openAIUpstreamUnavailableWSFallback(c, account, handshakeHeaders, dialErr, true); fallback != nil {
+			return fallback
+		}
+		if fallback := s.openAIWSIngressTransportUnsupportedFallback(c, account, dialErr, true); fallback != nil {
 			return fallback
 		}
 		if failure := s.openAIWSDialFailover(ctx, c, account, dialErr, true); failure != nil {

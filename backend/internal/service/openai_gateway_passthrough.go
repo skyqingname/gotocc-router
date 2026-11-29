@@ -336,7 +336,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 	}
 
-	if result, handled, wsErr := s.tryCodexHTTPWebSocket(ctx, c, account, body, token, requestedModel, policyModel, gjson.GetBytes(body, "prompt_cache_key").String(), startTime); handled {
+	if httpCtx, result, handled, wsErr := s.tryCodexHTTPWebSocket(ctx, c, account, body, token, requestedModel, policyModel, gjson.GetBytes(body, "prompt_cache_key").String(), startTime); handled {
 		if result != nil {
 			result.UpstreamModel = policyModel
 			if result.ImageCount > 0 {
@@ -346,7 +346,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			}
 		}
 		return result, wsErr
+	} else {
+		ctx = httpCtx
 	}
+	afterWSFallback := isOpenAIWSAvailabilityHTTPFallback(ctx, account)
 
 	if c != nil {
 		c.Set("openai_passthrough", true)
@@ -483,7 +486,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			// 透传模式默认保持原样代理；容量错误以及 API-key 上游的瞬时
 			// 5xx 应先触发多账号 failover，且此时尚未写入下游响应。
 			// probeBody 已在上方任务探测时读取过一次，直接复用避免重复读取。
-			if shouldFailoverOpenAIPassthroughResponse(account, resp.StatusCode, probeBody) {
+			if shouldFailoverOpenAIPassthroughResponse(account, resp.StatusCode, probeBody, afterWSFallback) {
 				return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
 			}
 			return nil, s.handleErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
@@ -532,7 +535,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 				if signal, ok := asOpenAICompactFallbackSignal(handleErr); ok {
 					_ = resp.Body.Close()
 					compactResp, compactBody := openAICompactFallbackErrorResponse(resp, signal)
-					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody) {
+					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody, afterWSFallback) {
 						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
 					}
 					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
@@ -584,7 +587,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 				if signal, ok := asOpenAICompactFallbackSignal(handleErr); ok {
 					_ = resp.Body.Close()
 					compactResp, compactBody := openAICompactFallbackErrorResponse(resp, signal)
-					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody) {
+					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody, afterWSFallback) {
 						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
 					}
 					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
@@ -861,14 +864,14 @@ func stripOpenAILegacyResponsesBeta(headers http.Header) {
 	}
 }
 
-func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, responseBody []byte) bool {
+func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, responseBody []byte, afterWSFallback bool) bool {
 	if hit, _, _ := detectOpenAICyberPolicy(responseBody); hit {
 		return false
 	}
 	if isOpenAIContextWindowError("", responseBody) {
 		return false
 	}
-	if _, unavailable := openAIUpstreamUnavailableHTTPMessage(account, statusCode, responseBody, false); unavailable {
+	if _, unavailable := openAIUpstreamUnavailableHTTPMessage(account, statusCode, responseBody, afterWSFallback); unavailable {
 		return true
 	}
 	if isOpenAIRelayIncompatible400(account, statusCode, "", responseBody) {
@@ -1126,7 +1129,7 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 	clientMsg := sanitizeOpenAIPassthroughClientErrorText(account, upstreamMsg)
 	if isOpenAIModelNotFoundError(resp.StatusCode, body) || openAIInputTerminalCode(resp.StatusCode, body) != "" ||
 		isOpenAIInvalidEncryptedContentError(resp.StatusCode, upstreamMsg, body) {
-		writeOpenAIUpstreamClientError(c, publicStatus, body, clientMsg)
+		writeOpenAIUpstreamClientError(c, account, publicStatus, body, clientMsg)
 	} else if isOpenAIContextWindowError(upstreamMsg, body) && upstreamMsg != "" {
 		writeOpenAIPassthroughErrorEnvelope(c, publicStatus, resp.Header, clientMsg)
 	} else {
@@ -2441,7 +2444,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 					}
 					if !cyberHit && !sawBareError {
 						if status, errType, errMsg, matched := applyOpenAIStreamFailedErrorPassthroughRule(c, account.Platform, dataBytes, failedMessage); matched {
-							SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(dataBytes), dataBytes)
+							setOpenAIErrorMessageSource(c, openAIErrorEventStatus(dataBytes), dataBytes, account)
 							// 命中透传规则也要记录 ops 上游错误事件（对齐 CC/Messages 与
 							// antigravity 先例），否则透传命中的 failed 在监控中不可见。
 							s.recordOpenAIStreamUpstreamError(c, account, true, upstreamRequestID, "http_error", dataBytes, failedMessage)
@@ -2741,7 +2744,7 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 		if failoverErr := s.nonStreamingTerminalFailureFailover(c, resp, account, true, terminalType, terminalPayload, msg, mappedModel); failoverErr != nil {
 			return nil, failoverErr
 		}
-		SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(terminalPayload), terminalPayload)
+		setOpenAIErrorMessageSource(c, openAIErrorEventStatus(terminalPayload), terminalPayload, account)
 		return nil, s.writeOpenAINonStreamingProtocolError(resp, c, account, msg)
 	}
 	finalResponse, ok := extractCodexFinalResponse(bodyText)

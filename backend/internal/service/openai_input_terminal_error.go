@@ -49,14 +49,14 @@ func (s *OpenAIGatewayService) writeOpenAINonStreamingInputTerminal(resp *http.R
 		message = code
 	}
 	setOpsUpstreamError(c, http.StatusBadRequest, code, "")
-	SetOpenAIErrorMessageSource(c, http.StatusBadRequest, payload)
+	setOpenAIErrorMessageSource(c, http.StatusBadRequest, payload, account)
 	if openAICompactClientWantsStream(c) && StopOpenAICompactSSEKeepaliveCommitted(c) {
 		writeOpenAICompactSSEFailureMessage(c, http.StatusBadRequest, code, message)
 	} else {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 		s.finalizeCodexClientQuotaHeaders(c.Writer.Header(), c, account)
 		c.Writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-		writeOpenAIUpstreamClientError(c, http.StatusBadRequest, payload, message)
+		writeOpenAIUpstreamClientError(c, account, http.StatusBadRequest, payload, message)
 	}
 	return &openAIRequestTerminalError{cause: fmt.Errorf("upstream terminal input error: %s", code)}
 }

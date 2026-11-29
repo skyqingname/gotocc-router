@@ -715,7 +715,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 					}
 					if !cyberHit && !sawBareError {
 						if status, errType, errMsg, matched := applyOpenAIStreamFailedErrorPassthroughRule(c, account.Platform, dataBytes, failedMessage); matched {
-							SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(dataBytes), dataBytes)
+							setOpenAIErrorMessageSource(c, openAIErrorEventStatus(dataBytes), dataBytes, account)
 							sawFailedEvent = true
 							// 命中透传规则也要记录 ops 上游错误事件（对齐 CC/Messages 与
 							// antigravity 先例），否则透传命中的 failed 在监控中不可见。
@@ -1955,7 +1955,7 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 		if failoverErr := s.nonStreamingTerminalFailureFailover(c, resp, account, false, terminalType, terminalPayload, msg, mappedModel); failoverErr != nil {
 			return nil, failoverErr
 		}
-		SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(terminalPayload), terminalPayload)
+		setOpenAIErrorMessageSource(c, openAIErrorEventStatus(terminalPayload), terminalPayload, account)
 		return nil, s.writeOpenAINonStreamingProtocolError(resp, c, account, msg)
 	}
 	finalResponse, ok := extractCodexFinalResponse(bodyText)
@@ -2202,7 +2202,7 @@ func (s *OpenAIGatewayService) writeOpenAINonStreamingModelNotFound(resp *http.R
 	} else {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 		s.finalizeCodexClientQuotaHeaders(c.Writer.Header(), c, account)
-		writeOpenAIUpstreamClientError(c, status, payload, message)
+		writeOpenAIUpstreamClientError(c, account, status, payload, message)
 	}
 	return &openAIRequestTerminalError{cause: fmt.Errorf("non-streaming openai protocol error: %s", message)}
 }
