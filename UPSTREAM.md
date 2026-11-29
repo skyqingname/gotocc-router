@@ -6,6 +6,19 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.25+custom.008` is a local candidate on top of owned main
+`64847ad83` (which carries `0.2.25+custom.007`). It applies the 2026-11-29
+review: one user-console page definition and a single reseller-customer
+boundary shared by the sidebar, search, user menu and dashboard shortcuts,
+with matching backend refusals for affiliate endpoints; built-in payment flow
+fixes; service status and dashboard counting each request once on the same
+definitions; check-in row locking and positive credits; request-ID search
+across stored forms; and the OpenAI upstream WebSocket "no serving account"
+fallback for HTTP requests after submission, with rate limits, unsupported
+transports and capacity shedding kept on their own paths. Root parameter
+`dashboard-focus.json` is new. Upstream-owned frontend files removed are
+listed in `upstream-removed-paths.json`. No database migration.
+
 GoToCC `0.2.25+custom.007` is a local candidate on top of owned main
 `598962887` (which carries `0.2.25+custom.004`) and includes the
 `0.2.25+custom.005` and `0.2.25+custom.006` candidates. It regroups the user
