@@ -144,7 +144,7 @@ func (s *OpenAIGatewayService) failoverOpenAIUpstreamHTTPError(
 			Message:            OpenAIProxyRetryBufferLimitClientMessage,
 			Detail:             upstreamDetail,
 		})
-		return newOpenAIUpstreamFailoverError(resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
+		return newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
 	}
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),

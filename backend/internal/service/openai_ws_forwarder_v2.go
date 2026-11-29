@@ -807,7 +807,7 @@ readLoop:
 			if !reqStream {
 				s.finalizeCodexClientQuotaHeaders(c.Writer.Header(), c, account)
 				if terminalStatus, ok := openAIRequestTerminalEventStatus(message); ok {
-					writeOpenAIUpstreamClientError(c, terminalStatus, message, sanitizeUpstreamErrorMessage(errMsg))
+					writeOpenAIUpstreamClientError(c, account, terminalStatus, message, sanitizeUpstreamErrorMessage(errMsg))
 				} else {
 					c.JSON(statusCode, gin.H{
 						"error": gin.H{
@@ -882,7 +882,7 @@ readLoop:
 					setOpsUpstreamError(c, status, errMsg, "")
 					if !reqStream {
 						s.finalizeCodexClientQuotaHeaders(c.Writer.Header(), c, account)
-						writeOpenAIUpstreamClientError(c, status, message, errMsg)
+						writeOpenAIUpstreamClientError(c, account, status, message, errMsg)
 					}
 					cleanExit = len(pendingJSONDocuments) == 0
 					return resultWithUsage(), &openAIRequestTerminalError{cause: fmt.Errorf("openai ws response failed: %s", errMsg)}

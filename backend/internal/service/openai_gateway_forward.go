@@ -886,7 +886,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 	SetOpsUpstreamModel(c, upstreamModel)
 
-	if result, handled, wsErr := s.tryCodexHTTPWebSocket(ctx, c, account, body, token, originalModel, upstreamModel, clientPromptCacheKey, startTime); handled {
+	if httpCtx, result, handled, wsErr := s.tryCodexHTTPWebSocket(ctx, c, account, body, token, originalModel, upstreamModel, clientPromptCacheKey, startTime); handled {
 		if result != nil {
 			result.UpstreamModel = upstreamModel
 			result.BillingModel = billingModel
@@ -897,6 +897,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			}
 		}
 		return result, wsErr
+	} else {
+		ctx = httpCtx
 	}
 
 	// 命中 WS 时仅走 WebSocket Mode；不再自动回退 HTTP。

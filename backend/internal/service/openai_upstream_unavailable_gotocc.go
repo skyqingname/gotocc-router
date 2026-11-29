@@ -25,13 +25,18 @@ func openAIUpstreamUnavailableHTTPMessage(account *Account, status int, body []b
 		return "", false
 	}
 	message := strings.TrimSpace(extractUpstreamErrorMessage(body))
+	// Capacity shedding is request-scoped even inside the WS fallback window:
+	// its own handling neither cools the account nor switches it as a fault.
+	if isOpenAIHTTPCapacityShed(status, message, body) {
+		return "", false
+	}
 	if afterWSFallback && openAIWSFallbackHTTPStatusUnavailable(status) {
 		if message == "" {
 			message = http.StatusText(status)
 		}
 		return message, true
 	}
-	if (status != http.StatusBadGateway && status != http.StatusServiceUnavailable) || isOpenAIHTTPCapacityShed(status, message, body) {
+	if status != http.StatusBadGateway && status != http.StatusServiceUnavailable {
 		return "", false
 	}
 	upstreamText := strings.ToLower(string(body) + "\n" + message)
@@ -80,8 +85,11 @@ func isOpenAIWSAvailabilityHTTPFallback(ctx context.Context, account *Account) b
 	return account != nil && account.IsOpenAI() && id == account.ID
 }
 
+// A 429 keeps the rate-limit accounting (Retry-After, OAuth 429 stop) and a
+// WS handshake 404/405/426 keeps the transport-unsupported fallback; only a
+// 5xx means the upstream is temporarily without a serving account.
 func openAIWSFallbackHTTPStatusUnavailable(status int) bool {
-	return status == http.StatusTooManyRequests || status >= 500 && status <= 599
+	return status >= 500 && status <= 599
 }
 
 func IsOpenAIWSAvailabilityFallback(err error) bool {
@@ -103,17 +111,13 @@ func (s *OpenAIGatewayService) openAIUpstreamUnavailableWSFallback(
 	case errors.As(err, &closeErr) && closeErr.Code == coderws.StatusTryAgainLater:
 		closeCode = int(closeErr.Code)
 		message = closeErr.Reason
-	case errors.As(err, &dialErr):
+	case errors.As(err, &dialErr) && openAIWSFallbackHTTPStatusUnavailable(dialErr.StatusCode):
 		upstreamStatus = dialErr.StatusCode
-		switch upstreamStatus {
-		case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusUpgradeRequired:
-		default:
-			if !openAIWSFallbackHTTPStatusUnavailable(upstreamStatus) {
-				return nil
-			}
+		message = extractUpstreamErrorMessage(dialErr.ResponseBody)
+		if isOpenAIHTTPCapacityShed(upstreamStatus, message, dialErr.ResponseBody) {
+			return nil
 		}
 		headers = dialErr.ResponseHeaders
-		message = extractUpstreamErrorMessage(dialErr.ResponseBody)
 		if strings.TrimSpace(message) == "" {
 			message = http.StatusText(upstreamStatus)
 		}

@@ -30,16 +30,24 @@ func isOpenAIRelayIncompatible400(account *Account, status int, message string, 
 	return false
 }
 
+// openAIClientRejectionText is the upstream 400/422 rejection text a client
+// may read, without the account's credentials or its upstream host name.
+func openAIClientRejectionText(account *Account, status int, payload []byte) string {
+	return sanitizeOpenAIPassthroughClientErrorText(account, codexRequestRejectionMessage(status, payload))
+}
+
 func newOpenAIRelayIncompatibleFailoverError(account *Account, headers http.Header, payload []byte) *UpstreamFailoverError {
+	rejection := openAIClientRejectionText(account, http.StatusBadRequest, payload)
 	return &UpstreamFailoverError{
-		StatusCode:        http.StatusBadRequest,
-		ResponseHeaders:   headers.Clone(),
-		ResponseBody:      payload,
-		Stage:             GatewayFailureStageInference,
-		Scope:             GatewayFailureScopeAccount,
-		Reason:            openAIRelayIncompatibleReason,
-		NextAccountAction: NextAccountRetry,
-		ClientMessage:     sanitizeOpenAIPassthroughClientErrorText(account, codexRequestRejectionMessage(http.StatusBadRequest, payload)),
+		openAIRejectionMessage: rejection,
+		StatusCode:             http.StatusBadRequest,
+		ResponseHeaders:        headers.Clone(),
+		ResponseBody:           payload,
+		Stage:                  GatewayFailureStageInference,
+		Scope:                  GatewayFailureScopeAccount,
+		Reason:                 openAIRelayIncompatibleReason,
+		NextAccountAction:      NextAccountRetry,
+		ClientMessage:          rejection,
 	}
 }
 

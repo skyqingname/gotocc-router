@@ -44,21 +44,18 @@ func isLocalOpenAIError(c *gin.Context) bool {
 	return ok && marked
 }
 
-// SetOpenAIErrorMessageSource keeps the trusted classification and the display
-// text needed for a rejected request. Call only when committing a final
-// error, not while classifying retry candidates: a recovered account must not
-// supply the source for a later failure. status is the real final upstream
-// status, not the downstream writer's not-yet-committed status.
-func SetOpenAIErrorMessageSource(c *gin.Context, status int, payload []byte) {
-	setOpenAIErrorMessageSource(c, status, payload, nil)
-}
-
+// setOpenAIErrorMessageSource keeps the trusted classification and the display
+// text needed for a rejected request, sanitized with the account that received
+// it. Call only when committing a final error, not while classifying retry
+// candidates: a recovered account must not supply the source for a later
+// failure. status is the real final upstream status, not the downstream
+// writer's not-yet-committed status.
 func setOpenAIErrorMessageSource(c *gin.Context, status int, payload []byte, account *Account) {
 	if c == nil {
 		return
 	}
 	key, _ := ClassifyCodexPublicFailure(status, payload)
-	source := openAIErrorMessageSource{status: status, recorded: true, key: key, upstreamMessage: sanitizeOpenAIPassthroughClientErrorText(account, codexRequestRejectionMessage(status, payload))}
+	source := openAIErrorMessageSource{status: status, recorded: true, key: key, upstreamMessage: openAIClientRejectionText(account, status, payload)}
 	if code := openAIErrorMessageCode(payload); code != "" {
 		source.code = code
 	}
@@ -197,10 +194,7 @@ func (e *UpstreamFailoverError) SetOpenAIErrorMessageSource(c *gin.Context) {
 	if key == "" {
 		key, _ = ClassifyCodexPublicFailure(status, e.ResponseBody)
 	}
-	source := openAIErrorMessageSource{status: status, recorded: true, key: key, upstreamMessage: codexRequestRejectionMessage(status, e.ResponseBody)}
-	if e.Reason == openAIRelayIncompatibleReason {
-		source.upstreamMessage = e.ClientMessage
-	}
+	source := openAIErrorMessageSource{status: status, recorded: true, key: key, upstreamMessage: e.openAIRejectionMessage}
 	if e.openAIErrorMessageCode != "" {
 		source.code = e.openAIErrorMessageCode
 	}
@@ -508,9 +502,10 @@ func codexPublicErrorMessageWithUpstream(key, message, upstreamMessage string) s
 	}
 }
 
-// CodexPublicErrorResponseMessage applies upstream rejection text to a public message.
-func CodexPublicErrorResponseMessage(key, message string, status int, payload []byte) string {
-	return codexPublicErrorMessageWithUpstream(key, message, codexRequestRejectionMessage(status, payload))
+// CodexPublicErrorResponseMessage applies the account-sanitized upstream
+// rejection text to a public message.
+func CodexPublicErrorResponseMessage(account *Account, key, message string, status int, payload []byte) string {
+	return codexPublicErrorMessageWithUpstream(key, message, openAIClientRejectionText(account, status, payload))
 }
 
 // CodexPublicErrorFinalMessage applies the final upstream text to an effective catalog message.
@@ -526,7 +521,7 @@ func (s *OpenAIGatewayService) projectOpenAIWebSocketOutput(ctx context.Context,
 			status := openAIWSRejectionStatus(payload)
 			if status == http.StatusBadRequest || status == http.StatusUnprocessableEntity {
 				key, _ := ClassifyCodexPublicFailure(status, payload)
-				source = openAIErrorMessageSource{status: status, key: key, upstreamMessage: sanitizeOpenAIPassthroughClientErrorText(account, codexRequestRejectionMessage(status, payload))}
+				source = openAIErrorMessageSource{status: status, key: key, upstreamMessage: openAIClientRejectionText(account, status, payload)}
 			}
 		}
 		return normalizeOpenAIErrorMessageWithResolver(payload, source, func(key string) string {

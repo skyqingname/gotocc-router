@@ -892,7 +892,13 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 			}
 			if bridgeErr != nil {
 				var failoverErr *UpstreamFailoverError
-				if !IsAutoRoutingRequest(ctx) && turn > 1 && errors.As(bridgeErr, &failoverErr) && failoverErr != nil {
+				if turn > 1 && errors.As(bridgeErr, &failoverErr) && failoverErr != nil {
+					// A smart-routing turn keeps its own route state, which a
+					// replacement account cannot rebuild. The nil current-turn
+					// payload makes the handler close instead of replaying turn 1.
+					if IsAutoRoutingRequest(ctx) {
+						return newOpenAIWSCurrentTurnFailoverError(bridgeErr, nil)
+					}
 					retryPayload, retrySafe, retryPayloadErr := buildOpenAIWSCurrentTurnRetryPayload(
 						currentBridgePayload.accountIdentitySourceRaw,
 						turnAccountFailoverInput,

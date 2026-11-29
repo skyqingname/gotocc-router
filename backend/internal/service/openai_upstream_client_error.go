@@ -36,23 +36,23 @@ func isOpenAIDeterministicClientError(statusCode int) bool {
 // {type:"upstream_error", message:"Upstream request failed"} 会把这些信息全部抹掉。
 //
 // upstreamMsg 由调用方传入，调用方已做过 sanitizeUpstreamErrorMessage 与
-// redactAgentIdentitySensitiveBody；这里不重复清洗，也不回落读取原始 body 的
-// message，避免绕开那两道脱敏。
-func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte, upstreamMsg string) {
+// redactAgentIdentitySensitiveBody；这里不回落读取原始 body 的 message，避免绕开
+// 那两道脱敏。写给客户端的字段与原文再按 account 抹掉上游密钥和上游地址主机名。
+func writeOpenAIUpstreamClientError(c *gin.Context, account *Account, statusCode int, body []byte, upstreamMsg string) {
 	if nested := gjson.GetBytes(body, "response.error"); !gjson.GetBytes(body, "error").Exists() && nested.IsObject() {
 		body = []byte(`{"error":` + nested.Raw + `}`)
 	}
 	errorPayload := gin.H{"type": openAIUpstreamClientErrorFallbackType}
-	if errType := openAIPassthroughClientErrorField(nil, gjson.GetBytes(body, "error.type")); errType != "" {
+	if errType := openAIPassthroughClientErrorField(account, gjson.GetBytes(body, "error.type")); errType != "" {
 		errorPayload["type"] = errType
 	}
-	if code := openAIPassthroughClientErrorCode(nil, body); code != "" {
+	if code := openAIPassthroughClientErrorCode(account, body); code != "" {
 		errorPayload["code"] = code
 	}
-	if param := openAIPassthroughClientErrorField(nil, gjson.GetBytes(body, "error.param")); param != "" {
+	if param := openAIPassthroughClientErrorField(account, gjson.GetBytes(body, "error.param")); param != "" {
 		errorPayload["param"] = param
 	}
-	message := strings.TrimSpace(upstreamMsg)
+	message := sanitizeOpenAIPassthroughClientErrorText(account, upstreamMsg)
 	if message == "" {
 		message = openAIUpstreamClientErrorFallbackMessage
 	}
@@ -72,7 +72,7 @@ func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte,
 	}
 	if key != "" {
 		if !source.recorded && key == "request_rejected" {
-			SetOpenAIErrorMessageSource(c, statusCode, body)
+			setOpenAIErrorMessageSource(c, statusCode, body, account)
 			source = getOpenAIErrorMessageSource(c)
 		}
 		SetCodexPublicErrorFinal(c, key, classified)
@@ -98,9 +98,11 @@ func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte,
 }
 
 // WriteOpenAIUpstreamClientError preserves a structured deterministic upstream
-// client error when the handler has exhausted all eligible accounts.
+// client error when the handler has exhausted all eligible accounts. The
+// handler holds no account here; it records the failover's account-sanitized
+// rejection text before calling this.
 func WriteOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte, upstreamMsg string) {
-	writeOpenAIUpstreamClientError(c, statusCode, body, upstreamMsg)
+	writeOpenAIUpstreamClientError(c, nil, statusCode, body, upstreamMsg)
 }
 
 // isOpenAIInvalidEncryptedContentError 判断上游 400 错误是否为 Responses

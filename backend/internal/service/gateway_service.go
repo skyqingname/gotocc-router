@@ -849,6 +849,7 @@ type GatewayFailureReason string
 // source-compatible and preserves their legacy retry-next-account behavior.
 type UpstreamFailoverError struct {
 	openAIErrorMessageCode        string // display-only original code; never changes retry classification or ResponseBody
+	openAIRejectionMessage        string // display-only upstream 400/422 text, sanitized with the account that received it
 	AsyncCreateDefinitelyRejected bool   // only a confirmed pre-send failure or trusted provider rejection proves no async job was accepted
 	StatusCode                    int
 	ResponseBody                  []byte        // 上游响应体，用于错误透传规则匹配
