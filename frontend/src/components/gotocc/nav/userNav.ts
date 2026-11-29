@@ -14,6 +14,7 @@ import { FeatureFlags, isFeatureFlagEnabled, type FeatureFlagDefinition } from '
 import navigationLinks from '../../../../../navigation-links.json'
 
 // 用户端页面清单：侧栏、⌘K、头像菜单、仪表盘快捷入口都从这一份取页面、标题、图标、提示和显示条件。
+// 站长客户、站长资格都按当前看的人判断：管理员代看时是被代看的用户，看到的入口与他本人一致。
 // 一个入口显示要同时满足：功能开关（when）、站长客户能进（根目录 reseller-defaults.json）、
 // 简易模式没隐藏，以及管理员代看时这一页有代看路径（没有的点了会回到管理员自己的页面，不显示）。
 
@@ -57,7 +58,7 @@ export function useUserNav() {
   const sections = computed<UserNavSection[]>(() => {
     const affiliate = flag(FeatureFlags.affiliate)
     // 站长中心含发展客户和邀请返利两部分，任一可用就显示；没有站长资格的人在这里只有邀请返利，入口就叫邀请返利。
-    const reseller = resellerAccess.enabled.value
+    const reseller = resellerAccess.viewedEnabled.value
     const custom = (appStore.cachedPublicSettings?.custom_menu_items ?? [])
       .filter(item => item.visibility === 'user')
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -120,7 +121,7 @@ export function useUserNav() {
             icon: ResellerIcon,
             tip: reseller ? t('consoleTips.nav.reseller') : t('affiliate.description'),
             hideInSimpleMode: true,
-            when: () => resellerAccess.enabled.value || affiliate(),
+            when: () => resellerAccess.viewedEnabled.value || affiliate(),
             tabs: [page({ key: 'reseller-affiliate', path: '/reseller?tab=affiliate', titleKey: 'nav.affiliate', icon: ResellerIcon, tip: t('affiliate.description'), when: affiliate })],
           }),
           page({ key: 'team', path: '/team', titleKey: 'nav.team', icon: TeamIcon, tip: t('team.description'), hideInSimpleMode: true, when: () => appStore.cachedPublicSettings?.team_enabled !== false }),

@@ -325,6 +325,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { usePortalArea } from '@/composables/usePortalArea'
 import { useUserNav, type UserNavEntry } from '@/components/gotocc/nav/userNav'
 import {
+  adminSupportContext,
   beginSupportTransition,
   endSupportTransition,
   setAdminSupportContext
@@ -380,7 +381,11 @@ const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const resellerAccess = useResellerAccess()
-watch(() => authStore.user?.id, () => { void resellerAccess.load(true).catch(() => { resellerAccess.enabled.value = false }) }, { immediate: true })
+// 站长资格：自己的页面读自己的；管理员代看时读被代看用户的（不碰管理员自己的登录信息）。
+watch(() => [authStore.user?.id, adminSupportContext.value?.userId] as const, ([, supportUser]) => {
+  if (supportUser) void resellerAccess.loadViewed(supportUser).catch(() => undefined)
+  else void resellerAccess.load(true).catch(() => { resellerAccess.enabled.value = false })
+}, { immediate: true })
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 
