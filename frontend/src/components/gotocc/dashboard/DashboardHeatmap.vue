@@ -16,13 +16,18 @@
     <!-- 格子固定 12px、间距 3px，周列数随容器宽度自适应，宽屏显示更多历史周 -->
     <div ref="gridWrapRef" @mouseleave="hoveredDay = null" @focusout="onGridFocusOut" @keydown="onGridKeydown" @animationend="onWaveEnd">
       <!-- 第 1 列是星期标签，第 1 行是月份标签，其余为日期格子；格子显式指定行列，保证与标签对齐 -->
-      <div class="grid justify-between" :style="{ gridTemplateColumns: `auto repeat(${visibleWeeks}, ${CELL_PX}px)`, gap: `${GAP_PX}px` }">
+      <!-- 入场从左到右扫开、加载中整体闪烁，都只在这一个容器上播一段动画，不给几百个格子各跑一段 -->
+      <div
+        class="grid justify-between"
+        :class="{ 'heatmap-wave': waveActive && !loading, 'animate-pulse motion-reduce:animate-none': loading }"
+        :style="{ gridTemplateColumns: `auto repeat(${visibleWeeks}, ${CELL_PX}px)`, gap: `${GAP_PX}px` }"
+      >
         <template v-if="loading && days.length === 0">
           <div
             v-for="cell in visibleWeeks * 7"
             :key="`loading-${cell}`"
             aria-hidden="true"
-            class="heatmap-cell h-3 w-3 animate-pulse bg-gray-200 dark:bg-dark-700 motion-reduce:animate-none"
+            class="heatmap-cell h-3 w-3 bg-gray-200 dark:bg-dark-700"
             :style="{ gridColumn: Math.floor((cell - 1) / 7) + 2, gridRow: ((cell - 1) % 7) + 2 }"
           ></div>
         </template>
@@ -43,10 +48,9 @@
           v-for="day in visibleDays"
           :key="day.date"
           :data-date="day.date"
-          :data-wave-last="day.weekIndex === visibleWeeks - 1 ? 'true' : undefined"
           class="heatmap-cell h-3 w-3"
           :class="cellClasses(day)"
-          :style="{ gridColumn: day.weekIndex + 2, gridRow: day.dayOfWeek + 2, '--wave-delay': waveDelay(day.weekIndex) }"
+          :style="{ gridColumn: day.weekIndex + 2, gridRow: day.dayOfWeek + 2 }"
           :role="day.future ? undefined : 'button'"
           :tabindex="day.future ? undefined : day.date === focusDate ? 0 : -1"
           :aria-label="day.future ? undefined : cellLabel(day)"
@@ -83,7 +87,6 @@ import Icon from '@/components/icons/Icon.vue'
 import { usageAPI } from '@/api/usage'
 import { formatDateLocalInput, formatNumberLocaleString as formatNumber, formatTokensK } from '@/utils/format'
 import { formatUsd } from './format'
-import { HEATMAP_WAVE_MAX_MS, HEATMAP_WAVE_STEP_MS } from './motion'
 import { injectUsageState } from './usageState'
 
 // 每日活跃热力图，结构与交互参照 TokenRouter（LGPL-3.0），色阶改用品牌主色。
@@ -237,20 +240,13 @@ const focusDate = computed(() => {
   return [focusOverride.value, selectedDay.value, todayKey.value].find((candidate) => candidate !== null && visible.has(candidate)) ?? null
 })
 
-// 按列计算入场延迟；列数很多时压缩步长，最后一列不晚于上限。
-const waveDelay = (weekIndex: number): string => {
-  const step = Math.min(HEATMAP_WAVE_STEP_MS, HEATMAP_WAVE_MAX_MS / visibleWeeks.value)
-  return `${Math.round(weekIndex * step)}ms`
-}
-
 const cellClasses = (day: HeatmapDay) => {
   if (day.future) return 'invisible'
-  if (loading.value) return 'animate-pulse bg-gray-200 dark:bg-dark-700 motion-reduce:animate-none'
+  if (loading.value) return 'bg-gray-200 dark:bg-dark-700'
   return [
     LEVEL_CLASSES[day.level],
     'heatmap-cell-interactive',
     {
-      'heatmap-cell-enter': waveActive.value,
       'heatmap-cell-today': day.date === todayKey.value,
       'heatmap-cell-selected': day.date === selectedDay.value,
     },
@@ -293,9 +289,9 @@ const onGridFocusOut = (event: FocusEvent) => {
   if (!gridWrapRef.value?.contains(event.relatedTarget as Node | null)) hoveredDay.value = null
 }
 
-// 最后一列入场结束后去掉入场类，之后新增的格子（如窗口变宽）直接显示。
+// 扫开结束后去掉入场类，之后刷新或窗口变宽新增的格子直接显示。
 const onWaveEnd = (event: AnimationEvent) => {
-  if ((event.target as HTMLElement).dataset.waveLast) waveActive.value = false
+  if ((event.target as HTMLElement).classList.contains('heatmap-wave')) waveActive.value = false
 }
 
 // 以格子中心相对卡片的位置定位提示。
@@ -379,25 +375,32 @@ defineExpose({ reload: load })
   --cell-ring: 0 0 0 1px theme('colors.primary.200');
 }
 
-/* 首次入场：按列错峰从小到大淡入 */
-.heatmap-cell-enter {
-  animation: heatmap-cell-enter var(--dash-heatmap-enter-ms) var(--motion-ease) var(--wave-delay, 0ms) both;
+/* 首次入场：一道柔和的边从左向右扫过整张图，扫过的格子显出来。蒙版宽 3 倍，左 45% 不透明、右 55% 起透明，
+   从最右挪到最左，图从全隐到全显。 */
+.heatmap-wave {
+  -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent 55%);
+  mask-image: linear-gradient(90deg, #000 45%, transparent 55%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  animation: heatmap-wave var(--dash-heatmap-wave-ms) var(--motion-ease) both;
 }
 
-@keyframes heatmap-cell-enter {
+@keyframes heatmap-wave {
   from {
-    opacity: 0;
-    transform: scale(0.4);
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
   }
   to {
-    opacity: 1;
-    transform: scale(1);
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heatmap-cell-enter {
+  .heatmap-wave {
     animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .heatmap-cell-interactive:hover,

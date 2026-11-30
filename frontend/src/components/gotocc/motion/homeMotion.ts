@@ -19,15 +19,13 @@ export function installHomeLoginMotionVars(): void {
     auth_card: auth,
     home_stage: home,
     hero_title: heroTitle,
-    split_flap: splitFlap,
+    stat_roll: statRoll,
   } = motionConfig
 
   root.setProperty('--vt-ease-fluid', easing.fluid)
   root.setProperty('--vt-ease-enter', easing.enter)
   root.setProperty('--vt-ease-exit', easing.exit)
   root.setProperty('--vt-ease-spring', easing.spring)
-  root.setProperty('--vt-ease-flap-down', easing.flap_down)
-  root.setProperty('--vt-ease-flap-settle', easing.flap_settle)
 
   root.setProperty('--vt-home-to-auth-ms', `${vt.home_to_auth_ms}ms`)
   root.setProperty('--vt-auth-to-home-ms', `${vt.auth_to_home_ms}ms`)
@@ -63,5 +61,5 @@ export function installHomeLoginMotionVars(): void {
   root.setProperty('--vt-home-popover-ms', `${home.popover_ms}ms`)
 
   root.setProperty('--vt-hero-flip-ms', `${heroTitle.flip_ms}ms`)
-  root.setProperty('--vt-flap-ms', `${splitFlap.flip_ms}ms`)
+  root.setProperty('--vt-stat-roll-ms', `${statRoll.roll_ms}ms`)
 }

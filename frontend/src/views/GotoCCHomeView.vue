@@ -155,7 +155,7 @@
             </div>
           </section>
 
-          <!-- 数据统计卡：实底指标卡 + 翻页日历（Split-Flap）数字，入场与悬停均从左到右顺次翻页 -->
+          <!-- 数据统计卡：实底指标卡 + 滚轮数字，入场与悬停时各位数字从左到右错峰滚动 -->
           <section class="relative z-10 mx-auto mt-10 grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:mt-14 lg:grid-cols-4">
             <div
               v-for="(card, idx) in homeStatsCards"
@@ -171,7 +171,7 @@
                 <p class="truncate text-xs font-medium surface-muted">{{ card.label }}</p>
               </div>
               <div class="mt-3 flex min-h-[34px] items-center sm:min-h-[40px]">
-                <SplitFlapValue
+                <RollingStatValue
                   :value="card.value"
                   :loading="card.loading"
                   :card-index="idx"
@@ -296,8 +296,8 @@
           </article>
         </section>
 
-        <!-- 模型环带：浅色长带斜贯整个屏幕，从最左到最右，上面滚动各家模型的原色 logo 和名字 -->
-        <div class="mt-10">
+        <!-- 模型环带：浅色长带斜贴在纸面上、两头到纸面边缘，上面滚动各家模型的原色 logo 和名字 -->
+        <div class="-mx-4 mt-10 sm:-mx-8 lg:-mx-12">
           <ModelRibbon />
         </div>
 
@@ -385,7 +385,7 @@ import { DocsIcon, ModelPlazaIcon, MoonIcon, SunIcon } from '@/components/gotocc
 import SceneBackdrop from '@/components/gotocc/motion/SceneBackdrop.vue'
 import HeroWorldCanvas from '@/components/gotocc/home/HeroWorldCanvas.vue'
 import HeroModelWordmark from '@/components/gotocc/home/HeroModelWordmark.vue'
-import SplitFlapValue from '@/components/gotocc/home/SplitFlapValue.vue'
+import RollingStatValue from '@/components/gotocc/home/RollingStatValue.vue'
 import FeatureOrbitArt from '@/components/gotocc/home/FeatureOrbitArt.vue'
 import FeatureRoutingArt from '@/components/gotocc/home/FeatureRoutingArt.vue'
 import FeatureBillingArt from '@/components/gotocc/home/FeatureBillingArt.vue'

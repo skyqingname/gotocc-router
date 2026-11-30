@@ -174,12 +174,13 @@ defineExpose({ reload: load })
   animation: quota-bar var(--dash-top-model-bar-ms) var(--motion-ease) both;
 }
 
+/* 从左向右展开：裁剪只重画这一条，不像逐帧改宽度那样带动整页重排。 */
 @keyframes quota-bar {
   from {
-    width: 0;
+    clip-path: inset(0 100% 0 0 round 9999px);
   }
   to {
-    width: var(--bar-w);
+    clip-path: inset(0 0 0 0 round 9999px);
   }
 }
 

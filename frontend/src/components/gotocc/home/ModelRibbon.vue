@@ -43,12 +43,9 @@ const ribbonStyle = computed(() => ({
 </script>
 
 <style scoped>
-/* 舞台按整个视口宽度铺开（纸面在视口里居中），带子两头伸出屏幕，由舞台裁齐。 */
+/* 舞台和纸面一样宽，带子两头伸出舞台，由舞台裁齐在纸面边缘。 */
 .ribbon-stage {
   position: relative;
-  left: 50%;
-  width: 100vw;
-  margin-left: -50vw;
   overflow: hidden;
   padding: clamp(28px, 4vw, 52px) 0;
 }
