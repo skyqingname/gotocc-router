@@ -54,8 +54,12 @@ aligns the guest home and auth pages with the console look, joins home, auth and
 reworks the home hero, feature art and stat cards, adds `supported_models` to the public homepage stats, and
 adds a user-console pixel mascot easter egg with a site-wide daily limit and
 one find per person a day, configured in the admin check-in center and seeded
-once from `easter-egg.json`. Root parameters `dashboard-focus.json`,
-`easter-egg.json` and `home-login-motion.json` are new. Upstream-owned frontend files removed are listed in
+once from `easter-egg.json`. A fourth round refreshes the models.dev catalog,
+shows plaza descriptions in Chinese (`model-plaza-descriptions.json`), bills
+Gemini 4 Carbon at Google's rates from 2026-12-01 and adds a team group-rates
+entry that edits the team owner's group configuration. Root parameters
+`dashboard-focus.json`, `easter-egg.json`, `home-login-motion.json` and
+`model-plaza-descriptions.json` are new. Upstream-owned frontend files removed are listed in
 `upstream-removed-paths.json`. Migration 349 adds the `easter_egg_finds` table.
 
 GoToCC `0.2.25+custom.007` is a local candidate on top of owned main
