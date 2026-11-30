@@ -137,15 +137,16 @@ including cache and priority prices, and `prefer_bundled_pricing` prevents an
 older downloaded catalog from replacing them. Existing group/channel custom
 prices retain precedence. Fable 5.2 standard input/output/read/5m-write/1h-write
 prices are 8/40/0.20/10/16 per million tokens. Carbon standard input/output/read
-prices are 2/10/0.10; it has implicit caching only. Existing thinking-tier aliases
+prices are 4/20/0.20; it has implicit caching only. Existing thinking-tier aliases
 resolve to the matching base card. Other models.dev price changes remain plaza
 references and do not automatically replace billing defaults.
 
-Carbon's current promotion ends on 2026-11-30. Google's announced prices from
-2026-12-01 are 4/20/0.20 for standard and 7.20/36/0.36 for priority. This release
-freezes the current price; it does not add a scheduled switch. Review/update the
-price card before that date. Details and sources are recorded in the root
-`model_pricing_notes` entry.
+Carbon's introductory 2/10/0.10 rates ended on 2026-11-30. The card carries
+Google's prices from 2026-12-01: 4/20/0.20 for standard and 7.20/36/0.36 for
+priority. There is no scheduled switch, so the new price applies from the moment
+the release is deployed. `model-plaza-catalog.json` overrides the plaza reference
+cost the same way while models.dev still lists the old rates. Details and sources
+are recorded in the root `model_pricing_notes` entry.
 
 Sources: [Claude Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/overview),
 [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-4-carbon),
