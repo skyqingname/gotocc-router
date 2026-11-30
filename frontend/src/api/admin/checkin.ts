@@ -42,3 +42,32 @@ export async function updateAdminCheckinRules(rules: CheckinRules): Promise<Admi
   const { data } = await apiClient.put<AdminCheckinView>('/admin/checkin', rules)
   return data
 }
+
+/** 控制台彩蛋：全站每天最多被发现几次（0 即关闭）、每次送多少额度。 */
+export interface EasterEggRules {
+  daily_limit: number
+  reward: number
+}
+
+/** today 是站点时区的今天；累计按每条发现记录里当时送的金额汇总。 */
+export interface EasterEggStats {
+  today: string
+  today_found: number
+  total_found: number
+  total_reward: number
+}
+
+export interface AdminEasterEggView {
+  rules: EasterEggRules
+  stats: EasterEggStats
+}
+
+export async function getAdminEasterEgg(): Promise<AdminEasterEggView> {
+  const { data } = await apiClient.get<AdminEasterEggView>('/admin/checkin/easter-egg')
+  return data
+}
+
+export async function updateAdminEasterEgg(rules: EasterEggRules): Promise<AdminEasterEggView> {
+  const { data } = await apiClient.put<AdminEasterEggView>('/admin/checkin/easter-egg', rules)
+  return data
+}

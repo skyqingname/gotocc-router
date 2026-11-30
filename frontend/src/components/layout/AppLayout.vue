@@ -27,6 +27,9 @@
       </main>
     </div>
 
+    <!-- 彩蛋：像素小家伙偶尔从面板边缘探出来，只在用户端控制台（不含管理员代看）。 -->
+    <EasterEggMascot v-if="portalArea !== 'admin' && !supportUser && authStore.user" />
+
     <!-- Covers teleported dialogs until the selected account is resolved. -->
     <div
       v-if="supportTransitioning"
@@ -52,6 +55,7 @@ import { useOnboardingTour } from '@/composables/useOnboardingTour'
 import { useOnboardingStore } from '@/stores/onboarding'
 import AdminSupportBanner from '@/components/admin/support/AdminSupportBanner.vue'
 import BalanceReminderBar from '@/components/gotocc/BalanceReminderBar.vue'
+import EasterEggMascot from '@/components/gotocc/easter-egg/EasterEggMascot.vue'
 import { useUserView } from '@/composables/useUserView'
 import { usePortalArea } from '@/composables/usePortalArea'
 import { adminSupportContext, supportTransitioning } from '@/utils/adminSupportContext'

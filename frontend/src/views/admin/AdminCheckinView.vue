@@ -77,6 +77,33 @@
             <p v-if="!tiers.length" class="py-4 text-center text-sm surface-muted">{{ t('checkin.admin.stats.noTiers') }}</p>
           </div>
         </section>
+
+        <!-- 彩蛋：控制台里的像素小家伙，全站每天共用一个次数上限，同一人每天最多领一次 -->
+        <form class="card workspace-shell" data-test="easter-egg" @submit.prevent="saveEgg">
+          <header class="admin-checkin-head">
+            <h2 class="text-lg font-semibold">{{ t('checkin.admin.easterEgg.title') }}</h2>
+            <p class="mt-1 text-sm surface-muted">{{ t('checkin.admin.easterEgg.lead') }}</p>
+          </header>
+          <div class="admin-checkin-egg p-6">
+            <div class="space-y-5">
+              <label class="block">
+                <span class="input-label">{{ t('checkin.admin.easterEgg.dailyLimit') }}</span>
+                <input v-model.number="eggForm.daily_limit" type="number" step="1" required class="input" data-test="easter-egg-limit" />
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t('checkin.admin.easterEgg.reward') }}</span>
+                <input v-model.number="eggForm.reward" type="number" step="any" required class="input" data-test="easter-egg-reward" />
+              </label>
+              <button type="submit" class="btn btn-primary" :disabled="eggSaving">{{ eggSaving ? t('checkin.admin.easterEgg.saving') : t('checkin.admin.easterEgg.save') }}</button>
+            </div>
+            <div class="admin-checkin-egg-tiles">
+              <div v-for="tile in eggTiles" :key="tile.key" class="admin-checkin-tile" :data-tip="tile.tip">
+                <span class="text-xs surface-muted">{{ tile.label }}</span>
+                <strong class="gc-num text-2xl font-semibold">{{ tile.value }}</strong>
+              </div>
+            </div>
+          </div>
+        </form>
       </template>
     </div>
   </AppLayout>
@@ -87,21 +114,28 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { getAdminCheckin, updateAdminCheckinRules, type AdminCheckinView, type CheckinRules } from '@/api/admin/checkin'
+import {
+  getAdminCheckin, getAdminEasterEgg, updateAdminCheckinRules, updateAdminEasterEgg,
+  type AdminCheckinView, type AdminEasterEggView, type CheckinRules, type EasterEggRules,
+} from '@/api/admin/checkin'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import { exactCredit } from '@/utils/consoleTips'
 import { withCreditUnit } from '@/utils/credits'
 
-// 签到中心：改每日奖励和月累计里程碑（存在系统设置里，只影响之后的签到），看全站签到发放统计。
-// 天数和金额的校验在后端：天数 1–31 且不重复，金额不小于 0。金额写法与用户管理里的余额一致。
+// 签到中心：改每日奖励和月累计里程碑（存在系统设置里，只影响之后的签到），看全站签到发放统计；
+// 下面一块是控制台彩蛋：每天全站最多被发现几次、每次送多少，以及今天和累计的发现情况。
+// 校验在后端：天数 1–31 且不重复，彩蛋次数是不小于 0 的整数，金额都不小于 0。金额写法与用户管理里的余额一致。
 const { t } = useI18n()
 const appStore = useAppStore()
 const loading = ref(true)
 const saving = ref(false)
+const eggSaving = ref(false)
 const loadError = ref('')
 const view = ref<AdminCheckinView>()
 const form = reactive<CheckinRules>({ daily_reward: 0, milestones: [] })
+const egg = ref<AdminEasterEggView>()
+const eggForm = reactive<EasterEggRules>({ daily_limit: 0, reward: 0 })
 
 const money = (value: number) => withCreditUnit(value.toFixed(2))
 
@@ -133,12 +167,43 @@ const tiers = computed(() => {
   }))
 })
 
+function applyEgg(next: AdminEasterEggView) {
+  egg.value = next
+  eggForm.daily_limit = next.rules.daily_limit
+  eggForm.reward = next.rules.reward
+}
+
+const eggTiles = computed(() => {
+  const { rules, stats } = egg.value!
+  return [
+    { key: 'today', label: t('checkin.admin.easterEgg.today'), value: `${stats.today_found.toLocaleString()} / ${rules.daily_limit.toLocaleString()}`, tip: t('checkin.admin.easterEgg.todayTip', { date: stats.today }) },
+    { key: 'found', label: t('checkin.admin.easterEgg.totalFound'), value: stats.total_found.toLocaleString(), tip: t('checkin.admin.easterEgg.totalFoundTip') },
+    { key: 'total', label: t('checkin.admin.easterEgg.totalReward'), value: money(stats.total_reward), tip: exactCredit(stats.total_reward) },
+  ]
+})
+
 async function load() {
   loading.value = true
   loadError.value = ''
-  try { apply(await getAdminCheckin()) }
+  try {
+    const [checkin, easterEgg] = await Promise.all([getAdminCheckin(), getAdminEasterEgg()])
+    apply(checkin)
+    applyEgg(easterEgg)
+  }
   catch (error) { loadError.value = extractApiErrorMessage(error, t('checkin.admin.loadFailed')) }
   finally { loading.value = false }
+}
+
+async function saveEgg() {
+  eggSaving.value = true
+  try {
+    applyEgg(await updateAdminEasterEgg({ daily_limit: eggForm.daily_limit, reward: eggForm.reward }))
+    appStore.showSuccess(t('checkin.admin.easterEgg.saved'))
+  } catch (error) {
+    appStore.showError(extractI18nErrorMessage(error, t, 'checkin.admin.errors', t('checkin.admin.easterEgg.saveFailed')))
+  } finally {
+    eggSaving.value = false
+  }
 }
 
 async function save() {
@@ -164,7 +229,13 @@ onMounted(load)
 .admin-checkin-reward { width: 9rem; }
 .admin-checkin-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .admin-checkin-tile { display: flex; min-width: 0; flex-direction: column; gap: 4px; border-radius: var(--surface-radius-card); padding: 14px 16px; background: var(--surface-soft); }
+.admin-checkin-egg { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); align-items: start; gap: 24px; }
+.admin-checkin-egg-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1023px) {
   .admin-checkin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-checkin-egg { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  .admin-checkin-egg-tiles { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

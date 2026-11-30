@@ -195,6 +195,7 @@ const typeOptions = computed(() => [
   { value: 'balance', label: t('admin.users.typeBalance') },
   { value: 'affiliate_balance', label: t('admin.users.typeAffiliateBalance') },
   { value: 'daily_checkin', label: t('checkin.balanceHistory.type') },
+  { value: 'easter_egg', label: t('checkin.easterEgg.balanceHistory.type') },
   { value: 'admin_balance', label: t('admin.users.typeAdminBalance') },
   { value: 'balance_cashback', label: t('balanceCashback.historyTitle') },
   { value: 'team_transfer', label: t('redeem.balanceTeamTransfer') },
@@ -238,7 +239,7 @@ const loadHistory = async (page: number) => {
 const isAdminType = (type: string) => type === 'admin_balance' || type === 'admin_concurrency'
 
 // Helper: check if balance type (includes admin_balance)
-const isBalanceType = (type: string) => type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'affiliate_balance' || type === 'daily_checkin' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
+const isBalanceType = (type: string) => type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'affiliate_balance' || type === 'daily_checkin' || type === 'easter_egg' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
 
 // Helper: check if subscription type
 const isSubscriptionType = (type: string) => type === 'subscription'
@@ -300,6 +301,8 @@ const getItemTitle = (item: BalanceHistoryItem) => {
       return t('redeem.balanceAddedAffiliate')
     case 'daily_checkin':
       return t('checkin.balanceHistory.title')
+    case 'easter_egg':
+      return t('checkin.easterEgg.balanceHistory.title')
     case 'admin_balance':
       return item.value >= 0 ? t('redeem.balanceAddedAdmin') : t('redeem.balanceDeductedAdmin')
     case 'team_transfer':
