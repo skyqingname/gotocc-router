@@ -1,7 +1,7 @@
 <template>
   <BaseDialog :show="show" :title="operation === 'add' ? t('admin.users.deposit') : t('admin.users.withdraw')" width="narrow" @close="$emit('close')">
     <form v-if="user" id="balance-form" @submit.prevent="handleBalanceSubmit" class="space-y-5">
-      <div class="flex items-center gap-3 rounded-xl surface-inset p-4">
+      <div class="flex items-center gap-3 rounded-lg surface-inset p-4">
         <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100/[0.15]"><span class="text-lg font-medium text-primary-700">{{ user.email.charAt(0).toUpperCase() }}</span></div>
         <div class="flex-1"><p class="font-medium text-gray-900 dark:text-gray-100">{{ user.email }}</p><p class="text-sm surface-muted">{{ t('admin.users.currentBalance') }}: {{ withCreditUnit(formatBalance(user.balance)) }}</p></div>
       </div>

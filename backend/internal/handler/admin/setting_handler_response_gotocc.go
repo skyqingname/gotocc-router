@@ -287,13 +287,21 @@ func (h *SettingHandler) loadSystemSettingsResponse(ctx context.Context, setting
 		PaymentAlipayForceQRCode:                               paymentCfg.AlipayForceQRCode,
 		PaymentAlipayMobilePrecreateDeepLink:                   paymentCfg.AlipayMobilePrecreateDeepLink,
 
-		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
-		ChannelMonitorMode:                   settings.ChannelMonitorMode,
-		ChannelMonitorDefaultIntervalSeconds: settings.ChannelMonitorDefaultIntervalSeconds,
-		ChannelMonitorHideThroughput:         settings.ChannelMonitorHideThroughput,
-		ChannelMonitorV1Enabled:              settings.ChannelMonitorV1Enabled,
-		ChannelMonitorShowQuota:              settings.ChannelMonitorShowQuota,
-		ChannelMonitorHideUserRanking:        settings.ChannelMonitorHideUserRanking,
+		ModelQualityInspectionEnabled:              settings.ModelQualityInspectionEnabled,
+		QualityInspectionQuarantineEnabled:         settings.QualityInspectionQuarantineEnabled,
+		QualityInspectionQuarantineCooldownMinutes: settings.QualityInspectionQuarantineCooldownMinutes,
+		QualityInspectionMaxRequestsPerRound:       settings.QualityInspectionMaxRequestsPerRound,
+		QualityInspectionStabilityRounds:           settings.QualityInspectionStabilityRounds,
+
+		ChannelMonitorEnabled:                           settings.ChannelMonitorEnabled,
+		ChannelMonitorMode:                              settings.ChannelMonitorMode,
+		ChannelMonitorDefaultIntervalSeconds:            settings.ChannelMonitorDefaultIntervalSeconds,
+		ChannelMonitorProbeResponseHeaderTimeoutSeconds: settings.ChannelMonitorProbeResponseHeaderTimeoutSeconds,
+		ChannelMonitorProbeTotalTimeoutSeconds:          settings.ChannelMonitorProbeTotalTimeoutSeconds,
+		ChannelMonitorHideThroughput:                    settings.ChannelMonitorHideThroughput,
+		ChannelMonitorV1Enabled:                         settings.ChannelMonitorV1Enabled,
+		ChannelMonitorShowQuota:                         settings.ChannelMonitorShowQuota,
+		ChannelMonitorHideUserRanking:                   settings.ChannelMonitorHideUserRanking,
 
 		GrokDefaultTextModel:           settings.GrokDefaultTextModel,
 		GrokCrossClientModelMapEnabled: settings.GrokCrossClientModelMapEnabled,
@@ -305,6 +313,7 @@ func (h *SettingHandler) loadSystemSettingsResponse(ctx context.Context, setting
 
 		ModelPlazaEnabled:       settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:        settings.ModelPlazaLayout,
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 		ModelPlazaDescription:   settings.ModelPlazaDescription,
 

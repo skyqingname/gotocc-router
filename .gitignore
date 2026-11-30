@@ -156,9 +156,11 @@ deploy/docker-compose.override.yml
 vite.config.js
 docs/*
 !docs/ADMIN_USAGE_UI.md
+!docs/VALIDATION_OPERATIONS.md
 !docs/AGGREGATE_API_KEYS.md
 !docs/CODEX_CLI.md
 !docs/CHANNEL_MONITOR.md
+!docs/MODEL_QUALITY_INSPECTION.md
 !docs/CHANNEL_MONITOR_V2.md
 !docs/AUTHENTICATION.md
 !docs/MODEL_PLAZA.md
@@ -229,3 +231,4 @@ __pycache__/
 # 本地闭源插件开发目录及构建产物不进入 Sub2API Plus 仓库
 /plugins/
 .codebuddy/
+.openidea/

@@ -61,6 +61,8 @@ declare module 'vue-router' {
      */
     requiresIpAccessControl?: boolean
 
+    /** Requires an explicitly enabled promo-code feature. */
+    requiresPromoCode?: boolean
     /** Read-only administrator support resource for an explicit target user. */
     adminSupportResource?:
       | 'overview'

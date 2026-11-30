@@ -1235,6 +1235,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			if headerGuard != nil {
 				headerGuard.close()
 			}
+			writeOpenAINamedContextHTTPError(c, err)
 			return nil, err
 		}
 
@@ -1542,7 +1543,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 						continue
 					}
 				}
-				if nonStreamResult == nil || !IsOpenAISessionRouteError(err) {
+				if nonStreamResult == nil || (!IsOpenAISessionRouteError(err) && !clientRequestCanceled(c)) {
 					return nil, err
 				}
 				terminalErr = err
@@ -1692,6 +1693,10 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 	// DeepSeek / Kimi 原生 Responses 端点为无状态实现：强制 store=false、清除
 	// previous_response_id，避免携带状态字段被上游拒绝。
 	body = normalizeDeepSeekResponsesRequestBody(account, body)
+	body, err := adaptOpenAINamedContextForHTTPEndpoint(account, targetURL, body)
+	if err != nil {
+		return nil, err
+	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", targetURL, bytes.NewReader(body))
 	if err != nil {

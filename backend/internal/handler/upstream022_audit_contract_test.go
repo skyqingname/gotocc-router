@@ -53,7 +53,18 @@ func TestUpstream022UntrustedContextRealAuditsBeforeSideEffects(t *testing.T) {
 	for _, name := range []string{"browser_info", "goal_objective", "untrusted_context"} {
 		t.Run(name, func(t *testing.T) {
 			body := pageContextRequest(t, pageContextItem(name, "audit external context"))
-			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, "audit external context")
+			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, 0, "audit external context")
 		})
 	}
+}
+
+func TestCodexNamedContextPreservesAuditClassificationAndOrder(t *testing.T) {
+	const userText = "audit the current user request"
+	body := []byte(`{"model":"gpt-5.1","input":[{"type":"function_call_output","namespace":"agent","name":"notifications","output":"external notification"},{"type":"message","role":"user","content":[{"type":"input_text","text":"` + userText + `"}]}]}`)
+	protocol := service.ContentModerationProtocolOpenAIResponses
+	require.Equal(t, userText, service.ExtractContentModerationInput(protocol, body).Text)
+	snapshot, err := securityaudit.ExtractPromptSnapshot(securityaudit.Request{Protocol: protocol, Body: body})
+	require.NoError(t, err)
+	require.Equal(t, userText, snapshot.ScanText)
+	testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, 1, userText)
 }

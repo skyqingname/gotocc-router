@@ -8,6 +8,7 @@ import type { BalanceCashbackSettings } from '@/utils/balanceCashback';
 import { listPlatformIds } from "@/constants/platformCatalog";
 import type {
   AccountPlatform,
+  CatalogLayout,
   CustomEndpoint,
   CustomMenuItem,
   LoginAgreementDocument,
@@ -755,9 +756,16 @@ export interface SystemSettings {
   account_quota_notify_emails: NotifyEmailEntry[];
 
   // Channel Monitor feature switch
+  model_quality_inspection_enabled: boolean;
+  quality_inspection_quarantine_enabled: boolean;
+  quality_inspection_quarantine_cooldown_minutes: number;
+  quality_inspection_max_requests_per_round: number;
+  quality_inspection_stability_rounds: number;
   channel_monitor_enabled: boolean;
   channel_monitor_mode?: 'v1' | 'v2' | 'v3';
   channel_monitor_default_interval_seconds: number;
+  channel_monitor_probe_response_header_timeout_seconds: number;
+  channel_monitor_probe_total_timeout_seconds: number;
   channel_monitor_hide_throughput?: boolean;
   channel_monitor_v1_enabled?: boolean;
   channel_monitor_show_quota?: boolean;
@@ -765,7 +773,7 @@ export interface SystemSettings {
 
   // Available Channels feature switch
   available_channels_enabled: boolean;
-  available_channels_layout?: 'card' | 'list';
+  available_channels_layout?: CatalogLayout;
 
   // Subscription feature switch (user sidebar "My Subscriptions" entry)
   subscription_enabled: boolean;
@@ -773,6 +781,7 @@ export interface SystemSettings {
   // Model Plaza feature switches + description
   model_plaza_enabled: boolean;
   model_plaza_require_auth: boolean;
+  model_plaza_layout?: CatalogLayout;
   model_plaza_description: string;
   plugin_management_enabled: boolean;
 
@@ -1084,9 +1093,16 @@ export interface UpdateSettingsRequest {
   account_quota_notify_emails?: NotifyEmailEntry[];
 
   // Channel Monitor feature switch
+  model_quality_inspection_enabled?: boolean;
+  quality_inspection_quarantine_enabled?: boolean;
+  quality_inspection_quarantine_cooldown_minutes?: number;
+  quality_inspection_max_requests_per_round?: number;
+  quality_inspection_stability_rounds?: number;
   channel_monitor_enabled?: boolean;
   channel_monitor_mode?: 'v1' | 'v2' | 'v3';
   channel_monitor_default_interval_seconds?: number;
+  channel_monitor_probe_response_header_timeout_seconds?: number;
+  channel_monitor_probe_total_timeout_seconds?: number;
   channel_monitor_hide_throughput?: boolean;
   channel_monitor_v1_enabled?: boolean;
   channel_monitor_show_quota?: boolean;
@@ -1094,7 +1110,7 @@ export interface UpdateSettingsRequest {
 
   // Available Channels feature switch
   available_channels_enabled?: boolean;
-  available_channels_layout?: 'card' | 'list';
+  available_channels_layout?: CatalogLayout;
 
   // Subscription feature switch
   subscription_enabled?: boolean;
@@ -1102,6 +1118,7 @@ export interface UpdateSettingsRequest {
   // Model Plaza feature switches + description
   model_plaza_enabled?: boolean;
   model_plaza_require_auth?: boolean;
+  model_plaza_layout?: CatalogLayout;
   model_plaza_description?: string;
   plugin_management_enabled?: boolean;
 

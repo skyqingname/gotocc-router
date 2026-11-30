@@ -49,6 +49,7 @@ const parameters = new URLSearchParams(location.search)
 const auditPage = parameters.get('auditPage')
 const auditPages = {
   'image-tasks': defineAsyncComponent(() => import('../src/views/user/ImageTasksView.vue')),
+  'model-plaza': defineAsyncComponent(() => import('../src/views/ModelPlazaView.vue')),
   channels: defineAsyncComponent(() => import('../src/views/user/AvailableChannelsView.vue')),
   keys: defineAsyncComponent(() => import('../src/views/user/KeysView.vue')),
   redeem: defineAsyncComponent(() => import('../src/views/user/RedeemView.vue')),
@@ -94,9 +95,16 @@ app.publicSettingsLoaded = true
 app.versionLoaded = true
 app.siteName = 'UI Review'
 if (auditPage === 'channels') {
+  const layout = parameters.get('layout')
   app.cachedPublicSettings = {
     available_channels_enabled: true,
-    available_channels_layout: parameters.get('layout') === 'list' ? 'list' : 'card',
+    available_channels_layout: layout === 'list' || layout === 'both' ? layout : 'card',
+  } as PublicSettings
+} else if (auditPage === 'model-plaza') {
+  const layout = parameters.get('layout')
+  app.cachedPublicSettings = {
+    model_plaza_enabled: true,
+    model_plaza_layout: layout === 'list' || layout === 'both' ? layout : 'card',
   } as PublicSettings
 }
 const auth = useAuthStore()

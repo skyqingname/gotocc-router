@@ -136,14 +136,17 @@ import type { ApiKey } from '@/types'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import {
   KEY_TEST_TIMEOUT_MS,
+  KEY_TEST_IMAGE_TIMEOUT_MS,
   accessPathForKey,
   buildCandidates,
   buildTestRequest,
   classifyFailure,
   extractOutputText,
+  extractOutputImages,
   fetchNativeAccess,
   hasErrorEnvelope,
   isSupportedTestEndpoint,
+  isImageTestCandidate,
   type KeyTestFailureReason,
   type KeyTestProtocol,
   type KeyTestRequest,
@@ -268,6 +271,7 @@ const protocolLabels: Record<KeyTestProtocol, () => string> = {
   chat: () => t('keys.testModal.protocol.chat'),
   messages: () => t('keys.testModal.protocol.messages'),
   gemini: () => t('keys.testModal.protocol.gemini'),
+  images: () => t('keys.testModal.protocol.images'),
 }
 function protocolLabel(protocol: KeyTestProtocol): string {
   return protocolLabels[protocol]()
@@ -286,6 +290,7 @@ const failureMessages: Record<KeyTestFailureReason, () => string> = {
   network: () => t('keys.testModal.failure.network'),
   timeout: () => t('keys.testModal.failure.timeout'),
   noText: () => t('keys.testModal.failure.noText'),
+  noImage: () => t('keys.testModal.failure.noImage'),
   unknown: () => t('keys.testModal.failure.unknown'),
 }
 const failureText = computed(() => result.value?.status === 'failure' ? failureMessages[result.value.reason]() : '')
@@ -370,6 +375,9 @@ async function startTest() {
   if (!canStart.value || !props.apiKey || !selectedCandidate.value) return
   const key = props.apiKey
   const candidate = selectedCandidate.value
+  // Plus v0.2.26: image-only models are tested on their image endpoint and succeed on a returned image.
+  const expectsImage = isImageTestCandidate(candidate)
+  const noOutputReason = expectsImage ? 'noImage' : 'noText'
   const sequence = ++testSequence
   testController?.abort()
   const controller = new AbortController()
@@ -381,7 +389,7 @@ async function startTest() {
   const timer = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, KEY_TEST_TIMEOUT_MS)
+  }, expectsImage ? KEY_TEST_IMAGE_TIMEOUT_MS : KEY_TEST_TIMEOUT_MS)
   const startedAt = now()
   let request: KeyTestRequest
   try {
@@ -419,12 +427,13 @@ async function startTest() {
     }
     if (hasErrorEnvelope(payload)) {
       const reason = classifyFailure(response.status, payload)
-      fail(candidate.model, reason === 'unknown' ? 'noText' : reason, requestId)
+      fail(candidate.model, reason === 'unknown' ? noOutputReason : reason, requestId)
       return
     }
     const output = extractOutputText(candidate.protocol, payload)
-    if (!output.trim()) {
-      fail(candidate.model, 'noText', requestId)
+    const images = extractOutputImages(candidate.protocol, payload)
+    if (expectsImage ? !images.length : !output.trim() && !images.length) {
+      fail(candidate.model, noOutputReason, requestId)
       return
     }
     result.value = { status: 'success', model: candidate.model, latencyMs, requestId }

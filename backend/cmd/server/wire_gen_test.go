@@ -80,6 +80,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // batchImageWorker
 		nil, // openAIVideoTaskRuntime
 		nil, // imageHistoryRetry
+		nil, // imageTasks
 		pricingSvc,
 		emailQueueSvc,
 		billingCacheSvc,

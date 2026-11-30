@@ -1301,6 +1301,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if err := s.requireCodexUpstreamWS(frameCtx, account); err != nil {
 					return payload, nil, err
 				}
+				out = s.applyPluginResponsesWSInstructions(ctx, account, out)
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				_, actualModel := usageMeta.turnModels(requestModelForThisFrame)
 				SetOpsUpstreamModel(c, actualModel)
@@ -1329,6 +1330,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if err := s.requireCodexUpstreamWS(ctx, account); err != nil {
 		return err
 	}
+	firstClientMessage = s.applyPluginResponsesWSInstructions(ctx, account, firstClientMessage)
 	firstWriteCtx, cancelFirstWrite := context.WithTimeout(ctx, s.openAIWSWriteTimeout())
 	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, coderws.MessageText, firstClientMessage)
 	cancelFirstWrite()
@@ -1778,7 +1780,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		if hooks.TurnStarted != nil {
 			hooks.TurnStarted(turnCount+1, time.Now().Add(-result.Duration))
 		}
-		if IsOpenAISessionRouteError(turnErr) {
+		if IsOpenAISessionRouteError(turnErr) || (ctx.Err() != nil && errors.Is(turnErr, ctx.Err())) {
 			result.Usage = migrationUsage
 			hooks.AfterTurn(turnCount+1, result, turnErr)
 		} else {

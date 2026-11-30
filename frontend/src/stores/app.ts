@@ -406,7 +406,7 @@ export const useAppStore = defineStore('app', () => {
         email_verify_enabled: false,
         force_email_on_third_party_signup: false,
         registration_email_suffix_whitelist: [],
-        promo_code_enabled: true,
+        promo_code_enabled: false,
         password_reset_enabled: false,
         invitation_code_enabled: false,
         turnstile_enabled: false,
@@ -454,6 +454,7 @@ export const useAppStore = defineStore('app', () => {
         payment_balance_disabled: false,
         model_plaza_enabled: false,
         model_plaza_require_auth: true,
+        model_plaza_layout: 'card',
         plugin_management_enabled: false,
         risk_control_enabled: false,
         global_ip_access_control_enabled: false,
@@ -461,6 +462,7 @@ export const useAppStore = defineStore('app', () => {
         affiliate_enabled: false,
         allow_user_view_error_requests: false,
         mcp_enabled: false,
+        model_quality_inspection_enabled: false,
       })
     }
 

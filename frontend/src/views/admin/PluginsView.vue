@@ -2,102 +2,103 @@
   <AppLayout workspace>
     <div class="workspace-page">
       <section
-        class="card workspace-fixed flex flex-col gap-4 px-6 py-4 sm:flex-row sm:items-end sm:justify-between"
+        class="card workspace-fixed flex flex-col gap-3 px-4 py-3"
       >
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t("admin.plugins.title") }}
-          </h2>
-          <p class="mt-1 max-w-3xl text-sm surface-muted">
-            {{ t("admin.plugins.description") }}
-          </p>
-          <div
-            class="mt-3 flex flex-wrap gap-2 text-xs surface-muted"
-          >
-            <span class="rounded surface-inset px-2 py-1">{{
-              t("admin.plugins.onlyOpenAI")
-            }}</span>
-            <span class="rounded surface-inset px-2 py-1">{{
-              t("admin.plugins.noAccountCoupling")
-            }}</span>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div class="min-w-0">
+            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+              {{ t("admin.plugins.title") }}
+            </h2>
+            <p class="mt-0.5 max-w-3xl text-[13px] surface-muted">
+              {{ t("admin.plugins.description") }}
+            </p>
+            <div
+              class="mt-2 flex flex-wrap items-center gap-1.5 text-xs surface-muted"
+            >
+              <span class="rounded-md surface-inset px-2 py-0.5">{{
+                t("admin.plugins.onlyOpenAI")
+              }}</span>
+              <span class="rounded-md surface-inset px-2 py-0.5">{{
+                t("admin.plugins.noAccountCoupling")
+              }}</span>
+              <span class="text-xs surface-muted">{{
+                t("admin.plugins.uploadHint")
+              }}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-shrink-0 items-center gap-2">
+            <input
+              ref="fileInput"
+              class="hidden"
+              type="file"
+              accept=".s2plugin,application/zip"
+              @change="handleFileSelected"
+            />
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="uploading"
+              @click="fileInput?.click()"
+            >
+              <Icon name="upload" size="sm" />
+              {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :disabled="loading"
+              :title="t('common.refresh')"
+              @click="loadPlugins"
+            >
+              <Icon name="refresh" size="sm" />
+              <span class="sr-only">{{ t("common.refresh") }}</span>
+            </button>
           </div>
         </div>
 
-        <div class="flex flex-shrink-0 items-center gap-2">
-          <input
-            ref="fileInput"
-            class="hidden"
-            type="file"
-            accept=".s2plugin,application/zip"
-            @change="handleFileSelected"
-          />
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="uploading"
-            @click="fileInput?.click()"
-          >
-            <Icon name="upload" size="sm" />
-            {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="loading"
-            :title="t('common.refresh')"
-            @click="loadPlugins"
-          >
-            <Icon name="refresh" size="sm" />
-            <span class="sr-only">{{ t("common.refresh") }}</span>
-          </button>
+        <div
+          class="rounded-lg border border-blue-200/80 bg-blue-50/[0.15] px-3 py-2 text-xs leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
+        >
+          <p>{{ t("admin.plugins.runtimeNotice") }}</p>
+          <p class="mt-0.5">{{ t("admin.plugins.menuNotice") }}</p>
         </div>
       </section>
-
-      <p class="workspace-fixed text-xs surface-muted">
-        {{ t("admin.plugins.uploadHint") }}
-      </p>
-
-      <div
-        class="workspace-fixed rounded-lg border border-blue-200 bg-blue-50/[0.15] px-4 py-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
-      >
-        <p>{{ t("admin.plugins.runtimeNotice") }}</p>
-        <p class="mt-1">{{ t("admin.plugins.menuNotice") }}</p>
-      </div>
 
       <div class="workspace-shell workspace-scroll" data-test="plugin-list-scroll">
       <div
         v-if="loading"
-        class="flex min-h-48 items-center justify-center text-sm surface-muted"
+        class="flex min-h-40 items-center justify-center text-[13px] surface-muted"
       >
         {{ t("common.loading") }}
       </div>
 
       <div
         v-else-if="plugins.length === 0"
-        class="flex min-h-56 flex-col items-center justify-center border border-dashed border-gray-300 px-6 text-center dark:border-dark-600"
+        class="flex min-h-48 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--surface-edge)] surface-inset px-4 text-center"
       >
-        <Icon name="cube" size="xl" class="text-gray-400" />
-        <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
+        <Icon name="cube" size="lg" class="text-gray-400" />
+        <p class="mt-2.5 font-medium text-gray-800 dark:text-gray-200">
           {{ t("admin.plugins.empty") }}
         </p>
-        <p class="mt-1 max-w-lg text-sm surface-muted">
+        <p class="mt-1 max-w-lg text-[13px] surface-muted">
           {{ t("admin.plugins.emptyHint") }}
         </p>
       </div>
 
-      <div v-else class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <div v-else class="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
         <article
           v-for="plugin in plugins"
           :key="plugin.id"
-          class="card overflow-hidden border"
+          class="surface-subcard overflow-hidden"
         >
           <div
-            class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 p-5 dark:border-dark-700"
+            class="flex flex-wrap items-start justify-between gap-2.5 border-b border-[var(--surface-edge)] p-3.5"
           >
             <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <h3
-                  class="truncate text-base font-semibold text-gray-900 dark:text-white"
+                  class="truncate text-[15px] font-semibold text-gray-900 dark:text-white"
                 >
                   {{ plugin.name }}
                 </h3>
@@ -105,19 +106,19 @@
                   >v{{ plugin.version }}</span
                 >
                 <span
-                  class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium"
+                  class="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium"
                   :class="stateClass(plugin.state)"
                 >
                   {{ t(`admin.plugins.${plugin.state}`) }}
                 </span>
               </div>
-              <p class="mt-1 text-xs surface-muted">
+              <p class="mt-0.5 text-xs surface-muted">
                 {{ plugin.plugin_key
                 }}<span v-if="plugin.author"> · {{ plugin.author }}</span>
               </p>
               <p
                 v-if="plugin.description"
-                class="mt-2 text-sm surface-muted"
+                class="mt-1.5 text-[13px] surface-muted"
               >
                 {{ plugin.description }}
               </p>
@@ -132,14 +133,14 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2">
+          <div class="grid grid-cols-1 gap-x-4 gap-y-3 p-3.5 md:grid-cols-2">
             <div>
-              <p class="text-xs font-medium uppercase surface-muted">
+              <p class="text-[11px] font-medium uppercase surface-muted">
                 {{ t("admin.plugins.compatibility") }}
               </p>
-              <div class="mt-2 flex items-center gap-2">
+              <div class="mt-1.5 flex items-center gap-1.5">
                 <span
-                  class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium"
+                  class="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium"
                   :class="compatibilityClass(plugin.compatibility.status)"
                 >
                   {{ t(`admin.plugins.${plugin.compatibility.status}`) }}
@@ -149,7 +150,7 @@
                 }}</span>
               </div>
               <dl
-                class="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs"
+                class="mt-2 grid grid-cols-[auto,1fr] gap-x-2.5 gap-y-0.5 text-xs"
               >
                 <dt class="text-gray-500">
                   {{ t("admin.plugins.currentVersion") }}
@@ -173,16 +174,16 @@
             </div>
 
             <div>
-              <p class="text-xs font-medium uppercase surface-muted">
+              <p class="text-[11px] font-medium uppercase surface-muted">
                 {{ t("admin.plugins.runtime") }}
               </p>
-              <div class="mt-2 flex flex-wrap gap-2 text-xs">
+              <div class="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                 <span
-                  class="whitespace-nowrap rounded px-2 py-0.5"
+                  class="whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px]"
                   :class="
                     plugin.runtime_healthy
                       ? 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                      : 'surface-inset text-gray-600 dark:surface-inset dark:text-gray-300'
+                      : 'surface-inset text-gray-600 dark:text-gray-300'
                   "
                 >
                   {{
@@ -192,7 +193,7 @@
                   }}
                 </span>
                 <span
-                  class="rounded surface-inset px-2 py-0.5 surface-muted"
+                  class="rounded surface-inset px-1.5 py-0.5 text-[11px] surface-muted"
                 >
                   {{ t("admin.plugins.signature") }}:
                   {{ t(`admin.plugins.${plugin.signature_status}`) }}
@@ -200,13 +201,13 @@
               </div>
               <p
                 v-if="plugin.last_error"
-                class="mt-3 break-words text-xs text-red-600 dark:text-red-400"
+                class="mt-2 break-words text-xs text-red-600 dark:text-red-400"
               >
                 {{ plugin.last_error }}
               </p>
               <p
                 v-else-if="plugin.runtime_message"
-                class="mt-3 break-words text-xs surface-muted"
+                class="mt-2 break-words text-xs surface-muted"
               >
                 {{ plugin.runtime_message }}
               </p>
@@ -214,7 +215,7 @@
 
             <div class="md:col-span-2">
               <label
-                class="flex items-center justify-between gap-4 text-xs font-medium surface-muted"
+                class="flex items-center justify-between gap-3 text-xs font-medium surface-muted"
               >
                 <span>{{ t("admin.plugins.rollout") }}</span>
                 <span class="w-11 text-right font-mono"
@@ -229,7 +230,7 @@
                 min="1"
                 max="100"
                 step="1"
-                class="mt-2 w-full accent-primary-600"
+                class="mt-1.5 w-full accent-primary-600"
                 :disabled="hasEnabledBinding(plugin)"
                 @input="setRollout(plugin.id, $event)"
               />
@@ -237,7 +238,7 @@
           </div>
 
           <div
-            class="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700"
+            class="flex flex-wrap justify-end gap-1.5 border-t border-[var(--surface-edge)] px-3.5 py-2.5"
           >
             <button
               type="button"
@@ -291,13 +292,10 @@
         :title="
           t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
         "
-        width="full"
+        :width="isRequestOnlyPlugin(configPlugin) ? 'wide' : 'full'"
         @close="closeConfiguration"
       >
         <div v-if="isRequestOnlyPlugin(configPlugin)" class="space-y-3">
-          <p class="text-xs surface-muted">
-            {{ t("admin.plugins.requestConfigHint") }}
-          </p>
           <p v-if="requestConfigLoading" class="text-xs surface-muted" data-testid="plugin-request-config-loading">
             {{ t("admin.plugins.requestConfigLoading") }}
           </p>
@@ -307,27 +305,129 @@
               {{ t("common.retry") }}
             </button>
           </p>
-          <textarea
-            v-model="requestConfigText"
-            class="input min-h-[420px] w-full font-mono text-xs"
-            spellcheck="false"
-            :disabled="requestConfigLoading || !!uiError"
-            data-testid="plugin-request-config"
-          />
-          <div class="flex justify-end gap-2">
-            <button type="button" class="btn btn-secondary" @click="closeConfiguration">
-              {{ t("common.cancel") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="requestConfigSaving || requestConfigLoading || !requestConfigLoaded || !!uiError"
-              data-testid="plugin-request-config-save"
-              @click="saveRequestConfig"
-            >
-              {{ requestConfigSaving ? t("common.saving") : t("common.save") }}
-            </button>
-          </div>
+          <form v-else-if="requestConfigLoaded" class="space-y-4" @submit.prevent="saveRequestConfig">
+            <fieldset class="space-y-3" :disabled="requestConfigSaving">
+              <div
+                v-if="requestPlatforms.length"
+                role="group"
+                aria-labelledby="plugin-role-configured-platforms"
+                class="border-b border-[var(--surface-edge)] pb-3"
+                data-testid="plugin-role-configured-platforms"
+              >
+                <p id="plugin-role-configured-platforms" class="input-label">
+                  {{ t("admin.plugins.roleConfiguredPlatforms") }}
+                </p>
+                <div v-if="configuredRequestPlatforms.length" class="flex flex-wrap gap-2">
+                  <button
+                    v-for="platform in configuredRequestPlatforms"
+                    :key="platform.value"
+                    type="button"
+                    class="btn btn-sm"
+                    :class="requestPlatform === platform.value && !requestAccountType ? 'btn-primary' : 'btn-secondary'"
+                    :aria-pressed="requestPlatform === platform.value && !requestAccountType"
+                    @click="editRequestPlatformPrompt(platform.value)"
+                  >
+                    {{ platform.label }}
+                  </button>
+                </div>
+                <p v-else class="text-xs surface-muted">{{ t("admin.plugins.roleNoConfiguredPlatforms") }}</p>
+              </div>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.roleName") }}</span>
+                <input v-model="requestConfig.name" type="text" class="input w-full" data-testid="plugin-role-name" />
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.roleExpertise") }}</span>
+                <input v-model="requestConfig.description" type="text" class="input w-full" data-testid="plugin-role-expertise" />
+              </label>
+              <div v-if="isCodingAssistantPlugin" data-testid="plugin-role-group-whitelist">
+                <p class="input-label">{{ t("admin.plugins.roleGroupWhitelist") }}</p>
+                <CheckboxDropdown
+                  :model-value="requestConfig.group_ids ?? []"
+                  :options="requestGroupOptions"
+                  :label="t('admin.plugins.roleSelectGroups')"
+                  :disabled="requestConfigSaving"
+                  searchable
+                  @update:model-value="requestConfig.group_ids = $event"
+                />
+                <p class="mt-1 text-xs surface-muted" aria-live="polite">
+                  {{ t(requestConfig.group_ids?.length ? "admin.plugins.roleGroupWhitelistHint" : "admin.plugins.roleGroupWhitelistEmpty") }}
+                </p>
+                <p v-if="requestGroupsLoadFailed" class="mt-1 text-xs text-rose-500">
+                  {{ t("admin.plugins.roleGroupCatalogError") }}
+                </p>
+              </div>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.rolePrompt") }}</span>
+                <textarea
+                  v-model="requestDefaultPrompt"
+                  class="input min-h-40 w-full resize-y"
+                  rows="7"
+                  aria-describedby="plugin-role-prompt-hint"
+                  data-testid="plugin-role-prompt"
+                />
+                <span id="plugin-role-prompt-hint" class="mt-1 block text-xs surface-muted">
+                  {{ t("admin.plugins.rolePromptHint") }}
+                </span>
+              </label>
+              <div v-if="requestPlatforms.length" class="space-y-3 border-t border-[var(--surface-edge)] pt-3">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label for="plugin-role-platform" class="input-label">{{ t("admin.plugins.rolePlatform") }}</label>
+                    <Select
+                      id="plugin-role-platform"
+                      :model-value="requestPlatform"
+                      :options="requestPlatforms"
+                      :placeholder="t('admin.plugins.roleSelectPlatform')"
+                      :disabled="requestConfigSaving"
+                      @update:model-value="selectRequestPlatform"
+                    />
+                  </div>
+                  <div v-if="requestPlatform && requestScopes.length > 1">
+                    <label for="plugin-role-scope" class="input-label">{{ t("admin.plugins.roleScope") }}</label>
+                    <Select
+                      id="plugin-role-scope"
+                      :model-value="requestAccountType ?? 'platform'"
+                      :options="requestScopes"
+                      :searchable="false"
+                      :disabled="requestConfigSaving"
+                      @update:model-value="requestAccountType = typeof $event === 'string' && $event !== 'platform' ? $event : null"
+                    />
+                  </div>
+                </div>
+                <template v-if="requestPlatform">
+                  <label v-if="requestAccountType" class="flex items-center gap-2 text-sm">
+                    <input v-model="requestAccountOverrideEnabled" type="checkbox" class="checkbox" />
+                    {{ t("admin.plugins.roleAccountOverride") }}
+                  </label>
+                  <label v-if="!requestAccountType || requestAccountOverrideEnabled" class="block">
+                    <span class="input-label">
+                      {{ t(requestAccountType ? "admin.plugins.roleAccountPrompt" : "admin.plugins.rolePlatformPrompt") }}
+                    </span>
+                    <textarea
+                      ref="requestScopedPromptInput"
+                      v-model="requestScopedPrompt"
+                      class="input min-h-32 w-full resize-y"
+                      rows="5"
+                      aria-describedby="plugin-role-scope-hint"
+                      data-testid="plugin-role-scoped-prompt"
+                    />
+                    <span id="plugin-role-scope-hint" class="mt-1 block text-xs surface-muted">
+                      {{ t(requestAccountType ? "admin.plugins.roleAccountPromptHint" : "admin.plugins.rolePlatformPromptHint") }}
+                    </span>
+                  </label>
+                </template>
+              </div>
+            </fieldset>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="btn btn-secondary" @click="closeConfiguration">
+                {{ t("common.cancel") }}
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="requestConfigSaving" data-testid="plugin-request-config-save">
+                {{ requestConfigSaving ? t("common.saving") : t("common.save") }}
+              </button>
+            </div>
+          </form>
         </div>
         <div
           v-else
@@ -371,7 +471,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   adminAPI,
@@ -381,8 +481,11 @@ import {
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import CheckboxDropdown from "@/components/common/CheckboxDropdown.vue";
+import Select, { type SelectOption } from "@/components/common/Select.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
+import { platformLabel } from "@/utils/platformColors";
 import {
   isStepUpBlocked,
   isStepUpCancelled,
@@ -401,6 +504,22 @@ interface PluginBridgeMessage {
   message?: unknown;
 }
 
+interface PluginRequestAccountOverride {
+  platform: string;
+  account_type: string;
+  text: string;
+}
+
+interface PluginRequestConfig {
+  name?: string;
+  description?: string;
+  prompt?: string;
+  default_text?: string;
+  group_ids?: number[];
+  platform_overrides?: Record<string, string>;
+  account_overrides?: PluginRequestAccountOverride[];
+}
+
 const { t } = useI18n();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
@@ -412,7 +531,12 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const rolloutValues = ref<Record<number, number>>({});
 const configPlugin = ref<PluginInstallation | null>(null);
 const uiSession = ref<PluginUISession | null>(null);
-const requestConfigText = ref("");
+const requestConfig = ref<PluginRequestConfig>({});
+const requestGroupCatalog = ref<{ value: number; label: string }[]>([]);
+const requestGroupsLoadFailed = ref(false);
+const requestPlatform = ref<string | null>(null);
+const requestAccountType = ref<string | null>(null);
+const requestScopedPromptInput = ref<HTMLTextAreaElement | null>(null);
 const requestConfigSaving = ref(false);
 const requestConfigLoading = ref(false);
 const requestConfigLoaded = ref(false);
@@ -424,6 +548,99 @@ const iframeHeight = ref(640);
 const pluginFrameLoaded = ref(false);
 const pendingBridgeRequests = new Map<string, number>();
 let uiSessionVersion = 0;
+
+const isCodingAssistantPlugin = computed(() => configPlugin.value?.plugin_key === "local.coding-assistant");
+
+const requestGroupOptions = computed(() => {
+  const catalog = requestGroupCatalog.value;
+  const knownIDs = new Set(catalog.map(({ value }) => value));
+  const missing = (requestConfig.value.group_ids ?? []).filter((id) => !knownIDs.has(id));
+  return [
+    ...catalog,
+    ...missing.map((id) => ({ value: id, label: t("admin.plugins.roleGroupUnavailable", { id }) })),
+  ];
+});
+
+const requestCapabilities = computed(() => (configPlugin.value?.manifest.capabilities ?? []).filter(
+  (capability) => capability.id === "request.instructions.prepend.v1",
+));
+
+const requestPlatforms = computed(() => Array.from(new Set([
+  ...requestCapabilities.value.map((capability) => capability.platform),
+  ...Object.keys(requestConfig.value.platform_overrides ?? {}),
+  ...(requestConfig.value.account_overrides ?? []).map((override) => override.platform),
+])).map((platform) => ({ value: platform, label: platformLabel(platform) })));
+
+const configuredRequestPlatforms = computed(() => requestPlatforms.value.filter(
+  ({ value }) => requestConfig.value.platform_overrides?.[value]?.trim(),
+));
+
+const requestScopes = computed(() => {
+  const platform = requestPlatform.value;
+  const types = new Set([
+    ...requestCapabilities.value.filter((capability) => capability.platform === platform).map((capability) => capability.account_type),
+    ...(requestConfig.value.account_overrides ?? []).filter((override) => override.platform === platform).map((override) => override.account_type),
+  ]);
+  return [
+    { value: "platform", label: t("admin.plugins.rolePlatformAccounts") },
+    ...Array.from(types, (type) => ({ value: type, label: t(`admin.plugins.roleAccountTypes.${type}`, type) })),
+  ];
+});
+
+function selectRequestPlatform(value: SelectOption["value"]): void {
+  requestPlatform.value = typeof value === "string" ? value : null;
+  requestAccountType.value = null;
+}
+
+async function editRequestPlatformPrompt(platform: string): Promise<void> {
+  selectRequestPlatform(platform);
+  await nextTick();
+  requestScopedPromptInput.value?.focus();
+}
+
+const requestDefaultPrompt = computed({
+  get: () => {
+    const { prompt, default_text } = requestConfig.value;
+    return prompt?.trim() ? prompt : (default_text ?? prompt ?? "");
+  },
+  set: (prompt: string) => {
+    requestConfig.value.prompt = prompt;
+    delete requestConfig.value.default_text;
+  },
+});
+const selectedRequestAccountOverride = computed(() => requestConfig.value.account_overrides?.find(
+  (override) => override.platform === requestPlatform.value && override.account_type === requestAccountType.value,
+));
+
+const requestAccountOverrideEnabled = computed({
+  get: () => selectedRequestAccountOverride.value !== undefined,
+  set: (enabled: boolean) => {
+    const platform = requestPlatform.value;
+    const account_type = requestAccountType.value;
+    if (!platform || !account_type) return;
+    const current = requestConfig.value.account_overrides ?? [];
+    requestConfig.value.account_overrides = enabled
+      ? [...current, { platform, account_type, text: "" }]
+      : current.filter((override) => override !== selectedRequestAccountOverride.value);
+  },
+});
+
+const requestScopedPrompt = computed({
+  get: () => requestAccountType.value
+    ? (selectedRequestAccountOverride.value?.text ?? "")
+    : (requestConfig.value.platform_overrides?.[requestPlatform.value ?? ""] ?? ""),
+  set: (text: string) => {
+    const platform = requestPlatform.value;
+    if (!platform) return;
+    if (requestAccountType.value) {
+      requestConfig.value.account_overrides = requestConfig.value.account_overrides?.map(
+        (override) => override === selectedRequestAccountOverride.value ? { ...override, text } : override,
+      );
+      return;
+    }
+    requestConfig.value.platform_overrides = { ...requestConfig.value.platform_overrides, [platform]: text };
+  },
+});
 
 function errorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {
@@ -594,13 +811,23 @@ async function openConfiguration(plugin: PluginInstallation): Promise<void> {
     configPlugin.value = plugin;
     uiSession.value = null;
     uiError.value = "";
-    requestConfigText.value = "";
+    requestConfig.value = {};
+    selectRequestPlatform(null);
+    requestConfigSaving.value = false;
     requestConfigLoaded.value = false;
     requestConfigLoading.value = true;
     try {
-      const config = await adminAPI.plugins.getConfig(plugin.id);
+      const [config, groups] = await Promise.all([
+        adminAPI.plugins.getConfig(plugin.id),
+        isCodingAssistantPlugin.value ? adminAPI.groups.getAllIncludingInactive().catch(() => null) : [],
+      ]);
       if (version !== requestConfigVersion || configPlugin.value?.id !== plugin.id) return;
-      requestConfigText.value = JSON.stringify(config || {}, null, 2);
+      requestConfig.value = (config ?? {}) as PluginRequestConfig;
+      requestGroupCatalog.value = (groups ?? []).map((group) => ({ value: group.id, label: group.name }));
+      requestGroupsLoadFailed.value = groups === null;
+      const platform = Object.entries(requestConfig.value.platform_overrides ?? {})
+        .find(([, prompt]) => prompt?.trim())?.[0] ?? requestConfig.value.account_overrides?.[0]?.platform ?? null;
+      selectRequestPlatform(platform);
       requestConfigLoaded.value = true;
     } catch (error: unknown) {
       if (version !== requestConfigVersion) return;
@@ -631,18 +858,18 @@ async function openConfiguration(plugin: PluginInstallation): Promise<void> {
 }
 
 async function saveRequestConfig(): Promise<void> {
-  if (!configPlugin.value || !requestConfigLoaded.value) return;
+  if (!configPlugin.value || !requestConfigLoaded.value || requestConfigSaving.value) return;
   const pluginID = configPlugin.value.id;
   const version = requestConfigVersion;
+  const config = { ...requestConfig.value };
   requestConfigSaving.value = true;
   try {
-    const parsed = JSON.parse(requestConfigText.value || "{}");
     await pluginStepUp.run(async () => {
       // The dialog may have been switched or closed while step-up was open.
       if (version !== requestConfigVersion || configPlugin.value?.id !== pluginID) {
         throw new Error(t("admin.plugins.configSessionChanged"));
       }
-      await adminAPI.plugins.saveConfig(pluginID, parsed);
+      await adminAPI.plugins.saveConfig(pluginID, config);
     });
     if (version !== requestConfigVersion) return;
     appStore.showSuccess(t("admin.plugins.requestConfigSaved"));
@@ -651,7 +878,7 @@ async function saveRequestConfig(): Promise<void> {
   } catch (error: unknown) {
     reportSensitiveActionError(error);
   } finally {
-    requestConfigSaving.value = false;
+    if (version === requestConfigVersion) requestConfigSaving.value = false;
   }
 }
 
@@ -666,6 +893,7 @@ function closeConfiguration(): void {
   uiError.value = "";
   requestConfigLoading.value = false;
   requestConfigLoaded.value = false;
+  requestConfigSaving.value = false;
 }
 
 function clearPendingBridgeRequests(): void {
@@ -824,7 +1052,7 @@ function stateClass(state: PluginInstallation["state"]): string {
     return "bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300";
   if (state === "starting")
     return "bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  return "surface-inset surface-muted dark:surface-inset";
+  return "surface-inset surface-muted";
 }
 
 function compatibilityClass(

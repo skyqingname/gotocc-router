@@ -326,14 +326,23 @@ type SystemSettings struct {
 	AccountQuotaNotifyEnabled       bool               `json:"account_quota_notify_enabled"`
 	AccountQuotaNotifyEmails        []NotifyEmailEntry `json:"account_quota_notify_emails"`
 
+	// Model Quality Inspection feature switches
+	ModelQualityInspectionEnabled              bool `json:"model_quality_inspection_enabled"`
+	QualityInspectionQuarantineEnabled         bool `json:"quality_inspection_quarantine_enabled"`
+	QualityInspectionQuarantineCooldownMinutes int  `json:"quality_inspection_quarantine_cooldown_minutes"`
+	QualityInspectionMaxRequestsPerRound       int  `json:"quality_inspection_max_requests_per_round"`
+	QualityInspectionStabilityRounds           int  `json:"quality_inspection_stability_rounds"`
+
 	// Channel Monitor feature switch
-	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
-	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
-	ChannelMonitorDefaultIntervalSeconds int    `json:"channel_monitor_default_interval_seconds"`
-	ChannelMonitorHideThroughput         bool   `json:"channel_monitor_hide_throughput"`
-	ChannelMonitorV1Enabled              bool   `json:"channel_monitor_v1_enabled"`
-	ChannelMonitorShowQuota              bool   `json:"channel_monitor_show_quota"`
-	ChannelMonitorHideUserRanking        bool   `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorEnabled                           bool   `json:"channel_monitor_enabled"`
+	ChannelMonitorMode                              string `json:"channel_monitor_mode"`
+	ChannelMonitorDefaultIntervalSeconds            int    `json:"channel_monitor_default_interval_seconds"`
+	ChannelMonitorProbeResponseHeaderTimeoutSeconds int    `json:"channel_monitor_probe_response_header_timeout_seconds"`
+	ChannelMonitorProbeTotalTimeoutSeconds          int    `json:"channel_monitor_probe_total_timeout_seconds"`
+	ChannelMonitorHideThroughput                    bool   `json:"channel_monitor_hide_throughput"`
+	ChannelMonitorV1Enabled                         bool   `json:"channel_monitor_v1_enabled"`
+	ChannelMonitorShowQuota                         bool   `json:"channel_monitor_show_quota"`
+	ChannelMonitorHideUserRanking                   bool   `json:"channel_monitor_hide_user_ranking"`
 
 	// Grok model mapping policy (admin settings; empty account mapping falls back to these).
 	GrokDefaultTextModel           string `json:"grok_default_text_model"`
@@ -351,6 +360,7 @@ type SystemSettings struct {
 	// Model Plaza feature (public group/model pricing showcase)
 	ModelPlazaEnabled       bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth   bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout        string `json:"model_plaza_layout"`
 	ModelPlazaDescription   string `json:"model_plaza_description"`
 	PluginManagementEnabled bool   `json:"plugin_management_enabled"`
 
@@ -460,6 +470,8 @@ type PublicSettings struct {
 	BalanceLowNotifyThreshold   float64 `json:"balance_low_notify_threshold"`
 	BalanceLowNotifyRechargeURL string  `json:"balance_low_notify_recharge_url"`
 
+	ModelQualityInspectionEnabled bool `json:"model_quality_inspection_enabled"`
+
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
 	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
 	ChannelMonitorDefaultIntervalSeconds int    `json:"channel_monitor_default_interval_seconds"`
@@ -473,9 +485,10 @@ type PublicSettings struct {
 
 	SubscriptionEnabled bool `json:"subscription_enabled"`
 
-	ModelPlazaEnabled       bool `json:"model_plaza_enabled"`
-	ModelPlazaRequireAuth   bool `json:"model_plaza_require_auth"`
-	PluginManagementEnabled bool `json:"plugin_management_enabled"`
+	ModelPlazaEnabled       bool   `json:"model_plaza_enabled"`
+	ModelPlazaRequireAuth   bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout        string `json:"model_plaza_layout"`
+	PluginManagementEnabled bool   `json:"plugin_management_enabled"`
 
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 

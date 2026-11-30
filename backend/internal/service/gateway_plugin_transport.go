@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/tlsfingerprint"
@@ -26,6 +27,12 @@ func (s *GeminiMessagesCompatService) SetPluginManager(manager *PluginManager) {
 	s.pluginManager = manager
 }
 
+func (s *AntigravityGatewayService) SetPluginManager(manager *PluginManager) {
+	if s != nil {
+		s.pluginManager = manager
+	}
+}
+
 // sendGatewayUpstream runs the prepared request through a selected transport
 // when one matches; otherwise it keeps the native TLS-fingerprinted sender.
 func (s *GatewayService) sendGatewayUpstream(request *http.Request, proxyURL string, account *Account, profile *tlsfingerprint.Profile) (*http.Response, bool, error) {
@@ -39,32 +46,16 @@ func (s *GatewayService) sendGatewayUpstream(request *http.Request, proxyURL str
 	return response, false, err
 }
 
-func (s *GatewayService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
-	if s == nil || s.pluginManager == nil || account == nil || len(body) == 0 {
+func (s *GatewayService) applyPluginInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
+	if s == nil {
 		return body
 	}
-	text := s.pluginManager.RequestInstructionsForAccount(account)
-	if text == "" || len(body) > pluginRequestInstructionMaxBodyBytes {
-		return body
-	}
-	modified, changed := ApplyPluginRequestInstructions(body, protocol, text)
-	if !changed {
-		return body
-	}
-	return modified
+	return s.pluginManager.applyInstructionsToBody(ctx, body, account, protocol)
 }
 
-func (s *GeminiMessagesCompatService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
-	if s == nil || s.pluginManager == nil || account == nil || len(body) == 0 {
+func (s *GeminiMessagesCompatService) applyPluginInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
+	if s == nil {
 		return body
 	}
-	text := s.pluginManager.RequestInstructionsForAccount(account)
-	if text == "" || len(body) > pluginRequestInstructionMaxBodyBytes {
-		return body
-	}
-	modified, changed := ApplyPluginRequestInstructions(body, protocol, text)
-	if !changed {
-		return body
-	}
-	return modified
+	return s.pluginManager.applyInstructionsToBody(ctx, body, account, protocol)
 }

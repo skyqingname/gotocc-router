@@ -3,7 +3,7 @@
     <div :class="[isFullscreen ? 'space-y-6 p-4 md:p-6' : 'workspace-page']">
       <div
         v-if="errorMessage"
-        class="workspace-fixed rounded-xl bg-red-50/[0.15] p-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400"
+        class="workspace-fixed rounded-lg border border-red-200/70 bg-red-50/[0.15] p-4 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400"
       >
         {{ errorMessage }}
       </div>
@@ -41,16 +41,13 @@
         @exit-fullscreen="exitFullscreen"
       >
         <template #navigation>
-          <!-- Full width keeps the tabs on their own line inside the toolbar card. -->
-          <div class="w-full">
-            <WorkspaceTabs v-model="activeTab" embedded :tabs="workspaceTabs" :label="t('admin.ops.title')" />
-          </div>
+          <WorkspaceTabs v-model="activeTab" embedded :tabs="workspaceTabs" :label="t('admin.ops.title')" />
         </template>
 
         <template #default>
           <!-- Row: Concurrency + Throughput -->
           <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 lg:grid-cols-4">
-            <div data-testid="ops-concurrency-card" class="lg:col-span-1 min-h-[360px]">
+            <div data-testid="ops-concurrency-card" class="lg:col-span-1 h-[360px]">
               <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
             </div>
             <div class="lg:col-span-1 h-[360px]">

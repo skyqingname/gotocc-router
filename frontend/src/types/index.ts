@@ -6,6 +6,9 @@ import type { BillingRatePolicy } from './billingRate'
 
 // ==================== Common Types ====================
 
+export type CatalogView = 'card' | 'list'
+export type CatalogLayout = CatalogView | 'both'
+
 export interface SelectOption {
   value: string | number | boolean | null
   label: string
@@ -291,6 +294,7 @@ export interface PublicSettings {
   balance_low_notify_enabled: boolean
   account_quota_notify_enabled: boolean
   balance_low_notify_threshold: number
+  model_quality_inspection_enabled: boolean
   channel_monitor_enabled: boolean
   /** Exclusive mode: v1 active probes, v2 private analytics, or v3 service status. Default v1. */
   channel_monitor_mode?: 'v1' | 'v2' | 'v3'
@@ -303,13 +307,14 @@ export interface PublicSettings {
   /** When true, user monitor hides the user ranking tab and /users payload. */
   channel_monitor_hide_user_ranking?: boolean
   available_channels_enabled: boolean
-  available_channels_layout?: 'card' | 'list'
+  available_channels_layout?: CatalogLayout
   /** When false, the whole user-facing subscription surface is hidden. Default true. */
   subscription_enabled: boolean
   /** Mirrors payment config BALANCE_PAYMENT_DISABLED; true = balance top-up closed (subscription-only site). */
   payment_balance_disabled: boolean
   model_plaza_enabled: boolean
   model_plaza_require_auth: boolean
+  model_plaza_layout?: CatalogLayout
   plugin_management_enabled: boolean
   service_quota_enabled: boolean
   affiliate_enabled: boolean
