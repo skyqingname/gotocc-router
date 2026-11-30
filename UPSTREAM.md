@@ -50,10 +50,11 @@ to online payment, exposed in public settings) the first wallet tab, and adds
 an admin check-in center whose rules live in the settings table, seeded once
 from `daily-checkin.json`. A third round makes the console background drift
 across the screen like clouds (the `aurora` section of `console-guide.json`) and
+aligns the guest home and auth pages with the console look, joins home, auth and console route changes with view transitions (`home-login-motion.json`), and
 adds a user-console pixel mascot easter egg with a site-wide daily limit and
 one find per person a day, configured in the admin check-in center and seeded
-once from `easter-egg.json`. Root parameters `dashboard-focus.json` and
-`easter-egg.json` are new. Upstream-owned frontend files removed are listed in
+once from `easter-egg.json`. Root parameters `dashboard-focus.json`,
+`easter-egg.json` and `home-login-motion.json` are new. Upstream-owned frontend files removed are listed in
 `upstream-removed-paths.json`. Migration 349 adds the `easter_egg_finds` table.
 
 GoToCC `0.2.25+custom.007` is a local candidate on top of owned main
