@@ -84,6 +84,10 @@ func BindAPIKeyContext(c *gin.Context, key *service.APIKey, subscription *servic
 		c.Set(string(ContextKeySubscription), subscription)
 	}
 	ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, key.User.ID)
+	if key.TeamID != nil {
+		// 团队密钥按团队自己的分组专属倍率计费（GoToCC）。
+		ctx = service.WithTeamRateScope(ctx, *key.TeamID)
+	}
 	ctx = service.WithHeaderOverrideRequestScope(ctx, key.EffectiveActorUserID(), key.ID, key.GroupID)
 	c.Request = c.Request.WithContext(ctx)
 	setGroupContext(c, key.Group)

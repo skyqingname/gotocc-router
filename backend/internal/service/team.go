@@ -305,6 +305,7 @@ type TeamRepository interface {
 
 // TeamService 编排团队权限、令牌、邮件和缓存失效。
 type TeamService struct {
+	groupRates     UserGroupRateRepository
 	walletRepo     TeamWalletRepository
 	balanceCache   BillingCache
 	repo           TeamRepository

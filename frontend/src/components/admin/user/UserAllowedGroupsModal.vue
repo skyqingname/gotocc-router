@@ -1,5 +1,5 @@
 <template>
-  <BaseDialog :show="show" :title="teamName ? t('team.groupRates.title', { name: teamName }) : t('admin.users.groupConfig')" width="wide" @close="$emit('close')">
+  <BaseDialog :show="show" :title="t('admin.users.groupConfig')" width="wide" @close="$emit('close')">
     <div v-if="user" class="space-y-6">
       <!-- 用户信息头部 -->
       <div class="flex items-center gap-4 rounded-lg bg-gradient-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
@@ -8,7 +8,7 @@
         </div>
         <div class="flex-1">
           <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ user.email }}</p>
-          <p class="mt-1 text-sm surface-muted">{{ teamName ? t('team.groupRates.hint', { email: user.email }) : t('admin.users.groupConfigHint', { email: user.email }) }}</p>
+          <p class="mt-1 text-sm surface-muted">{{ t('admin.users.groupConfigHint', { email: user.email }) }}</p>
         </div>
       </div>
 
@@ -219,8 +219,7 @@ interface GroupRateConfig {
   isSelected: boolean
 }
 
-// teamName：从团队管理打开时传入，弹窗编辑的是团队所有者的分组配置。
-const props = defineProps<{ show: boolean; user: AdminUser | null; teamName?: string }>()
+const props = defineProps<{ show: boolean; user: AdminUser | null }>()
 const emit = defineEmits(['close', 'success'])
 const { t } = useI18n()
 const appStore = useAppStore()

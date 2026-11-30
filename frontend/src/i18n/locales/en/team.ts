@@ -11,7 +11,11 @@ export default {
     groupRates: {
       title: 'Group rates for team “{name}”',
       action: 'Group rates',
-      hint: "Team keys are billed with the group access and custom rates of the team owner {email}; editing them here also applies to the owner's personal keys.",
+      hint: "Team keys are billed with these rates, independent of the owner's personal custom rates; empty groups use the group default. Group access still follows the owner.",
+      defaultRate: "Default {rate}x",
+      teamRate: "Team rate",
+      invalid: "Rates must be greater than 0",
+      saved: "Team group rates saved",
     },
 
     wallet: {

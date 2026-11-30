@@ -177,6 +177,10 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			return
 		}
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
+		if apiKey.TeamID != nil {
+			// 团队密钥按团队自己的分组专属倍率计费（GoToCC）。
+			ctx = service.WithTeamRateScope(ctx, *apiKey.TeamID)
+		}
 		c.Request = c.Request.WithContext(ctx)
 
 		// 简易模式：跳过余额和订阅检查

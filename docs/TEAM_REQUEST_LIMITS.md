@@ -30,8 +30,13 @@ later Responses WebSocket turns. Accepted requests retain their existing leases;
 reducing the ceiling does not abort them. Increasing it admits more work
 immediately. Personal edits and ownership transfers do not change team limits.
 Member daily/weekly/monthly spending allowances remain separate controls over
-spending the common wallet. Group access and pricing retain the existing
-team-owner authorization contract.
+spending the common wallet. Group access follows the team owner. Pricing uses
+the team's own per-group custom rates (`team_group_rate_multipliers`, admin
+**Teams → Group rates**, `GET`/`PUT /api/v1/admin/teams/:id/group-rates`),
+independent of the owner's personal rates; a group without a team rate uses the
+group default. Migration `350` copied each team's owner's personal rates once.
+Requests authenticated with a team key carry the team scope in the request
+context, and the group-rate resolver reads the team table for them.
 
 ## Runtime scope
 

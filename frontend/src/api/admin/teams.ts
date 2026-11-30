@@ -53,6 +53,15 @@ const teamsAPI = {
     const { data } = await apiClient.patch<{ balance: number; frozen_balance: number }>(`/admin/teams/${id}/balance`, { operation_id: operationID, operation, amount })
     return data
   },
+  // 团队专属分组倍率：团队密钥按它计费，与所有者个人倍率分开（键为分组 ID）。
+  async groupRates(id: number): Promise<Record<number, number>> {
+    const { data } = await apiClient.get<{ group_rates: Record<number, number> }>(`/admin/teams/${id}/group-rates`)
+    return data.group_rates
+  },
+  async updateGroupRates(id: number, groupRates: Record<number, number | null>): Promise<Record<number, number>> {
+    const { data } = await apiClient.put<{ group_rates: Record<number, number> }>(`/admin/teams/${id}/group-rates`, { group_rates: groupRates })
+    return data.group_rates
+  },
   async dissolve(id: number): Promise<void> {
     await apiClient.delete(`/admin/teams/${id}`)
   },

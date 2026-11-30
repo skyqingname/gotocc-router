@@ -65,8 +65,9 @@ func (s *TeamService) AdminAdjustWalletBalance(ctx context.Context, teamID, admi
 	return wallet, nil
 }
 
-func ProvideTeamService(repo TeamRepository, userRepo UserRepository, emailService *EmailService, apiKeyCache APIKeyCache, inviteLimiter TeamInvitationLimiter, settings *SettingService, cfg *config.Config, wallet TeamWalletRepository, balanceCache BillingCache) *TeamService {
+func ProvideTeamService(repo TeamRepository, userRepo UserRepository, emailService *EmailService, apiKeyCache APIKeyCache, inviteLimiter TeamInvitationLimiter, settings *SettingService, cfg *config.Config, wallet TeamWalletRepository, balanceCache BillingCache, groupRates UserGroupRateRepository) *TeamService {
 	svc := NewTeamService(repo, userRepo, emailService, apiKeyCache, inviteLimiter, settings, cfg)
+	svc.groupRates = groupRates
 	svc.walletRepo = wallet
 	svc.balanceCache = balanceCache
 	return svc

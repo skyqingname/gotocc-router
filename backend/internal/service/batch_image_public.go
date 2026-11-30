@@ -47,6 +47,8 @@ type BatchImageGroupPricingRepository interface {
 
 type BatchImageUserGroupRateRepository interface {
 	GetByUserAndGroup(ctx context.Context, userID, groupID int64) (*float64, error)
+	// GetByTeamAndGroup 团队密钥的批量生图按团队自己的分组倍率结算（GoToCC）。
+	GetByTeamAndGroup(ctx context.Context, teamID, groupID int64) (*float64, error)
 }
 
 type BatchImageSubmitRequest struct {
@@ -1143,7 +1145,13 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		if snapshot := BillingPricingSnapshotFromContext(ctx); snapshot != nil {
 			personalRate, pricingAt = snapshot.personalRate, snapshot.pricingAt
 		} else if s.UserGroupRateRepo != nil {
-			userRate, rateErr := s.UserGroupRateRepo.GetByUserAndGroup(ctx, owner.EffectiveBillingUserID(), group.ID)
+			var userRate *float64
+			var rateErr error
+			if owner.TeamID != nil {
+				userRate, rateErr = s.UserGroupRateRepo.GetByTeamAndGroup(ctx, *owner.TeamID, group.ID)
+			} else {
+				userRate, rateErr = s.UserGroupRateRepo.GetByUserAndGroup(ctx, owner.EffectiveBillingUserID(), group.ID)
+			}
 			if rateErr != nil {
 				return nil, ErrBatchImageSettlementPricingMissing
 			}

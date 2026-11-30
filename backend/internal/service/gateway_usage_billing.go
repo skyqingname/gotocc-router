@@ -1022,7 +1022,7 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 	if apiKey.GroupID != nil && apiKey.Group != nil {
 		multiplier = apiKey.Group.RateMultiplier
 		if user != nil {
-			multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, multiplier)
+			multiplier = s.ResolveUserGroupRateMultiplier(keyRateContext(ctx, apiKey), user.ID, *apiKey.GroupID, multiplier)
 		}
 	}
 	// 高峰因子按请求时刻现算，不并入 getUserGroupRateMultiplier，以免污染 user:group 倍率缓存。

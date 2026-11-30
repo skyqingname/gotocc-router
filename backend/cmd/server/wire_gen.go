@@ -198,7 +198,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	redeemHandler := handler.NewRedeemHandler(redeemService)
 	canvasCardRepository := repository.NewCanvasCardRepository(db)
 	teamInvitationLimiter := repository.NewTeamInvitationLimiter(redisClient)
-	teamService := service.ProvideTeamService(teamRepository, userRepository, emailService, apiKeyCache, teamInvitationLimiter, settingService, configConfig, teamWalletRepository, billingCache)
+	teamService := service.ProvideTeamService(teamRepository, userRepository, emailService, apiKeyCache, teamInvitationLimiter, settingService, configConfig, teamWalletRepository, billingCache, userGroupRateRepository)
 	canvasCardService := service.NewCanvasCardService(canvasCardRepository, userRepository, teamService, redeemService, billingCache, apiKeyAuthCacheInvalidator)
 	canvasCardHandler := handler.NewCanvasCardHandler(canvasCardService)
 	subscriptionHandler := handler.NewSubscriptionHandler(subscriptionService)

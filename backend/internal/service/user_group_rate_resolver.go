@@ -41,6 +41,22 @@ func newUserGroupRateResolver(repo UserGroupRateRepository, cache *gocache.Cache
 	}
 }
 
+// load 读取专属倍率：带团队范围（团队密钥）时读团队倍率，否则读用户个人倍率。
+func (r *userGroupRateResolver) load(ctx context.Context, userID, groupID int64) (*float64, error) {
+	if teamID, ok := teamRateScope(ctx); ok {
+		return r.repo.GetByTeamAndGroup(ctx, teamID, groupID)
+	}
+	return r.repo.GetByUserAndGroup(ctx, userID, groupID)
+}
+
+// rateCacheKey 团队倍率与个人倍率分开缓存。
+func rateCacheKey(ctx context.Context, userID, groupID int64) string {
+	if teamID, ok := teamRateScope(ctx); ok {
+		return fmt.Sprintf("team:%d:%d", teamID, groupID)
+	}
+	return fmt.Sprintf("%d:%d", userID, groupID)
+}
+
 type userGroupRateResolution struct {
 	rate     float64
 	personal bool
@@ -68,7 +84,7 @@ func (r *userGroupRateResolver) ResolveFreshSnapshot(ctx context.Context, userID
 	if r == nil || r.repo == nil || userID <= 0 || groupID <= 0 {
 		return fallback, false, nil
 	}
-	userRate, err := r.repo.GetByUserAndGroup(ctx, userID, groupID)
+	userRate, err := r.load(ctx, userID, groupID)
 	if err != nil {
 		return fallback, false, err
 	}
@@ -85,7 +101,7 @@ func (r *userGroupRateResolver) ResolveSnapshot(ctx context.Context, userID, gro
 	if r == nil || userID <= 0 || groupID <= 0 {
 		return fallback, false, nil
 	}
-	key := fmt.Sprintf("%d:%d", userID, groupID)
+	key := rateCacheKey(ctx, userID, groupID)
 	if cached, ok := r.cachedResolution(key); ok {
 		userGroupRateCacheHitTotal.Add(1)
 		if !cached.personal {
@@ -103,7 +119,7 @@ func (r *userGroupRateResolver) ResolveSnapshot(ctx context.Context, userID, gro
 			return cached, nil
 		}
 		userGroupRateCacheLoadTotal.Add(1)
-		userRate, loadErr := r.repo.GetByUserAndGroup(ctx, userID, groupID)
+		userRate, loadErr := r.load(ctx, userID, groupID)
 		if loadErr != nil {
 			return nil, loadErr
 		}

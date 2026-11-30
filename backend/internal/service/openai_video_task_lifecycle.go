@@ -67,7 +67,7 @@ func (s *OpenAIGatewayService) PrepareOpenAIVideoTask(ctx context.Context, input
 
 	baseMultiplier := s.cfg.Default.RateMultiplier
 	if input.APIKey.GroupID != nil {
-		baseMultiplier = s.ResolveUserGroupRateMultiplier(ctx, input.APIKey.User.ID, *input.APIKey.GroupID, input.APIKey.Group.RateMultiplier)
+		baseMultiplier = s.ResolveUserGroupRateMultiplier(keyRateContext(ctx, input.APIKey), input.APIKey.User.ID, *input.APIKey.GroupID, input.APIKey.Group.RateMultiplier)
 	}
 	videoMultiplier := resolveVideoRateMultiplier(input.APIKey, baseMultiplier)
 	quoteResult := &OpenAIForwardResult{

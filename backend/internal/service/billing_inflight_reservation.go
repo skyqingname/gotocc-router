@@ -985,7 +985,7 @@ func (s *GatewayService) EstimateInflightReservation(ctx context.Context, apiKey
 	if s == nil {
 		return 0, false
 	}
-	ctx, cancel := withInflightSnapshotLookup(ctx)
+	ctx, cancel := withInflightSnapshotLookup(keyRateContext(ctx, apiKey))
 	defer cancel()
 	return estimateInflightWithFastPolicy(ctx, apiKey, req, s.inflightEstimateDeps(), s.schedulerSnapshot)
 }
@@ -1017,7 +1017,7 @@ func (s *OpenAIGatewayService) EstimateInflightReservation(ctx context.Context, 
 		return 0, false
 	}
 	ctx = freezeInflightFastPolicy(withOpenAIDefaultBillingPlatform(ctx, apiKey), s.settingService)
-	ctx, cancel := withInflightSnapshotLookup(ctx)
+	ctx, cancel := withInflightSnapshotLookup(keyRateContext(ctx, apiKey))
 	defer cancel()
 	return estimateInflightWithFastPolicy(ctx, apiKey, req, s.inflightEstimateDeps(), s.schedulerSnapshot)
 }
