@@ -11,7 +11,11 @@ export default {
     groupRates: {
       title: '团队「{name}」的分组倍率',
       action: '分组倍率',
-      hint: "团队密钥按团队所有者 {email} 的分组权限和专属倍率计费，这里改的就是这一份；所有者自己的个人密钥也一起生效。",
+      hint: "团队密钥按这里的倍率计费，和所有者个人的专属倍率互不影响；留空的分组按分组默认倍率。团队能用哪些分组仍跟所有者的分组权限走。",
+      defaultRate: "默认 {rate}x",
+      teamRate: "团队倍率",
+      invalid: "倍率必须大于 0",
+      saved: "团队分组倍率已保存",
     },
 
     wallet: {

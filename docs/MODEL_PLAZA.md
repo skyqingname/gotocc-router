@@ -132,7 +132,7 @@ The generator applies these after trimming the registry entry. Carbon's default
 synchronous output limit is 65,536, according to Google; optional long decode up
 to 1M is not the default. Override sources and review dates stay in the root file.
 
-`model-pricing-defaults.json` maintains exact Fable 5.2 and Carbon billing cards,
+`model-pricing-defaults.json` maintains exact Fable 5.2, Carbon and Argon billing cards,
 including cache and priority prices, and `prefer_bundled_pricing` prevents an
 older downloaded catalog from replacing them. Existing group/channel custom
 prices retain precedence. Fable 5.2 standard input/output/read/5m-write/1h-write
@@ -141,7 +141,7 @@ prices are 4/20/0.20; it has implicit caching only. Existing thinking-tier alias
 resolve to the matching base card. Other models.dev price changes remain plaza
 references and do not automatically replace billing defaults.
 
-Carbon's introductory 2/10/0.10 rates ended on 2026-11-30. The card carries
+Carbon's and Argon's introductory 2/10/0.10 rates ended on 2026-11-30; both carry the same new rates. The card carries
 Google's prices from 2026-12-01: 4/20/0.20 for standard and 7.20/36/0.36 for
 priority. There is no scheduled switch, so the new price applies from the moment
 the release is deployed. `model-plaza-catalog.json` overrides the plaza reference

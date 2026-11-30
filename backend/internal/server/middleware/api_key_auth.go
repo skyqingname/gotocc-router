@@ -218,6 +218,10 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 			return
 		}
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
+		if apiKey.TeamID != nil {
+			// 团队密钥按团队自己的分组专属倍率计费（GoToCC）。
+			ctx = service.WithTeamRateScope(ctx, *apiKey.TeamID)
+		}
 		// 请求头覆写变量（{{user_id}} 等）的取值来源：只在此处由已认证的 Key 建立。
 		ctx = service.WithHeaderOverrideRequestScope(ctx, apiKey.EffectiveActorUserID(), apiKey.ID, apiKey.GroupID)
 		c.Request = c.Request.WithContext(ctx)

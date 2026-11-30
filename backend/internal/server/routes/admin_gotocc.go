@@ -16,6 +16,8 @@ func registerTeamRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth 
 		teams.GET("/:id/usage", h.Admin.Team.GetUsage)
 		teams.PATCH("/:id", h.Admin.Team.Update)
 		teams.PATCH("/:id/balance", h.Admin.Team.AdjustBalance)
+		teams.GET("/:id/group-rates", h.Admin.Team.GetGroupRates)
+		teams.PUT("/:id/group-rates", h.Admin.Team.UpdateGroupRates)
 		teams.POST("/:id/force-transfer", gin.HandlerFunc(stepUpAuth), h.Admin.Team.ForceTransfer)
 		teams.DELETE("/:id", gin.HandlerFunc(stepUpAuth), h.Admin.Team.Dissolve)
 	}

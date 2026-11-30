@@ -327,7 +327,7 @@ func withBillingPricingSnapshot(ctx context.Context, key *APIKey, at time.Time, 
 		snapshot.publicModel = publicModel[0]
 	}
 	if key.User != nil && personal != nil && !resellerPricing {
-		rate, overridden, err := personal(ctx, key.User.ID, group.ID, group.RateMultiplier)
+		rate, overridden, err := personal(keyRateContext(ctx, key), key.User.ID, group.ID, group.RateMultiplier)
 		if err != nil {
 			snapshot.captureErr = fmt.Errorf("billing personal rate snapshot unavailable: %w", err)
 		}

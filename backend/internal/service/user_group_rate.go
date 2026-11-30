@@ -39,6 +39,15 @@ type UserGroupRateRepository interface {
 	// GetRPMOverrideByUserAndGroup 获取用户在特定分组的 rpm_override（NULL 返回 nil）
 	GetRPMOverrideByUserAndGroup(ctx context.Context, userID, groupID int64) (*int, error)
 
+	// GetByTeamID 团队的分组专属倍率（GoToCC：团队密钥按它计费，与所有者个人倍率分开）
+	GetByTeamID(ctx context.Context, teamID int64) (map[int64]float64, error)
+
+	// GetByTeamAndGroup 团队在某分组的专属倍率；没有设置时返回 nil
+	GetByTeamAndGroup(ctx context.Context, teamID, groupID int64) (*float64, error)
+
+	// SyncTeamGroupRates 写入团队的分组专属倍率；nil 删除该分组的团队倍率
+	SyncTeamGroupRates(ctx context.Context, teamID int64, rates map[int64]*float64) error
+
 	// GetByGroupID 获取指定分组下所有用户的专属配置（rate 与 rpm_override 任一非 NULL 即返回）
 	GetByGroupID(ctx context.Context, groupID int64) ([]UserGroupRateEntry, error)
 

@@ -13,7 +13,8 @@
     "https://aistudio.google.com/docs/pricing#gemini-4-hydrogen",
     "https://aistudio.google.com/docs/models/gemini-4-hydrogen",
     "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
-    "https://developers.openai.com/api/docs/models/gpt-6.2-astra"
+    "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+    "https://aistudio.google.com/docs/pricing#gemini-4-argon"
   ],
   "verified_date": "2026-09-23",
   "models": {
@@ -322,6 +323,27 @@
       "billing_unit": "credits",
       "source": "https://aistudio.google.com/docs/pricing#gemini-4-carbon"
     },
+    "gemini-4-argon": {
+      "input_cost_per_token": 4e-06,
+      "output_cost_per_token": 2e-05,
+      "cache_read_input_token_cost": 2e-07,
+      "cache_creation_input_token_cost": 0.0,
+      "input_cost_per_token_priority": 7.2e-06,
+      "output_cost_per_token_priority": 3.6e-05,
+      "cache_read_input_token_cost_priority": 3.6e-07,
+      "litellm_provider": "gemini",
+      "mode": "chat",
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_service_tier": true,
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 65536,
+      "max_tokens": 65536,
+      "prefer_bundled_pricing": true,
+      "source_currency": "USD",
+      "billing_unit": "credits",
+      "source": "https://aistudio.google.com/docs/pricing#gemini-4-argon"
+    },
     "gemini-4-hydrogen": {
       "input_cost_per_token": 1.5e-06,
       "output_cost_per_token": 7.5e-06,
@@ -406,7 +428,8 @@
     "gemini-4-carbon": "2026-11-30",
     "gemini-4-hydrogen": "2026-11-15",
     "gpt-6.2-sol": "2026-11-18",
-    "gpt-6.2-astra": "2026-11-18"
+    "gpt-6.2-astra": "2026-11-18",
+    "gemini-4-argon": "2026-11-30"
   },
   "model_pricing_notes": {
     "gemini-4-carbon": {
@@ -435,6 +458,21 @@
     "gpt-6.2-astra": {
       "verified_on": "2026-11-18",
       "note": "Standard short-context rates; Fast (priority) is 2x and Batch is 0.5x as published. Long context over 272K input: input and cache x2, output x1.5. Ultrafast uses the request-instant model multiplier (3x Standard through 2027-02-28, 6x from 2027-03-01) unless overridden per channel. Not expressed by this card: 12h cache writes ($20/M, billed at the 30m write rate unless configured), background completion-window discounts and the gpt-6.2-astra-law configuration. GPT-6.2 is not in the official Flex table."
+    },
+    "gemini-4-argon": {
+      "verified_on": "2026-11-30",
+      "price_effective_from": "2026-12-01",
+      "previous_standard_per_million": {
+        "input": 2,
+        "output": 10,
+        "cache_read": 0.1
+      },
+      "previous_priority_per_million": {
+        "input": 3.6,
+        "output": 18,
+        "cache_read": 0.18
+      },
+      "note": "Same schedule as Gemini 4 Carbon on Google's pricing page: $2/$10/$0.10 standard, $3.60/$18/$0.18 priority through 2026-11-30; $4/$20/$0.20 standard, $7.20/$36/$0.36 priority starting 2026-12-01. This card carries the 2026-12-01 rates from the moment the release is deployed. The invite-only Contributor tier is not billed here; gemini-4-argon-cyber-permissive keeps its own Vertex card."
     }
   }
 }

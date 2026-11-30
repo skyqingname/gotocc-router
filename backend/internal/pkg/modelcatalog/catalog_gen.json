@@ -1,6 +1,6 @@
 {
  "source": "https://models.dev/api.json",
- "fetched_at": "2026-11-30T13:42:23+00:00",
+ "fetched_at": "2026-11-30T15:27:40+00:00",
  "vendor_aliases": {
   "zai": [
    "zhipuai"
@@ -3172,9 +3172,9 @@
      },
      "canonical_model_id": "google/gemini-4-argon",
      "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.1
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2
      }
     },
     {

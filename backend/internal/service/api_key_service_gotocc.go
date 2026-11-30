@@ -85,8 +85,9 @@ func (s *APIKeyService) GetUserGroupRatesForScope(ctx context.Context, userID in
 		return nil, ErrTeamFeatureDisabled
 	}
 	teamCtx, err := s.teamRepo.GetContextByUserID(ctx, userID)
-	if err != nil || teamCtx == nil || teamCtx.Owner == nil {
+	if err != nil || teamCtx == nil || teamCtx.Team == nil {
 		return nil, ErrTeamMembershipRequired
 	}
-	return s.GetUserGroupRates(ctx, teamCtx.Owner.UserID)
+	// 团队密钥按团队自己的倍率计费，展示也取团队倍率。
+	return s.userGroupRateRepo.GetByTeamID(ctx, teamCtx.Team.ID)
 }
