@@ -150,6 +150,7 @@
 import { withCreditUnit } from '@/utils/credits'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { logoutWithTransition } from '@/components/gotocc/motion/routeTransition'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import { useUserView } from '@/composables/useUserView'
@@ -253,8 +254,7 @@ function openKeysTour() {
 
 async function logout() {
   open.value = false
-  await authStore.logout()
-  await router.push('/login')
+  await logoutWithTransition(router, authStore)
 }
 
 function handleClickOutside(event: MouseEvent) {
