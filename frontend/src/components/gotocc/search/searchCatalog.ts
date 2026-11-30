@@ -3,6 +3,7 @@
 import { computed, type Component, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { logoutWithTransition } from '@/components/gotocc/motion/routeTransition'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import {
   BellIcon, CalendarCheckIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, OrderIcon,
@@ -264,8 +265,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
           return action(`locale-${option.code}`, { ...text, fields: [...text.fields, option.code] }, 'globe', () => setLocale(option.code))
         }),
       action('logout', texts((code) => t('nav.logout', {}, { locale: code })), 'login', async () => {
-        await authStore.logout()
-        await router.push('/login')
+        await logoutWithTransition(router, authStore)
       }),
     ]
   })

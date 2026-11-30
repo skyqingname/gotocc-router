@@ -62,6 +62,7 @@ import { adminSupportContext, supportTransitioning } from '@/utils/adminSupportC
 import { useProductAppearance } from '@/composables/useProductAppearance'
 import { USER_TABLE_LAYOUT_KEY } from '@/composables/useUserTableLayout'
 import { auroraVars, useConsoleAurora } from '@/composables/useConsoleAurora'
+import { consumeSeamlessConsoleEntry } from '@/components/gotocc/motion/routeTransition'
 import { vGlow } from '@/components/gotocc/vGlow'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
@@ -73,7 +74,7 @@ const props = withDefaults(defineProps<{ workspace?: boolean; appearance?: 'user
 useProductAppearance()
 provide(USER_TABLE_LAYOUT_KEY, computed(() => props.appearance === 'user'))
 
-const playFlow = ref(!flowPlayed)
+const playFlow = ref(!flowPlayed && !consumeSeamlessConsoleEntry())
 flowPlayed = true
 
 const auroraDriftRef = ref<HTMLElement | null>(null)
