@@ -17,7 +17,8 @@
 
     <!-- 用户菜单：账户卡、导航、管理员入口、联系方式、退出和主题按分区排列，结构参照 TokenRouter。 -->
     <Transition name="dropdown-fade">
-      <div v-if="open" class="dropdown right-0 mt-2 w-72 origin-top-right py-0">
+      <!-- 菜单不超出窗口：账户卡和底部退出、主题固定，中间的入口过长时在菜单内滚动。 -->
+      <div v-if="open" class="dropdown user-menu right-0 mt-2 flex w-72 origin-top-right flex-col py-0">
         <div class="menu-section">
           <!-- 账户卡同时是个人资料入口，右侧齿轮提示可进入设置。 -->
           <RouterLink :to="personalPath('/profile')" class="flex items-center gap-3 rounded-lg bg-gray-50 px-2.5 py-2 transition-colors hover:bg-gray-100 dark:bg-dark-900 dark:hover:bg-dark-700" @click="open = false">
@@ -44,6 +45,7 @@
           </div>
         </div>
 
+        <div class="user-menu-scroll">
         <div v-if="authStore.isAdmin && !authStore.isSimpleMode" class="menu-section">
           <button v-if="isAdminPortal" type="button" class="menu-item" @click="switchToUserPortal">
             <Icon name="home" size="md" class="shrink-0" />
@@ -109,6 +111,8 @@
               <span class="block break-all font-medium text-gray-800 dark:text-dark-100">{{ contactInfo }}</span>
             </span>
           </div>
+        </div>
+
         </div>
 
         <div class="menu-section">
@@ -266,6 +270,14 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 </script>
 
 <style scoped>
+/* 顶栏下沿到窗口底部留出页边距，菜单最高到这里。 */
+.user-menu {
+  max-height: calc(100dvh - 5.5rem);
+}
+.user-menu-scroll {
+  @apply min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-gray-100 dark:border-dark-700;
+}
+
 /* 头像底色用 logo 的靛 → 紫渐变。 */
 .gc-avatar {
   @apply flex items-center justify-center overflow-hidden rounded-full bg-gradient-primary font-semibold text-white;
