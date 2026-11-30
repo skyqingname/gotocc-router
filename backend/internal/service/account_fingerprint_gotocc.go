@@ -38,8 +38,8 @@ func accountFingerprintUnsupported(account *Account, modelID string) bool {
 		account.IsSyntheticUITest()
 }
 
-func createAccountFingerprintMessagesPayload(ctx context.Context, modelID string) (map[string]any, error) {
-	payload, err := createTestPayload(modelID)
+func createAccountFingerprintMessagesPayload(ctx context.Context, modelID, prompt string) (map[string]any, error) {
+	payload, err := createTestPayload(modelID, prompt)
 	if err != nil {
 		return nil, err
 	}

@@ -866,6 +866,10 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			return
 		}
 		if err != nil {
+			if failoverClientGone(c) {
+				reqLog.Info("openai.account_select_aborted_client_disconnected", zap.Error(err))
+				return
+			}
 			if h.handleOpenAISessionRouteError(c, err, streamStarted) {
 				return
 			}
@@ -877,10 +881,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}
 			if errors.Is(err, service.ErrOpenAIOAuthSessionAccessDenied) {
 				h.handleStreamingAwareError(c, http.StatusForbidden, "permission_error", "This OpenAI OAuth account is restricted to authorized API key groups.", streamStarted)
-				return
-			}
-			if failoverClientGone(c) {
-				reqLog.Info("openai.account_select_aborted_client_disconnected", zap.Error(err))
 				return
 			}
 			reqLog.Warn("openai.account_select_failed",
@@ -1079,6 +1079,14 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			})
 		}
 		if err != nil {
+			if failoverClientGone(c) || (result != nil && result.ClientDisconnect) {
+				reqLog.Info("openai.client_disconnected",
+					zap.Int64("account_id", account.ID),
+					zap.Error(err),
+				)
+				submitResponsesUsage(result)
+				return
+			}
 			if errors.Is(err, service.ErrOpenAISessionRouteNotAccepted) &&
 				!streamStarted && !c.Writer.Written() &&
 				openAIRequestAllowsFailoverReplay(c) &&
@@ -1092,22 +1100,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				continue
 			}
 			if h.handleOpenAISessionRouteError(c, err, streamStarted) {
-				submitResponsesUsage(result)
-				return
-			}
-			if result != nil && result.ClientDisconnect {
-				reqLog.Info("openai.client_disconnected",
-					zap.Int64("account_id", account.ID),
-					zap.Error(err),
-				)
-				submitResponsesUsage(result)
-				return
-			}
-			if failoverClientGone(c) {
-				reqLog.Info("openai.client_disconnected",
-					zap.Int64("account_id", account.ID),
-					zap.Error(err),
-				)
 				submitResponsesUsage(result)
 				return
 			}
@@ -1585,6 +1577,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			return
 		}
 		if err != nil {
+			if failoverClientGone(c) {
+				reqLog.Info("openai_messages.account_select_aborted_client_disconnected", zap.Error(err))
+				return
+			}
 			if h.handleOpenAISessionRouteError(c, err, streamStarted) {
 				return
 			}
@@ -1596,10 +1592,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			}
 			if errors.Is(err, service.ErrOpenAIOAuthSessionAccessDenied) {
 				h.anthropicStreamingAwareError(c, http.StatusForbidden, "permission_error", "This OpenAI OAuth account is restricted to authorized API key groups.", streamStarted)
-				return
-			}
-			if failoverClientGone(c) {
-				reqLog.Info("openai_messages.account_select_aborted_client_disconnected", zap.Error(err))
 				return
 			}
 			reqLog.Warn("openai_messages.account_select_failed",
@@ -1738,7 +1730,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			})
 		}
 		if err != nil {
-			if h.handleOpenAISessionRouteError(c, err, streamStarted) {
+			if failoverClientGone(c) || h.handleOpenAISessionRouteError(c, err, streamStarted) {
 				submitMessagesUsage(result)
 				return
 			}
@@ -2982,6 +2974,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			return
 		}
 		if err != nil {
+			if clientLifecycleCtx.Err() != nil {
+				return
+			}
 			if service.IsOpenAISessionRouteError(err) {
 				closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "session routing is temporarily unavailable; please reconnect")
 				return
@@ -3141,11 +3136,14 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			return
 		}
 		if err := h.gatewayService.BindStickySessionAfterSelection(ctx, apiKey.GroupID, sessionHash, selection); err != nil {
-			reqLog.Warn("openai.websocket_bind_sticky_session_after_profit_admission_failed", zap.Int64("account_id", account.ID), zap.Error(err))
 			if currentAccountRelease != nil {
 				currentAccountRelease()
 				currentAccountRelease = nil
 			}
+			if clientLifecycleCtx.Err() != nil {
+				return
+			}
+			reqLog.Warn("openai.websocket_bind_sticky_session_after_profit_admission_failed", zap.Int64("account_id", account.ID), zap.Error(err))
 			closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "session routing temporarily unavailable")
 			return
 		}
@@ -3404,6 +3402,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					apiKey, subscription, subject, ctx = state.key, state.subscription, state.subject, state.ctx
 				}
 				if err := service.ValidateOpenAISessionRouteOwner(ctx); err != nil {
+					if clientLifecycleCtx.Err() != nil {
+						return err
+					}
 					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "session routing changed; please reconnect", err)
 				}
 				if err := h.enforceOpenAIWSIPAccess(ctx, trustedClientIdentity); err != nil {
@@ -3677,9 +3678,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					turnErr,
 				)
 				routeFailure := service.IsOpenAISessionRouteError(turnErr)
+				clientCanceled := turnErr != nil && (clientLifecycleCtx.Err() != nil || errors.Is(turnErr, context.Canceled))
 				if turnErr != nil {
-					hasRouteUsage := routeFailure && result != nil && (result.Usage.InputTokens > 0 || result.Usage.OutputTokens > 0 || result.Usage.CacheReadInputTokens > 0 || result.Usage.CacheCreationInputTokens > 0)
-					if result == nil || (result.ImageCount <= 0 && !hasRouteUsage) {
+					hasMeasuredUsage := (routeFailure || clientCanceled) && result != nil && (result.Usage.InputTokens > 0 || result.Usage.OutputTokens > 0 || result.Usage.CacheReadInputTokens > 0 || result.Usage.CacheCreationInputTokens > 0)
+					if result == nil || (result.ImageCount <= 0 && !hasMeasuredUsage) {
 						return
 					}
 					// cyber 命中时该 turn 的用量已由 recordCyberPolicyIfMarked(forwardErrored=true)
@@ -3712,7 +3714,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				if scheduleModel == "" {
 					scheduleModel = turnRequestedModel
 				}
-				if !routeFailure {
+				if !routeFailure && !clientCanceled {
 					h.gatewayService.ReportOpenAIAccountScheduleResult(account, scheduleModel, openAIForwardSucceededForScheduling(turnErr, result), result.FirstTokenMs, turnErr)
 				}
 				inboundEndpoint := GetInboundEndpoint(c)
@@ -3780,6 +3782,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			if service.IsOpenAIWSSessionPreemptedError(err) {
 				// 关闭帧已由抢占登记在取消前发给本连接，这里只记录并释放。
 				reqLog.Info("openai.websocket_ingress_preempted", zap.Int64("account_id", account.ID))
+				return
+			}
+			if clientLifecycleCtx.Err() != nil {
 				return
 			}
 			if service.IsOpenAISessionRouteError(err) {
@@ -4125,6 +4130,11 @@ func (h *OpenAIGatewayHandler) handleFailoverExhausted(c *gin.Context, failoverE
 	}
 	if failoverErr == nil {
 		h.handleFailoverExhaustedSimple(c, http.StatusBadGateway, streamStarted)
+		return
+	}
+	if failoverErr.Reason == service.OpenAIResponsesToolsUnsupportedReason {
+		service.MarkLocalOpenAIError(c)
+		h.handleStreamingAwareError(c, failoverErr.ClientStatusCode, "invalid_request_error", failoverErr.ClientMessage, streamStarted)
 		return
 	}
 	// Classify the final attempt before any branch writes. Every writer below

@@ -29,7 +29,7 @@ type UpdateSettingsRequest struct {
 	EmailVerifyEnabled                  bool                         `json:"email_verify_enabled"`
 	RegistrationEmailSuffixWhitelist    []string                     `json:"registration_email_suffix_whitelist"`
 	RegistrationEmailDomainQuotaEnabled *bool                        `json:"registration_email_domain_quota_enabled"` // 非白名单域名限量注册开关（省略=保持现值）
-	PromoCodeEnabled                    bool                         `json:"promo_code_enabled"`
+	PromoCodeEnabled                    *bool                        `json:"promo_code_enabled"`
 	PasswordResetEnabled                bool                         `json:"password_reset_enabled"`
 	FrontendURL                         string                       `json:"frontend_url"`
 	InvitationCodeEnabled               bool                         `json:"invitation_code_enabled"`
@@ -348,14 +348,23 @@ type UpdateSettingsRequest struct {
 	// Use Alipay face-to-face precreate and an app deep link on mobile clients.
 	PaymentAlipayMobilePrecreateDeepLink *bool `json:"payment_alipay_mobile_precreate_deep_link"`
 
+	// Model Quality Inspection feature switches
+	ModelQualityInspectionEnabled              *bool `json:"model_quality_inspection_enabled"`
+	QualityInspectionQuarantineEnabled         *bool `json:"quality_inspection_quarantine_enabled"`
+	QualityInspectionQuarantineCooldownMinutes *int  `json:"quality_inspection_quarantine_cooldown_minutes"`
+	QualityInspectionMaxRequestsPerRound       *int  `json:"quality_inspection_max_requests_per_round"`
+	QualityInspectionStabilityRounds           *int  `json:"quality_inspection_stability_rounds"`
+
 	// Channel Monitor feature switch
-	ChannelMonitorEnabled                *bool   `json:"channel_monitor_enabled"`
-	ChannelMonitorMode                   *string `json:"channel_monitor_mode"`
-	ChannelMonitorDefaultIntervalSeconds *int    `json:"channel_monitor_default_interval_seconds"`
-	ChannelMonitorHideThroughput         *bool   `json:"channel_monitor_hide_throughput"`
-	ChannelMonitorV1Enabled              *bool   `json:"channel_monitor_v1_enabled"`
-	ChannelMonitorShowQuota              *bool   `json:"channel_monitor_show_quota"`
-	ChannelMonitorHideUserRanking        *bool   `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorEnabled                           *bool   `json:"channel_monitor_enabled"`
+	ChannelMonitorMode                              *string `json:"channel_monitor_mode"`
+	ChannelMonitorDefaultIntervalSeconds            *int    `json:"channel_monitor_default_interval_seconds"`
+	ChannelMonitorProbeResponseHeaderTimeoutSeconds *int    `json:"channel_monitor_probe_response_header_timeout_seconds"`
+	ChannelMonitorProbeTotalTimeoutSeconds          *int    `json:"channel_monitor_probe_total_timeout_seconds"`
+	ChannelMonitorHideThroughput                    *bool   `json:"channel_monitor_hide_throughput"`
+	ChannelMonitorV1Enabled                         *bool   `json:"channel_monitor_v1_enabled"`
+	ChannelMonitorShowQuota                         *bool   `json:"channel_monitor_show_quota"`
+	ChannelMonitorHideUserRanking                   *bool   `json:"channel_monitor_hide_user_ranking"`
 
 	// Grok model mapping policy
 	GrokDefaultTextModel           *string `json:"grok_default_text_model"`
@@ -364,7 +373,7 @@ type UpdateSettingsRequest struct {
 
 	// Available Channels feature switch (user-facing)
 	AvailableChannelsEnabled *bool   `json:"available_channels_enabled"`
-	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list"`
+	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list both"`
 
 	// Subscription feature switch (user-facing subscription surface; see SettingKeySubscriptionEnabled)
 	SubscriptionEnabled *bool `json:"subscription_enabled"`
@@ -372,6 +381,7 @@ type UpdateSettingsRequest struct {
 	// Model Plaza feature switches + description
 	ModelPlazaEnabled     *bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth *bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout      *string `json:"model_plaza_layout" binding:"omitempty,oneof=card list both"`
 	ModelPlazaDescription *string `json:"model_plaza_description"`
 
 	// Plugin management menu visibility switch; plugin runtime is unaffected.
@@ -541,6 +551,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if req.AvailableChannelsLayout == nil {
 		omitted[service.SettingKeyAvailableChannelsLayout] = struct{}{}
 	}
+	if req.ModelPlazaLayout == nil {
+		omitted[service.SettingKeyModelPlazaLayout] = struct{}{}
+	}
 	// This live display setting must not be rewritten from an earlier read by
 	// an unrelated save while an administrator is toggling an active stream.
 	if req.OpenAICodexSafetyBufferingSuppressed == nil {
@@ -562,6 +575,26 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+	probeHeaderTimeout := previousSettings.ChannelMonitorProbeResponseHeaderTimeoutSeconds
+	probeTotalTimeout := previousSettings.ChannelMonitorProbeTotalTimeoutSeconds
+	if req.ChannelMonitorProbeResponseHeaderTimeoutSeconds != nil {
+		probeHeaderTimeout = *req.ChannelMonitorProbeResponseHeaderTimeoutSeconds
+	}
+	if req.ChannelMonitorProbeTotalTimeoutSeconds != nil {
+		probeTotalTimeout = *req.ChannelMonitorProbeTotalTimeoutSeconds
+	}
+	if req.ChannelMonitorProbeResponseHeaderTimeoutSeconds == nil && req.ChannelMonitorProbeTotalTimeoutSeconds == nil {
+		omitted[service.SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds] = struct{}{}
+		omitted[service.SettingKeyChannelMonitorProbeTotalTimeoutSeconds] = struct{}{}
+	} else {
+		if err := service.ValidateChannelMonitorProbeTimeouts(probeHeaderTimeout, probeTotalTimeout); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		// Persist the validated pair together, including on a single-field update.
+		delete(omitted, service.SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds)
+		delete(omitted, service.SettingKeyChannelMonitorProbeTotalTimeoutSeconds)
 	}
 	previousAuthSourceDefaults, err := h.settingService.GetAuthSourceDefaultSettings(c.Request.Context())
 	if err != nil {
@@ -590,6 +623,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	registrationEmailDomainQuotaEnabled := previousSettings.RegistrationEmailDomainQuotaEnabled
 	if req.RegistrationEmailDomainQuotaEnabled != nil {
 		registrationEmailDomainQuotaEnabled = *req.RegistrationEmailDomainQuotaEnabled
+	}
+	promoCodeEnabled := previousSettings.PromoCodeEnabled
+	if req.PromoCodeEnabled != nil {
+		promoCodeEnabled = *req.PromoCodeEnabled
 	}
 	if passkeyEnabled {
 		configured, _, _ := h.settingService.PasskeyConfiguration()
@@ -1676,7 +1713,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		EmailVerifyEnabled:                  req.EmailVerifyEnabled,
 		RegistrationEmailSuffixWhitelist:    req.RegistrationEmailSuffixWhitelist,
 		RegistrationEmailDomainQuotaEnabled: registrationEmailDomainQuotaEnabled,
-		PromoCodeEnabled:                    req.PromoCodeEnabled,
+		PromoCodeEnabled:                    promoCodeEnabled,
 		PasswordResetEnabled:                req.PasswordResetEnabled,
 		FrontendURL:                         req.FrontendURL,
 		InvitationCodeEnabled:               req.InvitationCodeEnabled,
@@ -2099,6 +2136,36 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.AccountQuotaNotifyEmails
 		}(),
+		ModelQualityInspectionEnabled: func() bool {
+			if req.ModelQualityInspectionEnabled != nil {
+				return *req.ModelQualityInspectionEnabled
+			}
+			return previousSettings.ModelQualityInspectionEnabled
+		}(),
+		QualityInspectionQuarantineEnabled: func() bool {
+			if req.QualityInspectionQuarantineEnabled != nil {
+				return *req.QualityInspectionQuarantineEnabled
+			}
+			return previousSettings.QualityInspectionQuarantineEnabled
+		}(),
+		QualityInspectionQuarantineCooldownMinutes: func() int {
+			if req.QualityInspectionQuarantineCooldownMinutes != nil {
+				return *req.QualityInspectionQuarantineCooldownMinutes
+			}
+			return previousSettings.QualityInspectionQuarantineCooldownMinutes
+		}(),
+		QualityInspectionMaxRequestsPerRound: func() int {
+			if req.QualityInspectionMaxRequestsPerRound != nil {
+				return *req.QualityInspectionMaxRequestsPerRound
+			}
+			return previousSettings.QualityInspectionMaxRequestsPerRound
+		}(),
+		QualityInspectionStabilityRounds: func() int {
+			if req.QualityInspectionStabilityRounds != nil {
+				return *req.QualityInspectionStabilityRounds
+			}
+			return previousSettings.QualityInspectionStabilityRounds
+		}(),
 		ChannelMonitorEnabled: func() bool {
 			if req.ChannelMonitorEnabled != nil {
 				return *req.ChannelMonitorEnabled
@@ -2117,6 +2184,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.ChannelMonitorDefaultIntervalSeconds
 		}(),
+		ChannelMonitorProbeResponseHeaderTimeoutSeconds: probeHeaderTimeout,
+		ChannelMonitorProbeTotalTimeoutSeconds:          probeTotalTimeout,
 		ChannelMonitorHideThroughput: func() bool {
 			if req.ChannelMonitorHideThroughput != nil {
 				return *req.ChannelMonitorHideThroughput
@@ -2188,6 +2257,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 				return *req.ModelPlazaRequireAuth
 			}
 			return previousSettings.ModelPlazaRequireAuth
+		}(),
+		ModelPlazaLayout: func() string {
+			if req.ModelPlazaLayout != nil {
+				return *req.ModelPlazaLayout
+			}
+			return previousSettings.ModelPlazaLayout
 		}(),
 		ModelPlazaDescription: func() string {
 			if req.ModelPlazaDescription != nil {

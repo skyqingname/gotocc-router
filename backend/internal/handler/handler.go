@@ -50,6 +50,7 @@ type AdminHandlers struct {
 	Team                   *admin.TeamHandler
 	CanvasBridge           *admin.CanvasBridgeHandler
 	ImageTask              *admin.ImageTaskSettingsHandler
+	QualityInspection      *admin.QualityInspectionHandler
 }
 
 // Handlers contains all HTTP handlers

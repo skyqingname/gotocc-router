@@ -518,11 +518,27 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 		updates[SettingKeyOpsMetricsIntervalSeconds] = strconv.Itoa(settings.OpsMetricsIntervalSeconds)
 	}
 
+	// Model quality inspection switches
+	updates[SettingKeyModelQualityInspectionEnabled] = strconv.FormatBool(settings.ModelQualityInspectionEnabled)
+	updates[SettingKeyQualityInspectionQuarantineEnabled] = strconv.FormatBool(settings.QualityInspectionQuarantineEnabled)
+	updates[SettingKeyQualityInspectionQuarantineCooldownMinutes] = strconv.Itoa(clampInt(settings.QualityInspectionQuarantineCooldownMinutes, 5, 10080))
+	updates[SettingKeyQualityInspectionMaxRequestsPerRound] = strconv.Itoa(clampInt(settings.QualityInspectionMaxRequestsPerRound, 1, 200))
+	updates[SettingKeyQualityInspectionStabilityRounds] = strconv.Itoa(clampInt(settings.QualityInspectionStabilityRounds, 3, 30))
+
 	// Channel monitor feature switch
 	updates[SettingKeyChannelMonitorEnabled] = strconv.FormatBool(settings.ChannelMonitorEnabled)
 	updates[SettingKeyChannelMonitorMode] = normalizeChannelMonitorMode(settings.ChannelMonitorMode)
 	if v := clampChannelMonitorInterval(settings.ChannelMonitorDefaultIntervalSeconds); v > 0 {
 		updates[SettingKeyChannelMonitorDefaultIntervalSeconds] = strconv.Itoa(v)
+	}
+	probeHeaderTimeout := settings.ChannelMonitorProbeResponseHeaderTimeoutSeconds
+	probeTotalTimeout := settings.ChannelMonitorProbeTotalTimeoutSeconds
+	if probeHeaderTimeout != 0 || probeTotalTimeout != 0 {
+		if err := ValidateChannelMonitorProbeTimeouts(probeHeaderTimeout, probeTotalTimeout); err != nil {
+			return nil, err
+		}
+		updates[SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds] = strconv.Itoa(probeHeaderTimeout)
+		updates[SettingKeyChannelMonitorProbeTotalTimeoutSeconds] = strconv.Itoa(probeTotalTimeout)
 	}
 	updates[SettingKeyChannelMonitorHideThroughput] = strconv.FormatBool(settings.ChannelMonitorHideThroughput)
 	updates[SettingKeyChannelMonitorV1Enabled] = strconv.FormatBool(settings.ChannelMonitorV1Enabled)
@@ -540,7 +556,7 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	// Available channels feature switch
 	updates[SettingKeyAvailableChannelsEnabled] = strconv.FormatBool(settings.AvailableChannelsEnabled)
-	updates[SettingKeyAvailableChannelsLayout] = normalizeAvailableChannelsLayout(settings.AvailableChannelsLayout)
+	updates[SettingKeyAvailableChannelsLayout] = normalizeCatalogLayout(settings.AvailableChannelsLayout)
 
 	// Subscription feature switch
 	updates[SettingKeySubscriptionEnabled] = strconv.FormatBool(settings.SubscriptionEnabled)
@@ -548,6 +564,7 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	// Model plaza feature switches + description
 	updates[SettingKeyModelPlazaEnabled] = strconv.FormatBool(settings.ModelPlazaEnabled)
 	updates[SettingKeyModelPlazaRequireAuth] = strconv.FormatBool(settings.ModelPlazaRequireAuth)
+	updates[SettingKeyModelPlazaLayout] = normalizeCatalogLayout(settings.ModelPlazaLayout)
 	updates[SettingKeyModelPlazaDescription] = settings.ModelPlazaDescription
 	updates[SettingKeyPluginManagementEnabled] = strconv.FormatBool(settings.PluginManagementEnabled)
 

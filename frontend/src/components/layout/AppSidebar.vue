@@ -440,7 +440,9 @@ const ChevronDownIcon = {
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
+const flagPromoCode = makeSidebarFlag(FeatureFlags.promoCode)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
+const flagQualityInspection = makeSidebarFlag(FeatureFlags.qualityInspection)
 const flagGlobalIpAccessControl = makeSidebarFlag(FeatureFlags.globalIpAccessControl)
 const flagPluginManagement = makeSidebarFlag(FeatureFlags.pluginManagement)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
@@ -499,6 +501,7 @@ const adminNavItems = computed((): NavItem[] => {
       children: [
         { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: PriceTagIcon, tip: t('admin.channels.description') },
         { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: SignalIcon, tip: t('admin.channelMonitor.description'), featureFlag: flagChannelMonitor },
+        { path: '/admin/quality-inspection', label: t('nav.qualityInspection'), icon: ShieldIcon, tip: t('admin.qualityInspection.subtitle'), featureFlag: flagQualityInspection },
       ],
     },
     // 「仅充值」站点连管理端的「订阅管理」入口也一并收起（路由本身不拦截）。
@@ -518,7 +521,7 @@ const adminNavItems = computed((): NavItem[] => {
       ],
     },
     { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, tip: t('admin.redeem.description'), hideInSimpleMode: true },
-    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, tip: t('admin.promo.description'), hideInSimpleMode: true },
+    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, tip: t('admin.promo.description'), hideInSimpleMode: true, featureFlag: flagPromoCode },
     { path: '/admin/checkin', label: t('nav.checkin'), icon: CalendarCheckIcon, tip: t('checkin.admin.description') },
     { path: '/admin/reusable-invitation-codes', label: t('nav.reusableInvitationCodes'), icon: TicketIcon, tip: t('admin.reusableInvitationCodes.description'), hideInSimpleMode: true },
     {

@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col" :class="{ 'error-compact': compact, 'workspace-body gap-4': workspace }" :style="{ '--error-table-width': compactTableWidth + 'px' }">
     <div class="card flex min-h-0 flex-1 flex-col overflow-hidden" :class="{ 'workspace-table-card workspace-shell': workspace }">
-      <IpGeoBatchToolbar :class="{ 'workspace-fixed': workspace }" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+      <IpGeoBatchToolbar v-if="!hideIpGeoToolbar" :class="{ 'workspace-fixed': workspace }" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable
         :class="{ 'workspace-table-viewport': workspace }"
@@ -17,10 +17,10 @@
         @rowClick="(row) => emit('openErrorDetail', row.id)"
       >
         <template #cell-created_at="{ row }">
-          <button v-if="compact" type="button" class="text-left text-sm text-primary-600 underline decoration-dotted surface-control" :aria-label="t('inspection.view')" @click.stop="emit('openErrorDetail', row.id)">{{ formatDateTime(row.created_at) }}</button>
+          <button v-if="compact" type="button" class="text-left text-sm tabular-nums text-primary-600 underline decoration-dotted surface-control" :aria-label="t('inspection.view')" @click.stop="emit('openErrorDetail', row.id)">{{ formatDateTime(row.created_at) }}</button>
           <span
             v-else
-            class="text-sm surface-muted"
+            class="text-sm tabular-nums surface-muted"
             :title="row.request_id || row.client_request_id"
           >{{ formatDateTime(row.created_at) }}</span>
         </template>
@@ -137,7 +137,7 @@
             >{{ row.severity }}</span>
             <span
               v-if="row.request_type != null && row.request_type > 0"
-              class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium surface-inset text-gray-800 dark:text-gray-200"
+              class="inline-flex items-center rounded border border-[var(--surface-edge)] px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-200"
             >{{ formatRequestType(row.request_type) }}</span>
           </div>
         </template>
@@ -330,6 +330,7 @@ interface Props {
   /** Keep filters and pagination outside the bounded table viewport. */
   workspace?: boolean
   compact?: boolean
+  hideIpGeoToolbar?: boolean
   activeRowKey?: number
 }
 

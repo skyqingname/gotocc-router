@@ -604,11 +604,32 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if !equalNotifyEmailEntries(before.AccountQuotaNotifyEmails, after.AccountQuotaNotifyEmails) {
 		changed = append(changed, "account_quota_notify_emails")
 	}
+	if before.ModelQualityInspectionEnabled != after.ModelQualityInspectionEnabled {
+		changed = append(changed, "model_quality_inspection_enabled")
+	}
+	if before.QualityInspectionQuarantineEnabled != after.QualityInspectionQuarantineEnabled {
+		changed = append(changed, "quality_inspection_quarantine_enabled")
+	}
+	if before.QualityInspectionQuarantineCooldownMinutes != after.QualityInspectionQuarantineCooldownMinutes {
+		changed = append(changed, "quality_inspection_quarantine_cooldown_minutes")
+	}
+	if before.QualityInspectionMaxRequestsPerRound != after.QualityInspectionMaxRequestsPerRound {
+		changed = append(changed, "quality_inspection_max_requests_per_round")
+	}
+	if before.QualityInspectionStabilityRounds != after.QualityInspectionStabilityRounds {
+		changed = append(changed, "quality_inspection_stability_rounds")
+	}
 	if before.ChannelMonitorEnabled != after.ChannelMonitorEnabled {
 		changed = append(changed, "channel_monitor_enabled")
 	}
 	if before.ChannelMonitorDefaultIntervalSeconds != after.ChannelMonitorDefaultIntervalSeconds {
 		changed = append(changed, "channel_monitor_default_interval_seconds")
+	}
+	if before.ChannelMonitorProbeResponseHeaderTimeoutSeconds != after.ChannelMonitorProbeResponseHeaderTimeoutSeconds {
+		changed = append(changed, service.SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds)
+	}
+	if before.ChannelMonitorProbeTotalTimeoutSeconds != after.ChannelMonitorProbeTotalTimeoutSeconds {
+		changed = append(changed, service.SettingKeyChannelMonitorProbeTotalTimeoutSeconds)
 	}
 	if before.AvailableChannelsLayout != after.AvailableChannelsLayout {
 		changed = append(changed, "available_channels_layout")
@@ -624,6 +645,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	}
 	if before.ModelPlazaRequireAuth != after.ModelPlazaRequireAuth {
 		changed = append(changed, "model_plaza_require_auth")
+	}
+	if before.ModelPlazaLayout != after.ModelPlazaLayout {
+		changed = append(changed, "model_plaza_layout")
 	}
 	if before.ModelPlazaDescription != after.ModelPlazaDescription {
 		changed = append(changed, "model_plaza_description")

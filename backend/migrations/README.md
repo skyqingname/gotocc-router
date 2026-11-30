@@ -1,5 +1,18 @@
 # Database Migrations
 
+Migration `348_async_image_task_thumbnails.sql` (Plus `319_async_image_task_thumbnails.sql`)
+adds the durable console thumbnail queue to `async_image_tasks`: `thumbnails`,
+`thumbnail_retry_at` and `thumbnail_attempts`, plus a partial index over completed
+archived tasks still waiting for previews. See
+[ASYNC_IMAGE_TASKS.md](../../docs/ASYNC_IMAGE_TASKS.md).
+
+Migration `347_quality_inspection.sql` (Plus `318_quality_inspection.sql`) adds the model quality inspection tables:
+plans (single group + single model, `unique(group_id, model)`), per-plan question
+snapshots, runs (one per schedule slot, `unique(plan_id, trigger, slot)`), per-question
+results, and account-level quarantine records (`unique(account_id)`). Artifacts live in
+the async-image object bucket, so only `artifact_key` is stored. See
+[MODEL_QUALITY_INSPECTION.md](../../docs/MODEL_QUALITY_INSPECTION.md).
+
 Migration `346_daily_checkins.sql` adds `daily_checkins`, one row per user and
 site-local calendar day with the daily and monthly-milestone rewards. The
 `(user_id, checkin_date)` pair is unique, so a repeated check-in on the same day

@@ -68,6 +68,37 @@ When enabled, sign-in is required by default. This remains true when
 an administrator to explicitly save `model_plaza_require_auth=false`; the
 administrative UI presents an exposure warning before that setting is used.
 
+## Browsing models and comparing prices
+
+Administrators choose **Display layout** under **System Settings → Features →
+Model Plaza**. The `model_plaza_layout` setting applies to the standalone page
+and embedded console. `card` (the default) shows cards only, `list` shows
+grouped price tables only, and `both` opens in cards and offers a layout switch.
+Missing or invalid stored values resolve to `card`. Invalid values in an admin
+update return HTTP 400. An omitted or JSON-null field preserves the stored
+choice. The public settings API and HTML-injected settings carry the same value.
+
+Each distinct platform and exact model ID has one card. Search matches model
+IDs across all visible groups, ignoring case. Choosing a group, group platform
+or effective group rate narrows the results. Switching layouts or receiving an
+updated layout setting keeps the current search, filters and open model details.
+
+Each card names the group supplying its displayed price. For a model offered
+by several matching groups, the first group in effective group-rate order
+supplies the quote. Channel base prices and independent media rates can differ
+between groups. The card shows the standard-period price, the applicable
+billing unit and the first tier when tiered pricing applies. The `video`
+billing mode quotes a second of video, while `per_request` quotes one request.
+Image and video quotes use their respective independent multiplier when enabled,
+with a lower bound of zero as in settlement. Copying uses the exact model ID
+required by the client.
+
+Opening a model from either view shows pricing details and the same model’s
+offers across groups visible to the visitor, including groups outside the
+current filters. The detail view provides official reference prices, applicable
+tiers and cache prices, and the group’s pricing rules. Site-wide pricing notes
+are available above the results when configured by the administrator.
+
 ## Data Exposure
 
 Anonymous visitors see only non-exclusive groups, including their names,

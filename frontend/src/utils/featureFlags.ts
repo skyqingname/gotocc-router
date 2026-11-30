@@ -118,6 +118,11 @@ export const FeatureFlags = {
     mode: 'opt-out',
     label: 'Payment',
   }),
+  qualityInspection: defineFlag({
+    key: 'model_quality_inspection_enabled',
+    mode: 'opt-in',
+    label: 'Model Quality Inspection',
+  }),
   riskControl: defineFlag({
     key: 'risk_control_enabled',
     mode: 'opt-in',
@@ -132,6 +137,11 @@ export const FeatureFlags = {
     key: 'affiliate_enabled',
     mode: 'opt-in',
     label: 'Affiliate',
+  }),
+  promoCode: defineFlag({
+    key: 'promo_code_enabled',
+    mode: 'opt-in',
+    label: 'Promo Code',
   }),
   // Read-only: enabled by the deployment's MCP_PUBLIC_URL, not an admin toggle.
   mcp: defineFlag({

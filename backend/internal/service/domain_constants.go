@@ -499,6 +499,30 @@ const (
 	SettingKeyOpsRuntimeLogConfig = "ops_runtime_log_config"
 
 	// =========================
+	// Model Quality Inspection (模型质量巡检)
+	// =========================
+
+	// SettingKeyModelQualityInspectionEnabled is the master switch. When false the
+	// admin routes are not registered and the scheduler performs zero upstream calls.
+	SettingKeyModelQualityInspectionEnabled = "model_quality_inspection_enabled"
+
+	// SettingKeyQualityInspectionQuarantineEnabled is the capability gate for
+	// auto-quarantine. It must be on before any plan may enable it.
+	SettingKeyQualityInspectionQuarantineEnabled = "quality_inspection_quarantine_enabled"
+
+	// SettingKeyQualityInspectionQuarantineCooldownMinutes is the default cooldown
+	// applied to new plans; each plan may override it.
+	SettingKeyQualityInspectionQuarantineCooldownMinutes = "quality_inspection_quarantine_cooldown_minutes"
+
+	// SettingKeyQualityInspectionMaxRequestsPerRound hard-caps one round's
+	// estimated request count (accounts × enabled question rounds).
+	SettingKeyQualityInspectionMaxRequestsPerRound = "quality_inspection_max_requests_per_round"
+
+	// SettingKeyQualityInspectionStabilityRounds is the window used by the
+	// stability metric shown next to each run.
+	SettingKeyQualityInspectionStabilityRounds = "quality_inspection_stability_rounds"
+
+	// =========================
 	// Channel Monitor (渠道监控)
 	// =========================
 
@@ -518,6 +542,9 @@ const (
 	// SettingKeyChannelMonitorDefaultIntervalSeconds controls the default interval (seconds)
 	// pre-filled when creating a new channel monitor from the admin UI. Range: [15, 3600].
 	SettingKeyChannelMonitorDefaultIntervalSeconds = "channel_monitor_default_interval_seconds"
+
+	SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds = "channel_monitor_probe_response_header_timeout_seconds"
+	SettingKeyChannelMonitorProbeTotalTimeoutSeconds          = "channel_monitor_probe_total_timeout_seconds"
 
 	// SettingKeyChannelMonitorHideThroughput hides RPM/TPM (and similar absolute
 	// throughput rates) from non-admin user-facing monitor APIs and UI, so users
@@ -555,10 +582,12 @@ const (
 	// sidebar entry is hidden. Defaults to false (opt-in feature).
 	SettingKeyAvailableChannelsEnabled = "available_channels_enabled"
 
-	// Available-channel presentation is site-wide and independent of its feature gate.
+	// Catalog layouts are site-wide and independent of their feature gates.
 	SettingKeyAvailableChannelsLayout = "available_channels_layout"
-	AvailableChannelsLayoutCard       = "card"
-	AvailableChannelsLayoutList       = "list"
+	SettingKeyModelPlazaLayout        = "model_plaza_layout"
+	CatalogLayoutCard                 = "card"
+	CatalogLayoutList                 = "list"
+	CatalogLayoutBoth                 = "both"
 
 	// SettingKeySubscriptionEnabled is a DB-backed soft switch for the user-facing
 	// subscription surface: sidebar entries, purchase-page subscription tab, header

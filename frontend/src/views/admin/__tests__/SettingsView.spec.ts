@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
-import { flushPromises, mount } from "@vue/test-utils";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
+import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 
 import enCommon from "@/i18n/locales/en/common";
 import enSettings from "@/i18n/locales/en/admin/settings";
@@ -127,7 +127,16 @@ const {
   showSuccess: vi.fn(),
 }));
 
-const localeRef = vi.hoisted(() => ({ value: "zh-CN" }));
+const localeRef = ref("zh-CN");
+
+beforeEach(() => { vi.spyOn(console, "warn"); });
+afterEach(() => {
+  try {
+    expect(vi.mocked(console.warn).mock.calls.filter(([message]) =>
+      /Invalid watch source|Failed to resolve component: (?:RouterLink|router-link)/.test(String(message)),
+    )).toEqual([]);
+  } finally { vi.mocked(console.warn).mockRestore(); }
+});
 
 vi.mock("@/api", () => ({
   adminAPI: {
@@ -637,6 +646,7 @@ function mountView(attachTo?: HTMLElement) {
     global: {
       stubs: {
         AppLayout: AppLayoutStub,
+        RouterLink: RouterLinkStub,
         teleport: true,
         Select: SelectStub,
         Toggle: ToggleStub,
@@ -827,23 +837,34 @@ describe("admin SettingsView payment visible method controls", () => {
     adminSettingsFetch.mockResolvedValue(undefined);
   });
 
-  // docs/AVAILABLE_CHANNELS.md: old settings default to cards; an administrator
-  // can persist either site-wide layout and subsequent saves retain the choice.
-  it.each([undefined, 'list', 'card', 'invalid'])("loads and saves available-channel layout %s", async (stored) => {
-    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, available_channels_layout: stored });
+  it.each([
+    [undefined, "card"], ["list", "list"], ["card", "card"], ["both", "both"], ["invalid", "card"],
+  ])("loads and saves independent catalog layouts (%s)", async (stored, expected) => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, available_channels_layout: stored, model_plaza_layout: stored });
     const wrapper = mountView();
-    await flushPromises();
-    const select = wrapper.get('#available-channels-layout');
-    expect((select.element as HTMLSelectElement).value).toBe(stored === 'list' ? 'list' : 'card');
-    expect(select.findAll('option').map(option => option.attributes('value'))).toEqual(['card', 'list']);
-    for (const layout of ['list', 'card']) {
-      await select.setValue(layout);
-      await wrapper.get('form').trigger('submit.prevent');
+    try {
       await flushPromises();
-      expect(updateSettings.mock.calls.at(-1)![0].available_channels_layout).toBe(layout);
-      expect((select.element as HTMLSelectElement).value).toBe(layout);
+      const channels = wrapper.get('#available-channels-layout');
+      const plaza = wrapper.get('#model-plaza-layout');
+      for (const select of [channels, plaza]) {
+        expect((select.element as HTMLSelectElement).value).toBe(expected);
+        expect(select.findAll('option').map(option => option.attributes('value'))).toEqual(['card', 'list', 'both']);
+      }
+      for (const [channelsLayout, plazaLayout] of [['list', 'both'], ['both', 'card'], ['card', 'list']]) {
+        await channels.setValue(channelsLayout);
+        await plaza.setValue(plazaLayout);
+        await wrapper.get('form').trigger('submit.prevent');
+        await flushPromises();
+        expect(updateSettings.mock.calls.at(-1)![0]).toMatchObject({
+          available_channels_layout: channelsLayout,
+          model_plaza_layout: plazaLayout,
+        });
+        expect((channels.element as HTMLSelectElement).value).toBe(channelsLayout);
+        expect((plaza.element as HTMLSelectElement).value).toBe(plazaLayout);
+      }
+    } finally {
+      wrapper.unmount();
     }
-    wrapper.unmount();
   });
 
   it("keeps all security and gateway sections in the scroll area while tabs and saving remain outside", async () => {
@@ -899,6 +920,52 @@ describe("admin SettingsView payment visible method controls", () => {
       expect(clearPublicSettingsCache).toHaveBeenCalledOnce();
       expect(fetchPublicSettings).toHaveBeenCalledWith(true);
       expect(clearPublicSettingsCache.mock.invocationCallOrder[0]).toBeLessThan(fetchPublicSettings.mock.invocationCallOrder[0]);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('defaults V1 probe timeouts and saves a valid pair', async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, channel_monitor_enabled: true, channel_monitor_mode: 'v1' });
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const header = wrapper.get<HTMLInputElement>('#channel-monitor-probe-header-timeout');
+      const total = wrapper.get<HTMLInputElement>('#channel-monitor-probe-total-timeout');
+      expect(header.element.value).toBe('30');
+      expect(total.element.value).toBe('45');
+      await header.setValue(60);
+      await wrapper.get('form').trigger('submit.prevent');
+      await flushPromises();
+      expect(updateSettings).not.toHaveBeenCalled();
+
+      await total.setValue(90);
+      await wrapper.get('form').trigger('submit.prevent');
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        channel_monitor_probe_response_header_timeout_seconds: 60,
+        channel_monitor_probe_total_timeout_seconds: 90,
+      }));
+    } finally { wrapper.unmount(); }
+  });
+
+  it('uses stored V1 probe timeouts for V3 with active probes enabled', async () => {
+    getSettings.mockResolvedValue({
+      ...baseSettingsResponse,
+      channel_monitor_enabled: true,
+      channel_monitor_mode: 'v3',
+      channel_monitor_v1_enabled: true,
+      channel_monitor_probe_response_header_timeout_seconds: 75,
+      channel_monitor_probe_total_timeout_seconds: 100,
+    });
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      expect(wrapper.get<HTMLInputElement>('#channel-monitor-probe-header-timeout').element.value).toBe('75');
+      expect(wrapper.get<HTMLInputElement>('#channel-monitor-probe-total-timeout').element.value).toBe('100');
+      await wrapper.get('[data-mode="v2"]').trigger('click');
+      expect(wrapper.find('#channel-monitor-probe-total-timeout').exists()).toBe(false);
+      await wrapper.get('form').trigger('submit.prevent');
+      await flushPromises();
+      expect(updateSettings.mock.calls[0][0].channel_monitor_probe_total_timeout_seconds).toBeUndefined();
     } finally { wrapper.unmount(); }
   });
 
@@ -1919,6 +1986,7 @@ describe("admin SettingsView payment visible method controls", () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
+          RouterLink: RouterLinkStub,
           Select: SelectStub,
           Toggle: ToggleStub,
           Icon: true,
@@ -2175,6 +2243,7 @@ describe("admin SettingsView payment visible method controls", () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
+          RouterLink: RouterLinkStub,
           Select: SelectStub,
           Toggle: ToggleStub,
           Icon: true,

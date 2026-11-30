@@ -593,7 +593,7 @@ onMounted(async () => {
     const settings = await getPublicSettings()
     registrationEnabled.value = settings.registration_enabled
     emailVerifyEnabled.value = settings.email_verify_enabled
-    promoCodeEnabled.value = settings.promo_code_enabled
+    promoCodeEnabled.value = settings.promo_code_enabled === true
     invitationCodeEnabled.value = settings.invitation_code_enabled
     resellerInvitationRequired.value = settings.reseller_invitation_required === true
     affiliateEnabled.value = settings.affiliate_enabled
