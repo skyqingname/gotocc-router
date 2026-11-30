@@ -1,0 +1,44 @@
+{
+  "easing": {
+    "fluid": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "enter": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "exit": "cubic-bezier(0.4, 0, 1, 1)"
+  },
+  "view_transition": {
+    "home_to_auth_ms": 540,
+    "auth_to_home_ms": 500,
+    "auth_to_console_ms": 620,
+    "console_to_auth_ms": 540,
+    "auth_switch_ms": 340,
+    "home_to_console_ms": 580,
+    "console_to_home_ms": 540,
+    "fade_fallback_ms": 260,
+    "old_exit_ratio": 0.44,
+    "new_enter_delay_ratio": 0.1
+  },
+  "console_panels": {
+    "sidebar_delay_ms": 40,
+    "header_delay_ms": 95,
+    "main_delay_ms": 140,
+    "panel_duration_ms": 480,
+    "sidebar_shift_px": -28,
+    "header_shift_px": -18,
+    "main_shift_px": 16,
+    "main_scale_from": 0.982
+  },
+  "auth_card": {
+    "enter_shift_px": 16,
+    "exit_shift_px": -12,
+    "switch_shift_px": 20,
+    "morph_scale_from": 0.96
+  },
+  "home_stage": {
+    "enter_shift_px": 14,
+    "exit_shift_px": -14,
+    "card_stagger_ms": 45,
+    "card_enter_ms": 420
+  },
+  "stat_counter": {
+    "duration_ms": 1600
+  }
+}
