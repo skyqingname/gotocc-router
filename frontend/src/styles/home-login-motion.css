@@ -35,6 +35,8 @@
 .gc-scene-root {
   position: relative;
   isolation: isolate;
+  /* 首页环带按整个视口宽度铺开；带竖向滚动条的系统上 100vw 比可视宽度多出滚动条那一截，在这里裁掉，不出横向滚动。 */
+  overflow-x: clip;
   color: var(--surface-text);
   background-color: transparent;
 }
@@ -128,13 +130,6 @@
 .gc-home-inset {
   background-color: var(--surface-soft);
   border-color: var(--frame-divider);
-}
-
-.gc-home-cta-frame {
-  border: 1px solid var(--frame-edge);
-  border-radius: var(--frame-radius);
-  background-color: var(--console-frame-fill);
-  box-shadow: var(--frame-shadow);
 }
 
 .gc-brand-btn {

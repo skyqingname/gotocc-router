@@ -296,13 +296,13 @@
           </article>
         </section>
 
-        <!-- 模型环带：斜贴的长带上滚动各家模型的图标和名字，横跨整张纸面 -->
-        <div class="-mx-4 mt-10 sm:-mx-8 lg:-mx-12">
+        <!-- 模型环带：彩色长带斜贯整个屏幕，从最左到最右，上面滚动各家模型的图标和名字 -->
+        <div class="mt-10">
           <ModelRibbon />
         </div>
 
-        <!-- 底部行动召唤区 -->
-        <section data-reveal class="gc-reveal gc-home-cta-frame mx-auto mt-16 px-6 py-10 text-center sm:px-10 sm:py-12">
+        <!-- 底部行动召唤区：不加框，直接放在纸面上 -->
+        <section data-reveal class="gc-reveal mx-auto mt-12 px-2 pb-4 pt-6 text-center sm:mt-14">
           <h2 class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">
             {{ t('home.cta.title') }}
           </h2>

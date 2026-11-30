@@ -40,31 +40,31 @@ const ribbonStyle = computed(() => ({
 </script>
 
 <style scoped>
+/* 舞台按整个视口宽度铺开（纸面在视口里居中），带子两头伸出屏幕，由舞台裁齐。 */
 .ribbon-stage {
   position: relative;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
   overflow: hidden;
   padding: clamp(28px, 4vw, 52px) 0;
 }
 
-/* 浅色页面上是一条近黑的带子配白字，深色页面上反过来；上下各有一道细线隔着一点距离，像压在纸上的胶带。 */
+/* 彩色长带：从天蓝经靛紫、品红到橙色的渐变，白字压在上面都看得清；上下各有一道同色细线隔着一点距离，像压在页面上的胶带。 */
 .ribbon {
-  --ribbon-bg: #121118;
-  --ribbon-ink: #f6f5fb;
-  --ribbon-line: #121118;
+  --ribbon-colors: #0284c7 0%, #4f46e5 22%, #7c3aed 42%, #c026d3 62%, #e11d48 82%, #ea580c 100%;
   position: relative;
   left: -5%;
   width: 110%;
   transform: rotate(var(--ribbon-tilt));
-  background: var(--ribbon-bg);
-  color: var(--ribbon-ink);
-  box-shadow: 0 18px 40px -24px rgb(18 17 24 / 55%);
+  background-image: linear-gradient(90deg, var(--ribbon-colors));
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgb(30 12 60 / 22%);
+  box-shadow: 0 18px 40px -22px rgb(124 58 237 / 50%);
 }
 
 .dark .ribbon {
-  --ribbon-bg: #ececf1;
-  --ribbon-ink: #121118;
-  --ribbon-line: #ececf1;
-  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 70%);
+  box-shadow: 0 18px 40px -22px rgb(0 0 0 / 70%);
 }
 
 .ribbon::before,
@@ -74,8 +74,8 @@ const ribbonStyle = computed(() => ({
   left: 0;
   right: 0;
   height: 1px;
-  background: var(--ribbon-line);
-  opacity: 0.8;
+  background-image: linear-gradient(90deg, var(--ribbon-colors));
+  opacity: 0.75;
 }
 
 .ribbon::before {

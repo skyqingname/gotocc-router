@@ -16,7 +16,7 @@
         </div>
       </template>
       <template #table>
-        <DataTable :columns="columns" :data="paginatedTeams" :loading="loading" row-key="id" :actions-count="6" default-sort-key="created_at" default-sort-order="desc">
+        <DataTable :columns="columns" :data="paginatedTeams" :loading="loading" row-key="id" :actions-count="7" default-sort-key="created_at" default-sort-order="desc">
           <template #cell-id="{ value }"><span class="font-mono text-xs text-gray-500">#{{ value }}</span></template>
           <template #cell-name="{ value }"><span class="font-medium text-gray-900 dark:text-white">{{ value }}</span></template>
           <template #cell-owner_email="{ value }"><span class="block max-w-72 truncate text-gray-700 dark:text-gray-300" :title="value">{{ value }}</span></template>
@@ -31,6 +31,7 @@
               <button class="row-action" :title="t('team.viewStatistics')" @click="openStatistics(row)"><Icon name="chart" size="sm" /><span>{{ t('team.viewStatistics') }}</span></button>
               <button class="row-action" :title="t('common.edit')" @click="openEdit(row)"><Icon name="edit" size="sm" /><span>{{ t('common.edit') }}</span></button>
               <button class="row-action" :title="t('team.wallet.editBalance')" @click="balanceTeam = row"><Icon name="creditCard" size="sm" /><span>{{ t('team.wallet.balanceAction') }}</span></button>
+              <button class="row-action" :disabled="groupRatesLoadingID === row.id" :title="t('team.groupRates.title', { name: row.name })" @click="openGroupRates(row)"><Icon name="users" size="sm" /><span>{{ t('team.groupRates.action') }}</span></button>
               <button class="row-action" :disabled="statusUpdatingID === row.id" :title="row.status === 'active' ? t('team.pause') : t('team.resume')" @click="toggleStatus(row)"><Icon :name="row.status === 'active' ? 'ban' : 'play'" size="sm" /><span>{{ row.status === 'active' ? t('team.pause') : t('team.resume') }}</span></button>
               <button class="row-action text-red-600 dark:text-red-400" :title="t('team.dissolve')" @click="dissolvingTeam = row"><Icon name="trash" size="sm" /><span>{{ t('team.dissolve') }}</span></button>
             </div>
@@ -110,6 +111,7 @@
     <ConfirmDialog :show="Boolean(dissolvingTeam)" :title="t('team.dissolveTitle')" :message="t('team.dissolveMessage')" danger @cancel="dissolvingTeam = null" @confirm="dissolveTeam" />
     <TotpStepUpDialog :controller="stepUp" />
     <AdminTeamBalanceDialog :team="balanceTeam" @close="balanceTeam = null" @saved="loadTeams" />
+    <UserAllowedGroupsModal :show="Boolean(groupRatesOwner)" :user="groupRatesOwner" :team-name="groupRatesTeamName" @close="groupRatesOwner = null" />
   </AppLayout>
 </template>
 
@@ -132,6 +134,8 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TeamMemberUsageCharts from '@/components/charts/TeamMemberUsageCharts.vue'
 import AdminTeamBalanceDialog from '@/components/gotocc/team/AdminTeamBalanceDialog.vue'
+import UserAllowedGroupsModal from '@/components/admin/user/UserAllowedGroupsModal.vue'
+import type { AdminUser } from '@/types'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import type { Column } from '@/components/common/types'
 import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
@@ -153,6 +157,9 @@ const pageSize = ref(getPersistedPageSize())
 const showCreate = ref(false)
 const editingTeam = ref<AdminTeam | null>(null)
 const balanceTeam = ref<AdminTeam | null>(null)
+const groupRatesOwner = ref<AdminUser | null>(null)
+const groupRatesTeamName = ref('')
+const groupRatesLoadingID = ref<number | null>(null)
 const detailsTeam = ref<AdminTeam | null>(null)
 const detailsMembers = ref<TeamMembership[]>([])
 const detailsLoading = ref(false)
@@ -193,6 +200,8 @@ watch(searchQuery, () => { page.value = 1 })
 watch(filteredTeams, (items) => { page.value = Math.min(page.value, Math.max(1, Math.ceil(items.length / pageSize.value))) })
 const loadTeams = async () => { loading.value = true; try { teams.value = await adminAPI.teams.list() } catch (error: any) { appStore.showError(error?.message || t('common.error')) } finally { loading.value = false } }
 const handlePageSizeChange = (value: number) => { pageSize.value = value; page.value = 1 }
+// 团队密钥的分组权限和专属倍率跟随团队所有者，打开所有者的分组配置来改。
+const openGroupRates = async (team: AdminTeam) => { groupRatesLoadingID.value = team.id; try { groupRatesOwner.value = await adminAPI.users.getById(team.owner_user_id); groupRatesTeamName.value = team.name } catch (error: any) { appStore.showError(error?.message || t('common.error')) } finally { groupRatesLoadingID.value = null } }
 const createTeam = async () => { saving.value = true; try { await adminAPI.teams.create({ ...createForm }); showCreate.value = false; createForm.owner_user_id = 0; createForm.name = ''; await loadTeams(); appStore.showSuccess(t('team.created')) } catch (error: any) { appStore.showError(error?.message || t('common.error')) } finally { saving.value = false } }
 const openEdit = (team: AdminTeam) => { editingTeam.value = team; editForm.name = team.name; editForm.member_limit = team.member_limit; editForm.concurrency = team.concurrency; editForm.rpm_limit = team.rpm_limit }
 const saveEdit = async () => { if (!editingTeam.value) return; saving.value = true; try { await adminAPI.teams.update(editingTeam.value.id, { ...editForm }); editingTeam.value = null; await loadTeams(); appStore.showSuccess(t('team.updated')) } catch (error: any) { appStore.showError(error?.message || t('common.error')) } finally { saving.value = false } }
