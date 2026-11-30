@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
   will-change: transform, opacity;
 }
 
-:global(.dark) .gc-route-pulse-dot {
+.dark .gc-route-pulse-dot {
   background-color: #a5b4fc;
   box-shadow: 0 0 0 3.5px rgb(165 180 252 / 26%);
 }
@@ -381,7 +381,7 @@ onBeforeUnmount(() => {
   transition: background-color 240ms ease, color 240ms ease;
 }
 
-:global(.dark) .gc-route-node-status {
+.dark .gc-route-node-status {
   color: #34d399;
 }
 
@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
   color: #dc2626;
 }
 
-:global(.dark) .gc-route-node-error .gc-route-node-status {
+.dark .gc-route-node-error .gc-route-node-status {
   background-color: rgb(239 68 68 / 28%);
   color: #fca5a5;
 }

@@ -237,7 +237,7 @@ onBeforeUnmount(stopTimer)
   color: #4f46e5;
 }
 
-:global(.dark) .gc-billing-delta {
+.dark .gc-billing-delta {
   color: #a5b4fc;
 }
 

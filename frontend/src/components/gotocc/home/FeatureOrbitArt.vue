@@ -278,7 +278,7 @@ onBeforeUnmount(stopLoop)
   pointer-events: none;
 }
 
-:global(.dark) .gc-orbit-badge {
+.dark .gc-orbit-badge {
   box-shadow: 0 6px 14px -4px rgb(0 0 0 / 54%);
 }
 </style>

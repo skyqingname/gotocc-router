@@ -158,14 +158,15 @@ onBeforeUnmount(stopAll)
   --flap-w: clamp(18px, 4.3vw, 27px);
   --flap-h: clamp(28px, 6.2vw, 40px);
   --flap-radius: 6px;
-  /* 石墨翻片带一点靛紫，和品牌色同一调子；深色模式下边缘多一道浅线和卡片分开。 */
+  /* 石墨翻片带一点靛紫，和品牌色同一调子；深色模式下边缘多一道浅线和卡片分开。
+     渐变用 background-image：构建时的卡片透明度处理会把 background 简写里的变量包进 color-mix，渐变放进去就失效。 */
   --flap-top: linear-gradient(180deg, #363345 0%, #2c2a39 100%);
   --flap-bottom: linear-gradient(180deg, #252330 0%, #1d1c27 100%);
   --flap-ink: #fbfaff;
   --flap-edge: transparent;
 }
 
-:global(.dark) .flap-value {
+.dark .flap-value {
   --flap-top: linear-gradient(180deg, #3d3a4d 0%, #333142 100%);
   --flap-bottom: linear-gradient(180deg, #2b2938 0%, #24222f 100%);
   --flap-edge: rgb(255 255 255 / 7%);
@@ -225,14 +226,14 @@ onBeforeUnmount(stopAll)
 .flap-leaf-top {
   top: 0;
   border-radius: var(--flap-radius) var(--flap-radius) 0 0;
-  background: var(--flap-top);
+  background-image: var(--flap-top);
 }
 
 .flap-bottom,
 .flap-leaf-bottom {
   bottom: 0;
   border-radius: 0 0 var(--flap-radius) var(--flap-radius);
-  background: var(--flap-bottom);
+  background-image: var(--flap-bottom);
 }
 
 .flap-top .flap-glyph,

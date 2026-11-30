@@ -60,7 +60,7 @@ const ribbonStyle = computed(() => ({
   box-shadow: 0 18px 40px -24px rgb(18 17 24 / 55%);
 }
 
-:global(.dark) .ribbon {
+.dark .ribbon {
   --ribbon-bg: #ececf1;
   --ribbon-ink: #121118;
   --ribbon-line: #ececf1;
