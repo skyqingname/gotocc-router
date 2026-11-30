@@ -51,6 +51,7 @@ const personalReads = [
   /^\/redeem\/(history|activity)$/,
   /^\/announcements$/,
   /^\/service-status(?:\/groups\/\d+\/models)?$/,
+  /^\/reseller(?:\/(customers(?:\/\d+(?:\/(credit-entries|keys|usage))?)?|prices|earnings|announcements|main-announcements))?$/,
   /^\/payment\/(config|checkout-info|plans|limits|orders\/(my|\d+|refund-eligible-providers))$/,
 ]
 

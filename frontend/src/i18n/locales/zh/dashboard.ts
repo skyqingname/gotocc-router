@@ -972,7 +972,7 @@ export default {
   },
 
   affiliate: {
-    title: '邀请返利',
+    title: '代理返利',
     description: '把主站邀请链接发给朋友，对方充值后你按比例拿返利，可转入余额',
     yourCode: '我的邀请码',
     inviteLink: '邀请链接',
@@ -980,7 +980,7 @@ export default {
     copyLink: '复制链接',
     codeCopied: '邀请码已复制',
     linkCopied: '邀请链接已复制',
-    loadFailed: '加载邀请返利数据失败',
+    loadFailed: '加载代理返利数据失败',
     transferFailed: '转入余额失败',
     stats: {
       rebateRate: "一代 / 二代 / 三代比例",

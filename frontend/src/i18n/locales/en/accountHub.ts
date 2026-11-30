@@ -27,7 +27,7 @@ export default {
     },
   },
   resellerHub: {
-    description: 'Earn referral rebates, or grow your own customers and sell credits at your price',
+    description: 'Grow your own customers and sell credits at your price',
   },
   dashboardFocus: {
     balance: {
@@ -97,7 +97,8 @@ export default {
     quick: {
       checkin: 'Check in daily for rewards',
       wallet: 'Top up, subscriptions and orders',
-      reseller: 'Referral rebates and customers',
+      reseller: 'Customers, pricing and earnings',
+      affiliate: 'Earn rebates when friends top up',
     },
   },
 }

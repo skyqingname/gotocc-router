@@ -1,8 +1,8 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  CalendarCheckIcon, CanvasIcon, ChartIcon, CompassIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
-  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, UserIcon,
+  CalendarCheckIcon, CanvasIcon, ChartIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
+  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, UserIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useResellerCustomer } from '@/composables/useResellerCustomer'
@@ -56,9 +56,6 @@ export function useUserNav() {
 
   // 侧栏三段：开始、使用、账户。
   const sections = computed<UserNavSection[]>(() => {
-    const affiliate = flag(FeatureFlags.affiliate)
-    // 站长中心含发展客户和邀请返利两部分，任一可用就显示；没有站长资格的人在这里只有邀请返利，入口就叫邀请返利。
-    const reseller = resellerAccess.viewedEnabled.value
     const custom = (appStore.cachedPublicSettings?.custom_menu_items ?? [])
       .filter(item => item.visibility === 'user')
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -68,17 +65,9 @@ export function useUserNav() {
         title: t('nav.sectionStart'),
         entries: [
           page({ key: 'dashboard', path: '/dashboard', titleKey: 'nav.dashboard', icon: DashboardIcon, tip: t('consoleTips.nav.dashboard') }),
-          page({
-            key: 'start',
-            path: '/getting-started',
-            titleKey: 'nav.startGroup',
-            icon: RocketIcon,
-            tip: t('consoleTips.nav.startGroup'),
-            children: [
-              page({ key: 'guide', path: '/getting-started', titleKey: 'nav.guide', icon: CompassIcon, tip: t('consoleGuide.start.navDescription') }),
-              page({ key: 'checkin', path: '/checkin', titleKey: 'nav.checkin', icon: CalendarCheckIcon, tip: t('consoleTips.nav.checkin') }),
-            ],
-          }),
+          // 签到中心单独一项，排在开始使用上面；开始使用直达新手指引。
+          page({ key: 'checkin', path: '/checkin', titleKey: 'nav.checkin', icon: CalendarCheckIcon, tip: t('consoleTips.nav.checkin') }),
+          page({ key: 'start', path: '/getting-started', titleKey: 'nav.startGroup', icon: RocketIcon, tip: t('consoleGuide.start.navDescription') }),
         ],
       },
       {
@@ -114,15 +103,17 @@ export function useUserNav() {
               page({ key: 'wallet-redeem', path: '/wallet?tab=redeem', titleKey: 'nav.redeem', icon: GiftIcon, tip: t('walletCenter.tips.redeem') }),
             ],
           }),
+          // 推广返利：站长中心（有站长资格才有）和代理返利（开着邀请返利才有）两页，都不可见时整组不显示。
           page({
-            key: 'reseller',
+            key: 'promotion',
             path: '/reseller',
-            titleKey: reseller ? 'nav.reseller' : 'nav.affiliate',
+            titleKey: 'nav.promotionGroup',
             icon: ResellerIcon,
-            tip: reseller ? t('consoleTips.nav.reseller') : t('affiliate.description'),
-            hideInSimpleMode: true,
-            when: () => resellerAccess.viewedEnabled.value || affiliate(),
-            tabs: [page({ key: 'reseller-affiliate', path: '/reseller?tab=affiliate', titleKey: 'nav.affiliate', icon: ResellerIcon, tip: t('affiliate.description'), when: affiliate })],
+            tip: t('consoleTips.nav.promotionGroup'),
+            children: [
+              page({ key: 'reseller', path: '/reseller', titleKey: 'nav.reseller', icon: ResellerIcon, tip: t('consoleTips.nav.reseller'), hideInSimpleMode: true, when: () => resellerAccess.viewedEnabled.value }),
+              page({ key: 'affiliate', path: '/affiliate', titleKey: 'nav.affiliate', icon: UsersIcon, tip: t('affiliate.description'), hideInSimpleMode: true, when: flag(FeatureFlags.affiliate) }),
+            ],
           }),
           page({ key: 'team', path: '/team', titleKey: 'nav.team', icon: TeamIcon, tip: t('team.description'), hideInSimpleMode: true, when: () => appStore.cachedPublicSettings?.team_enabled !== false }),
           page({ key: 'profile', path: '/profile', titleKey: 'nav.profile', icon: UserIcon, tip: t('profile.description') }),

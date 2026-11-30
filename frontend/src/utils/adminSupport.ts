@@ -5,10 +5,10 @@ export type AdminSupportResource =
   | 'channel-status'
   | 'wallet'
   | 'profile'
+  | 'reseller'
   | 'affiliate'
   | 'custom'
 
-// 站长中心在协助模式下只读目标用户的「邀请返利」部分。
 export const selfPaths: Record<AdminSupportResource, string> = {
   overview: '/dashboard',
   'api-keys': '/keys',
@@ -16,7 +16,8 @@ export const selfPaths: Record<AdminSupportResource, string> = {
   'channel-status': '/monitor',
   wallet: '/wallet',
   profile: '/profile',
-  affiliate: '/reseller',
+  reseller: '/reseller',
+  affiliate: '/affiliate',
   custom: '/custom/:id'
 }
 
@@ -38,13 +39,14 @@ export function selfPathForSupportResource(resource: AdminSupportResource): stri
 }
 
 export function supportResourceFromPath(path: string): AdminSupportResource | null {
-  const match = path.match(/^\/admin\/support\/users\/\d+\/(overview|api-keys|usage|channel-status|wallet|profile|affiliate|custom)(?:\/|$)/)
+  const match = path.match(/^\/admin\/support\/users\/\d+\/(overview|api-keys|usage|channel-status|wallet|profile|reseller|affiliate|custom)(?:\/|$)/)
   return (match?.[1] as AdminSupportResource | undefined) ?? null
 }
 
 export function supportResourceForPersonalPath(path: string): AdminSupportResource {
   if (path === '/wallet' || path.startsWith('/wallet/')) return 'wallet'
-  if (path === '/reseller' || path.startsWith('/reseller/')) return 'affiliate'
+  if (path === '/reseller' || path.startsWith('/reseller/')) return 'reseller'
+  if (path === '/affiliate' || path.startsWith('/affiliate/')) return 'affiliate'
   if (path.startsWith('/custom/')) return 'custom'
   if (path === '/usage' || path.startsWith('/usage/')) return 'usage'
   if (path === '/monitor' || path.startsWith('/monitor/') || path === '/available-channels') return 'channel-status'

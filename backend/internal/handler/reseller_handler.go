@@ -19,8 +19,10 @@ type ResellerHandler struct {
 func NewResellerHandler(s *service.ResellerService, usage *service.UsageService) *ResellerHandler {
 	return &ResellerHandler{s, usage}
 }
+
+// owner 是当前站长；管理员代看（协助路由，只有读取）时是被代看的用户。
 func (h *ResellerHandler) owner(c *gin.Context) (int64, bool) {
-	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	subject, ok := middleware2.GetReadSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
 		return 0, false

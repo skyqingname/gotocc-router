@@ -4,7 +4,7 @@ import defaults from '../../../reseller-defaults.json'
 import navigationLinks from '../../../navigation-links.json'
 
 // 站长客户看不到的页面和外链，唯一来源是根目录 reseller-defaults.json：
-// 平台充值、签到、站长中心与邀请返利、管理员自定义菜单，以及指向主站品牌、按平台余额付费的外链（走进画布）。
+// 平台充值、签到、站长中心与代理返利、管理员自定义菜单，以及指向主站品牌、按平台余额付费的外链（走进画布）。
 const hiddenLinks: string[] = defaults.customer_hidden_navigation_links.map(key => navigationLinks[key as keyof typeof navigationLinks])
 
 export function isCustomerHiddenPage(path: string): boolean {

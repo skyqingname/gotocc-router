@@ -132,7 +132,7 @@
             <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">{{ section.title }}</span>
           </div>
           <template v-for="item in section.items" :key="item.path">
-            <!-- 可展开的组（开始使用）：当前页在组内时自动展开；侧栏收起时悬停或点击在右侧弹出子项。 -->
+            <!-- 可展开的组（推广返利）：当前页在组内时自动展开；侧栏收起时悬停或点击在右侧弹出子项。 -->
             <template v-if="item.children?.length">
               <button
                 type="button"

@@ -27,6 +27,7 @@ const pages = {
   'channel-status': defineAsyncComponent(() => import('@/views/user/ChannelStatusView.vue')),
   wallet: defineAsyncComponent(() => import('@/views/user/WalletView.vue')),
   profile: defineAsyncComponent(() => import('@/views/user/ProfileView.vue')),
+  reseller: defineAsyncComponent(() => import('@/views/user/ResellerView.vue')),
   affiliate: defineAsyncComponent(() => import('@/views/user/AffiliateView.vue')),
   custom: defineAsyncComponent(() => import('@/views/user/CustomPageView.vue'))
 }

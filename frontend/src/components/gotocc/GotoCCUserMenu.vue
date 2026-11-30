@@ -203,7 +203,7 @@ type MenuIcon = 'sun' | 'moon'
 // 菜单里的两组页面：工作区和账户；条目和显示条件取自共用页面清单。
 const MENU_GROUPS = [
   { key: 'workspace', entries: ['dashboard', 'usage', 'keys', 'team'] },
-  { key: 'billing', entries: ['credits', 'wallet', 'reseller'] },
+  { key: 'billing', entries: ['credits', 'wallet', 'reseller', 'affiliate'] },
 ]
 const navGroups = computed(() => MENU_GROUPS
   .map(group => ({ key: group.key, items: group.entries.flatMap(key => userNav.entries.value.get(key) ?? []) }))

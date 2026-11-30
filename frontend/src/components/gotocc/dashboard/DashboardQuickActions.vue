@@ -35,7 +35,7 @@ import { useUserNav } from '@/components/gotocc/nav/userNav'
 import { rechargePath } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
-// 仪表盘快捷入口：创建密钥、使用记录、签到中心、充值与订阅（站长客户是我的额度）、站长中心或邀请返利。
+// 仪表盘快捷入口：创建密钥、使用记录、签到中心、充值与订阅（站长客户是我的额度），最后一格有站长资格是站长中心、否则是代理返利。
 // 哪些出现、页面名称取自与侧栏共用的页面清单；这里只配动作的说法和颜色。
 // 紧凑样式参照 TokenRouter（LGPL-3.0）：36px 图标块、各自的图标底色，悬停时右侧箭头右移并换成该行的颜色。
 const router = useRouter()
@@ -54,11 +54,14 @@ const styles = computed<Record<string, ActionStyle>>(() => ({
   // 去充值：开着在线支付进充值选项卡，关着进兑换。
   wallet: { icon: 'creditCard', description: t('dashboardFocus.quick.wallet'), to: rechargePath(appStore.cachedPublicSettings), iconClass: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', arrowClass: 'group-hover:text-amber-500 dark:group-hover:text-amber-400' },
   reseller: { icon: 'userPlus', description: t('dashboardFocus.quick.reseller'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },
+  affiliate: { icon: 'userPlus', description: t('dashboardFocus.quick.affiliate'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },
 }))
 
 const actions = computed(() => Object.entries(styles.value).flatMap(([key, style]) => {
   const entry = userNav.entries.value.get(key)
-  return entry ? [{ key, ...style, title: style.title ?? entry.title, to: userNav.to(style.to ?? entry.path) }] : []
+  // 推广返利只占一格：站长中心可见时不再放代理返利。
+  if (!entry || (key === 'affiliate' && userNav.entries.value.has('reseller'))) return []
+  return [{ key, ...style, title: style.title ?? entry.title, to: userNav.to(style.to ?? entry.path) }]
 }))
 </script>
 

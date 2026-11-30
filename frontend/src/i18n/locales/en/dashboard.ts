@@ -968,7 +968,7 @@ export default {
   },
 
   affiliate: {
-    title: 'Referral rebates',
+    title: 'Agent rebates',
     description: 'Share your main-site link; when friends top up you earn a rebate you can move into your balance',
     yourCode: 'Your Affiliate Code',
     inviteLink: 'Invite Link',

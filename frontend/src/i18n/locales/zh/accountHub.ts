@@ -27,7 +27,7 @@ export default {
     },
   },
   resellerHub: {
-    description: '邀请朋友拿返利，或发展自己的客户按你的价格卖额度',
+    description: '发展自己的客户，按你的价格卖额度',
   },
   dashboardFocus: {
     balance: {
@@ -97,7 +97,8 @@ export default {
     quick: {
       checkin: '每天签到，领取奖励',
       wallet: '充值余额、查看订阅和订单',
-      reseller: '邀请返利、发展客户',
+      reseller: '发展客户、管理定价和收益',
+      affiliate: '邀请朋友充值，按比例拿返利',
     },
   },
 }

@@ -327,18 +327,28 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: false, title: 'My Credits', titleKey: 'nav.customerCredits' }
   },
   {
-    // 站长中心含发展客户和邀请返利两部分，有站长资格或开着邀请返利任一项就能进，页内各部分按各自的权限显示。
+    // 站长中心只给有站长资格的人；没资格的人开着邀请返利去代理返利，否则去 API 密钥。旧的 ?tab=affiliate 去代理返利。
     path: '/reseller', name: 'Reseller', component: () => import('@/views/user/ResellerView.vue'),
     meta: { requiresAuth: true, requiresAdmin: false, title: 'Reseller Center', titleKey: 'nav.reseller', descriptionKey: 'resellerHub.description' },
-    beforeEnter: async () => {
+    beforeEnter: async to => {
+      const { tab, ...query } = to.query
+      if (tab === 'affiliate') return { path: '/affiliate', query }
       if (await useResellerAccess().load(true)) return true
+      const appStore = useAppStore()
+      if (!appStore.publicSettingsLoaded) await appStore.fetchPublicSettings()
+      return isFeatureFlagEnabled(FeatureFlags.affiliate) ? '/affiliate' : '/keys'
+    }
+  },
+  {
+    // 代理返利：开着邀请返利功能才能进。
+    path: '/affiliate', name: 'Affiliate', component: () => import('@/views/user/AffiliateView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Agent Rebates', titleKey: 'nav.affiliate', descriptionKey: 'affiliate.description' },
+    beforeEnter: async () => {
       const appStore = useAppStore()
       if (!appStore.publicSettingsLoaded) await appStore.fetchPublicSettings()
       return isFeatureFlagEnabled(FeatureFlags.affiliate) ? true : '/keys'
     }
   },
-  // 代理中心并入站长中心的「邀请返利」选项卡。
-  { path: '/affiliate', redirect: to => ({ path: '/reseller', query: { ...to.query, tab: 'affiliate' } }) },
   // 可用渠道并入服务状态：每张分组卡带倍率和可用模型。
   { path: '/available-channels', redirect: '/monitor' },
   {

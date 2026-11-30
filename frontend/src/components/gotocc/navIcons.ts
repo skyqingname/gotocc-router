@@ -266,12 +266,6 @@ export const PriceTagIcon = icon('tag', [
 ])
 
 // 开始使用：Lucide rocket，悬停时火箭轻轻上跳、尾焰描出。
-// 新手指引：指针转半圈。
-export const CompassIcon = icon('compass', [
-  ['circle', { cx: '12', cy: '12', r: '10' }],
-  ['path', { class: 'gc-a', d: 'm16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z' }],
-])
-
 // 签到中心：勾选描线。
 export const CalendarCheckIcon = icon('calendar-check', [
   ['path', { d: 'M8 2v4' }],

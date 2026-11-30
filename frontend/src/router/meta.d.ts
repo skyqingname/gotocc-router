@@ -70,6 +70,7 @@ declare module 'vue-router' {
       | 'channel-status'
       | 'wallet'
       | 'profile'
+      | 'reseller'
       | 'affiliate'
       | 'custom'
 
