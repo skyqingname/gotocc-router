@@ -1,7 +1,7 @@
 <template>
   <div v-glow class="app-layout" :class="{ 'sidebar-is-collapsed': sidebarCollapsed, 'app-layout-workspace': workspace, 'app-layout-user': appearance === 'user', 'app-layout-admin': appearance === 'admin' }">
-    <!-- 流动背景：四团光各自漂移，鼠标移动时整体朝指针轻移（styles/console-glass.css）。 -->
-    <div class="console-aurora" aria-hidden="true" :data-paused="pageHidden || undefined" :style="{ '--aurora-clock': auroraClock }">
+    <!-- 流动背景：四团光像云一样从左往右飘、各自漂移，鼠标移动时整体朝指针轻移（styles/console-glass.css）。 -->
+    <div class="console-aurora" aria-hidden="true" :data-paused="pageHidden || undefined" :style="{ ...auroraVars, '--aurora-clock': auroraClock }">
       <div ref="auroraDriftRef" class="console-aurora-drift">
         <i class="aurora-indigo"></i><i class="aurora-violet"></i><i class="aurora-sky"></i><i class="aurora-amber"></i>
       </div>
@@ -57,7 +57,7 @@ import { usePortalArea } from '@/composables/usePortalArea'
 import { adminSupportContext, supportTransitioning } from '@/utils/adminSupportContext'
 import { useProductAppearance } from '@/composables/useProductAppearance'
 import { USER_TABLE_LAYOUT_KEY } from '@/composables/useUserTableLayout'
-import { useConsoleAurora } from '@/composables/useConsoleAurora'
+import { auroraVars, useConsoleAurora } from '@/composables/useConsoleAurora'
 import { vGlow } from '@/components/gotocc/vGlow'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'

@@ -24,5 +24,16 @@
     "edge_px": 12,
     "arrow_inset_px": 12,
     "amount_digits": 8
+  },
+  "aurora": {
+    "note": "控制台流动背景：四团光像云一样从左往右飘，飘出右边后从左边重新进来；wind_period_seconds 是每团光从屏幕左边外面整团飘到右边外面一趟的秒数，越小越快（100 秒在 1440 宽的屏幕上约每秒 26 像素）。每团光同时在原地来回漂移、缩放，blob_period_seconds 是各自单程的秒数，travel_vw 是漂移幅度（屏幕宽度的百分比）。",
+    "wind_period_seconds": 100,
+    "travel_vw": 3,
+    "blob_period_seconds": {
+      "indigo": 18,
+      "violet": 23,
+      "sky": 16,
+      "amber": 27
+    }
   }
 }
