@@ -227,43 +227,42 @@
   "model_ribbon": {
     "tilt_deg": -3,
     "loop_seconds": 48,
-    "repeat": 2,
+    "repeat": 3,
     "models": [
       {
-        "name": "Claude Opus",
-        "brand": "claude"
+        "name": "ChatGPT",
+        "icon": "openai",
+        "color": "#10A37F"
       },
       {
-        "name": "Claude Sonnet",
-        "brand": "claude"
+        "name": "Claude",
+        "icon": "claude",
+        "color": "#D97706"
       },
       {
-        "name": "GPT",
-        "brand": "openai"
-      },
-      {
-        "name": "Codex",
-        "brand": "openai"
-      },
-      {
-        "name": "Gemini Pro",
-        "brand": "gemini"
-      },
-      {
-        "name": "Gemini Flash",
-        "brand": "gemini"
-      },
-      {
-        "name": "Grok",
-        "brand": "grok"
+        "name": "Gemini",
+        "icon": "google",
+        "color": "#4285F4"
       },
       {
         "name": "DeepSeek",
-        "brand": "deepseek"
+        "icon": "deepseek",
+        "color": "#4D6BFE"
       },
       {
-        "name": "Claude Haiku",
-        "brand": "claude"
+        "name": "Grok",
+        "icon": "xai",
+        "color": "#111827"
+      },
+      {
+        "name": "Qwen",
+        "icon": "qwen",
+        "color": "#615EFF"
+      },
+      {
+        "name": "GLM",
+        "icon": "zhipu",
+        "color": "#3859FF"
       }
     ]
   }

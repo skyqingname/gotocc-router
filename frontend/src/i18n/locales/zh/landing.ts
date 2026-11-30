@@ -147,7 +147,7 @@ export default {
       button: '免费注册，立即体验'
     },
     ribbon: {
-      label: '已接入的模型：Claude、GPT、Codex、Gemini、Grok、DeepSeek'
+      label: '已接入的模型：ChatGPT、Claude、Gemini、DeepSeek、Grok、Qwen、GLM'
     },
     footer: {
       allRightsReserved: '保留所有权利。',

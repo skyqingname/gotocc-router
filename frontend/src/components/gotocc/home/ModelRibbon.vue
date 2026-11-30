@@ -1,13 +1,15 @@
 <template>
-  <!-- 模型环带：一条斜贴在页面上的长带，各家模型的图标和名字用星标隔开，持续横向滚动；鼠标停在上面时暂停。 -->
+  <!-- 模型环带：一条斜贴在页面上的长带，每家厂商出现一次（logo 加总称），用星标隔开，持续横向滚动；鼠标停在上面时暂停。 -->
   <div ref="stageRef" class="ribbon-stage" :aria-label="t('home.ribbon.label')" role="img">
     <div class="ribbon" :style="ribbonStyle">
       <div class="ribbon-track" :class="{ 'ribbon-track-paused': !active }">
         <div v-for="copy in 2" :key="copy" class="ribbon-copy" :aria-hidden="true">
           <span v-for="(item, index) in items" :key="`${copy}-${index}`" class="ribbon-item">
-            <!-- 各家 logo 用原本的品牌配色；Gemini 用四色的 Google「G」。 -->
-            <GoogleMark v-if="item.brand === 'gemini'" class="ribbon-mark" />
-            <ProviderIcon v-else :brand="item.brand" size="1.1em" />
+            <!-- 各家 logo 用参数里的品牌原色；Google 用四色的「G」。 -->
+            <GoogleMark v-if="item.icon === 'google'" class="ribbon-mark" />
+            <svg v-else class="ribbon-mark" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true">
+              <path v-for="(d, pathIndex) in modelIconData[item.icon]!.paths" :key="pathIndex" :d="d" :fill="item.color" />
+            </svg>
             <span>{{ item.name }}</span>
             <span class="ribbon-star">✦</span>
           </span>
@@ -20,12 +22,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import GoogleMark from '@/components/auth/GoogleMark.vue'
 import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
+import { modelIconData } from '@/utils/modelIconData'
 import { useViewportActive } from './useViewportActive'
 
-// 模型名单、倾斜角度、滚完一圈的时长和每份重复几遍，都在根目录 home-login-motion.json 的 model_ribbon。
+// 厂商名单（总称、图标、品牌色）、倾斜角度、滚完一圈的时长和每份重复几遍，都在根目录 home-login-motion.json 的 model_ribbon。
 const cfg = homeLoginMotion.model_ribbon
 const { t } = useI18n()
 

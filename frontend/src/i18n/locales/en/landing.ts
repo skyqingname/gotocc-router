@@ -147,7 +147,7 @@ export default {
       button: 'Sign up and try it'
     },
     ribbon: {
-      label: 'Connected models: Claude, GPT, Codex, Gemini, Grok, DeepSeek'
+      label: 'Connected models: ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen, GLM'
     },
     footer: {
       allRightsReserved: 'All rights reserved.',
