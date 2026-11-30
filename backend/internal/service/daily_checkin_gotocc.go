@@ -239,10 +239,15 @@ func (s *DailyCheckinService) Overview(ctx context.Context, userID int64, month 
 	if checkedToday {
 		daysLeft--
 	}
+	// 已达成看这个月实际发过的里程碑；里程碑只在第 N 次签到那一次发，月中新加的、天数已经签过去的档本月领不到。
+	awarded := make(map[int]bool, len(viewedRecords))
+	for _, record := range viewedRecords {
+		awarded[record.MilestoneDays] = true
+	}
 	for _, milestone := range rules.Milestones {
-		view := DailyCheckinMilestoneView{Days: milestone.Days, Reward: milestone.Reward, Reached: out.MonthDays >= milestone.Days}
+		view := DailyCheckinMilestoneView{Days: milestone.Days, Reward: milestone.Reward, Reached: awarded[milestone.Days]}
 		view.Remaining = max(milestone.Days-out.MonthDays, 0)
-		view.Reachable = view.Reached || (viewed.Equal(cal.month) && out.MonthDays+daysLeft >= milestone.Days)
+		view.Reachable = view.Reached || (viewed.Equal(cal.month) && out.MonthDays < milestone.Days && out.MonthDays+daysLeft >= milestone.Days)
 		out.Milestones = append(out.Milestones, view)
 	}
 	return out, nil

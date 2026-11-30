@@ -67,7 +67,7 @@ export default {
       totalReward: '从第一次签到起一共到账的金额',
       milestoneReached: '满 {days} 天奖励 +{amount} 已随第 {days} 次签到到账',
       milestonePending: '本月再签 {n} 天，当天额外 +{amount}',
-      milestoneUnreachable: '本月剩下的天数不够签满 {days} 天',
+      milestoneUnreachable: '满 {days} 天这一档本月领不到了',
       prev: '看上个月的签到',
       next: '看下个月的签到',
       current: '回到本月',

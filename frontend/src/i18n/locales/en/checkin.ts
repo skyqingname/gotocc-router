@@ -67,7 +67,7 @@ export default {
       totalReward: 'Everything credited since your first check-in',
       milestoneReached: 'The {days}-day bonus +{amount} arrived with check-in no. {days}',
       milestonePending: '{n} more check-ins this month for an extra +{amount}',
-      milestoneUnreachable: 'Not enough days left this month to reach {days}',
+      milestoneUnreachable: 'The {days}-day reward can no longer be earned this month',
       prev: 'See the previous month',
       next: 'See the next month',
       current: 'Back to this month',
