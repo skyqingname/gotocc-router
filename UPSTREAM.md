@@ -15,9 +15,14 @@ fixes; service status and dashboard counting each request once on the same
 definitions; check-in row locking and positive credits; request-ID search
 across stored forms; and the OpenAI upstream WebSocket "no serving account"
 fallback for HTTP requests after submission, with rate limits, unsupported
-transports and capacity shedding kept on their own paths. Root parameter
-`dashboard-focus.json` is new. Upstream-owned frontend files removed are
-listed in `upstream-removed-paths.json`. No database migration.
+transports and capacity shedding kept on their own paths. A second round
+lists check-in on its own, splits the promotion group into the reseller center
+and a standalone agent rebates page, makes the redeem-code shop (no longer tied
+to online payment, exposed in public settings) the first wallet tab, and adds
+an admin check-in center whose rules live in the settings table, seeded once
+from `daily-checkin.json`. Root parameter `dashboard-focus.json` is new.
+Upstream-owned frontend files removed are listed in
+`upstream-removed-paths.json`. No database migration.
 
 GoToCC `0.2.25+custom.007` is a local candidate on top of owned main
 `598962887` (which carries `0.2.25+custom.004`) and includes the
