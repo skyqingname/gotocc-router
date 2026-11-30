@@ -12,439 +12,531 @@
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <!-- 默认首页 -->
-  <div v-else data-testid="gotocc-home" class="ba-theme-shell relative flex min-h-screen flex-col overflow-hidden text-gray-950 dark:text-white">
-    <div class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
+  <!-- 默认首页：与控制台共用流动背景、实底加框顶栏、暖色半透明纸面与卡片柔光 -->
+  <div v-else v-glow data-testid="gotocc-home" class="gc-scene-root min-h-screen">
+    <SceneBackdrop />
 
-    <header class="relative z-20 border-b border-gray-200/70 bg-white/90 px-4 backdrop-blur dark:border-dark-800 dark:bg-dark-950/90 sm:px-6">
-      <nav class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4">
-        <router-link to="/home" class="flex min-w-0 items-center gap-2.5">
-          <span class="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-sm">
-            <img :src="siteLogo || '/logo.png'" alt="Logo" class="h-full w-full object-contain" />
-          </span>
-          <span class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ siteName }}</span>
-        </router-link>
+    <div class="gc-home-stage relative z-10 flex min-h-screen flex-col gap-[var(--frame-gap)] p-[var(--frame-gap)]">
+      <!-- 顶部悬浮框：与控制台顶栏一致的材质与动效图标入口 -->
+      <header class="gc-home-header gc-floating-bar sticky top-[var(--frame-gap)] z-30 mx-auto w-full max-w-7xl px-3 py-2 sm:px-5">
+        <nav class="flex min-h-[44px] items-center justify-between gap-2 sm:gap-4">
+          <router-link to="/home" class="flex min-w-0 items-center gap-2.5">
+            <span
+              data-vt-role="brand-logo"
+              class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-glow"
+            >
+              <img :src="siteLogo || '/logo.png'" alt="Logo" class="h-full w-full object-contain" />
+            </span>
+            <span
+              data-vt-role="brand-name"
+              class="truncate text-sm font-semibold tracking-tight text-gray-900 dark:text-white sm:text-base"
+            >
+              {{ siteName }}
+            </span>
+          </router-link>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <div class="hidden items-center gap-5 text-sm font-medium text-gray-600 dark:text-dark-300 lg:flex">
-            <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="transition hover:text-gray-950 dark:hover:text-white">
-              {{ t('home.nav.models') }}
+          <div class="gc-header-responsive flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+            <router-link
+              v-if="showModelPlazaEntry"
+              to="/model-plaza"
+              class="header-nav-link gc-hide-below-lg"
+              :data-tip="t('home.nav.models')"
+              data-tip-side="bottom"
+            >
+              <ModelPlazaIcon />
+              <span class="header-nav-label">{{ t('home.nav.models') }}</span>
             </router-link>
             <a
               v-if="docUrl"
               :href="docUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="transition hover:text-gray-950 dark:hover:text-white"
+              class="header-nav-link gc-hide-below-sm"
+              :data-tip="t('home.docs')"
+              data-tip-side="bottom"
             >
-              {{ t('home.docs') }}
+              <DocsIcon />
+              <span class="header-nav-label">{{ t('home.docs') }}</span>
             </a>
+
+            <GotoCCLocaleMenu />
+
+            <button
+              type="button"
+              class="header-nav-link"
+              :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+              :aria-label="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+              :data-tip="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+              data-tip-side="bottom"
+              @click="toggleTheme"
+            >
+              <SunIcon v-if="isDark" />
+              <MoonIcon v-else />
+            </button>
+
+            <router-link
+              v-if="isAuthenticated"
+              :to="dashboardPath"
+              data-vt-cta="header"
+              class="gc-brand-btn ml-1 inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-semibold sm:text-sm"
+              @click="onCtaClick"
+            >
+              <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[10px] font-semibold text-white">
+                {{ userInitial }}
+              </span>
+              {{ t('home.dashboard') }}
+            </router-link>
+            <template v-else>
+              <router-link
+                v-if="registrationEnabled"
+                to="/register"
+                data-vt-cta="header-register"
+                class="gc-bar-link gc-hide-below-md shrink-0 whitespace-nowrap"
+                @click="onCtaClick"
+              >
+                {{ t('auth.signUp') }}
+              </router-link>
+              <router-link
+                to="/login"
+                data-vt-cta="header"
+                class="gc-brand-btn ml-1 inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap px-4 text-xs font-semibold sm:text-sm"
+                @click="onCtaClick"
+              >
+                {{ t('home.login') }}
+              </router-link>
+            </template>
           </div>
+        </nav>
+      </header>
 
-          <LocaleSwitcher />
+      <!-- 主内容纸面：与控制台 .app-main 同一套圆角、暖色半透明底与投影 -->
+      <main class="gc-home-paper mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
+        <!-- Hero -->
+        <section class="mx-auto max-w-4xl text-center">
+          <h1 class="mx-auto max-w-4xl text-3xl font-bold leading-[1.12] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl">
+            {{ homeHeroTitle }}
+          </h1>
+          <p class="mx-auto mt-5 max-w-2xl text-base leading-7 surface-muted sm:text-lg sm:leading-8">
+            {{ homeHeroSubtitle }}
+          </p>
 
-          <button
-            @click="toggleTheme"
-            class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-dark-300 dark:hover:bg-dark-900 dark:hover:text-white"
-            :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+          <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <router-link
+              :to="isAuthenticated ? dashboardPath : '/login'"
+              data-vt-cta="hero"
+              class="gc-brand-btn inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
+              @click="onCtaClick"
+            >
+              {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
+              <Icon name="arrowRight" size="sm" :stroke-width="2" />
+            </router-link>
+            <router-link
+              v-if="showModelPlazaEntry"
+              to="/model-plaza"
+              class="btn btn-secondary inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
+            >
+              {{ t('home.exploreMarketplace') }}
+              <span class="relative flex h-5 w-5 items-center justify-center overflow-hidden">
+                <Transition name="home-marketplace-icon" mode="out-in">
+                  <ProviderIcon
+                    v-if="homeMarketplaceButtonBrand"
+                    :key="homeMarketplaceButtonBrand"
+                    :brand="homeMarketplaceButtonBrand"
+                    size="18px"
+                  />
+                  <Icon v-else key="marketplace-fallback" name="sparkles" size="sm" class="text-primary-500" />
+                </Transition>
+              </span>
+            </router-link>
+          </div>
+        </section>
+
+        <!-- 数据统计卡：采用控制台同款实底指标卡（手机两列、桌面四列） -->
+        <section class="mx-auto mt-10 grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:mt-14 lg:grid-cols-4">
+          <div
+            v-for="card in homeStatsCards"
+            :key="card.key"
+            data-glow
+            class="gc-home-stat min-w-0 p-4 text-left sm:p-5"
           >
-            <Icon v-if="isDark" name="sun" size="md" />
-            <Icon v-else name="moon" size="md" />
-          </button>
-
-          <router-link
-            v-if="isAuthenticated"
-            :to="dashboardPath"
-            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-600 py-1.5 pl-1.5 pr-3 text-xs font-semibold text-white shadow-none transition hover:bg-primary-700 dark:bg-primary-600 dark:text-white dark:hover:bg-primary-700"
-          >
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-700 text-[10px] text-white">
-              {{ userInitial }}
-            </span>
-            {{ t('home.dashboard') }}
-          </router-link>
-          <router-link
-            v-else
-            to="/login"
-            class="inline-flex items-center rounded-full bg-gray-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-gray-800 dark:bg-white dark:text-dark-950 dark:hover:bg-dark-200"
-          >
-            {{ t('home.login') }}
-          </router-link>
-        </div>
-      </nav>
-    </header>
-
-    <main class="relative z-10 flex-1 px-4 pb-20 pt-16 sm:px-6 lg:px-8">
-      <section class="mx-auto max-w-5xl text-center">
-        <h1 class="mx-auto max-w-4xl text-4xl font-bold leading-[1.05] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl lg:text-7xl">
-          {{ homeHeroTitle }}
-        </h1>
-        <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-gray-600 dark:text-dark-300">
-          {{ homeHeroSubtitle }}
+            <div class="flex items-center gap-2">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" :class="card.iconWrapClass">
+                <Icon :name="card.icon" size="xs" :class="card.iconClass" />
+              </span>
+              <p class="truncate text-xs font-medium surface-muted">{{ card.label }}</p>
+            </div>
+            <p class="gc-num mt-3 min-h-[1.2em] break-words text-xl font-bold leading-tight tracking-tight text-gray-950 dark:text-white sm:text-2xl md:text-3xl">
+              {{ card.value }}
+            </p>
+          </div>
+        </section>
+        <p v-if="homeStatsError" class="mt-3 text-center text-xs surface-muted">
+          {{ t('home.stats.unavailable') }}
         </p>
 
-        <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <router-link
-            :to="isAuthenticated ? dashboardPath : '/login'"
-            class="inline-flex min-h-[44px] min-w-[180px] items-center justify-center gap-2 rounded-lg bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-primary-700"
-          >
-            {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
-            <Icon name="arrowRight" size="sm" :stroke-width="2" />
-          </router-link>
-          <router-link
-            v-if="showModelPlazaEntry"
-            to="/model-plaza"
-            class="inline-flex min-h-[44px] min-w-[180px] items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm transition hover:border-primary-300 hover:text-primary-600 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100 dark:hover:border-primary-500"
-          >
-            {{ t('home.exploreMarketplace') }}
-            <span class="relative flex h-5 w-5 items-center justify-center overflow-hidden">
-              <Transition name="home-marketplace-icon" mode="out-in">
-                <ProviderIcon
-                  v-if="homeMarketplaceButtonBrand"
-                  :key="homeMarketplaceButtonBrand"
-                  :brand="homeMarketplaceButtonBrand"
-                  size="18px"
-                />
-                <Icon v-else key="marketplace-fallback" name="sparkles" size="sm" class="text-primary-500" />
-              </Transition>
-            </span>
-          </router-link>
-        </div>
-      </section>
-
-      <!-- 手机上也排成一行四列，数字字号随屏宽缩放，给带单位的紧凑数值留出空间 -->
-      <section class="mx-auto mt-12 grid max-w-4xl grid-cols-4 gap-2 sm:gap-4 md:mt-16 md:gap-6">
-        <div v-for="card in homeStatsCards" :key="card.key" class="min-w-0 text-center">
-          <p class="min-h-[1.1em] break-words text-[clamp(0.75rem,calc(5vw_-_0.1875rem),1.5rem)] font-bold leading-tight tabular-nums tracking-tight text-gray-950 dark:text-white sm:text-3xl md:text-4xl">
-            {{ card.value }}
-          </p>
-          <p class="mt-1 break-words text-xs leading-snug text-gray-500 dark:text-dark-400 md:mt-2 md:text-sm">{{ card.label }}</p>
-        </div>
-      </section>
-      <p v-if="homeStatsError" class="mt-4 text-center text-xs text-gray-500 dark:text-dark-400">
-        {{ t('home.stats.unavailable') }}
-      </p>
-
-      <!-- 特性卡：扁平描边，悬停只加深边框；卡内链接用 ::after 铺满整卡，链接统一贴在卡片底部 -->
-      <section class="mx-auto mt-20 grid max-w-7xl gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <article class="home-feature-card group relative isolate flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-900">
-          <div class="relative h-44 shrink-0 overflow-hidden border-b border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-950">
-            <div class="home-feature-art absolute inset-0">
-              <span
-                v-for="(icon, index) in homeProviderCloudIcons"
-                :key="`${icon.brand}-${index}`"
-                class="absolute flex h-7 w-7 items-center justify-center rounded-full border border-gray-100 bg-white/95 text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100"
-                :style="{
-                  left: icon.left,
-                  top: icon.top,
-                  opacity: icon.opacity,
-                  transform: `translate(-50%, -50%) scale(${icon.scale})`,
-                }"
-              >
-                <ProviderIcon :brand="icon.brand" size="14px" />
-              </span>
-            </div>
-            <span
-              class="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/35 to-transparent dark:from-dark-950 dark:via-dark-950/35"
-            ></span>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.unifiedGateway') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.unifiedGatewayDesc') }}
-            </p>
-            <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium">
-              {{ t('home.features.browseAll') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
-
-        <article class="home-feature-card group relative isolate flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-900">
-          <div class="relative flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-950">
-            <div class="home-feature-art relative h-full w-full">
-              <div class="absolute left-1/2 top-7 z-10 max-w-[82%] -translate-x-1/2 truncate rounded-lg bg-gray-100 px-3.5 py-1.5 text-xs font-medium text-gray-800 dark:bg-dark-800 dark:text-dark-100">
-                {{ homeRouteLabel }}
-              </div>
-              <svg
-                class="absolute left-1/2 top-12 h-24 w-[220px] -translate-x-1/2 text-gray-300 dark:text-dark-700"
-                viewBox="0 0 220 110"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M110 0V30"
-                  stroke="currentColor"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M110 30C110 60 28 52 28 84M110 30C110 55 110 64 110 84M110 30C110 60 192 52 192 84"
-                  stroke="currentColor"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                />
-              </svg>
-              <div class="absolute bottom-6 left-1/2 flex w-[190px] -translate-x-1/2 justify-between">
+        <!-- 特性卡：实底加框 + 跟随柔光，整张卡通过 .home-feature-link::after 可点 -->
+        <section class="mt-12 grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
+          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
+            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
+              <div class="home-feature-art absolute inset-0">
                 <span
-                  v-for="brand in homeRouteProviderBrands"
-                  :key="brand"
-                  class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100"
+                  v-for="(icon, index) in homeProviderCloudIcons"
+                  :key="`${icon.brand}-${index}`"
+                  class="absolute flex h-7 w-7 items-center justify-center rounded-full border border-[var(--surface-edge)] bg-[var(--surface-solid)] text-gray-700 shadow-sm dark:text-dark-100"
+                  :style="{
+                    left: icon.left,
+                    top: icon.top,
+                    opacity: icon.opacity,
+                    transform: `translate(-50%, -50%) scale(${icon.scale})`,
+                  }"
                 >
-                  <ProviderIcon :brand="brand" size="17px" />
+                  <ProviderIcon :brand="icon.brand" size="14px" />
                 </span>
               </div>
+              <span class="home-cloud-fade pointer-events-none absolute inset-x-0 bottom-0 h-8"></span>
             </div>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.multiAccount') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.multiAccountDesc') }}
-            </p>
-            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium">
-              {{ t('home.features.learnMore') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
-
-        <article class="home-feature-card group relative isolate flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-900">
-          <div class="flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-gray-50 p-6 dark:border-dark-800 dark:bg-dark-950">
-            <div class="home-feature-art w-full max-w-[200px] rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
-              <div class="mb-4 flex items-center justify-between text-xs text-gray-500 dark:text-dark-400">
-                <span>{{ t('home.features.usageChart') }}</span>
-                <Icon name="chart" size="sm" />
-              </div>
-              <div class="space-y-3">
-                <div class="h-2 w-11/12 rounded-full bg-primary-300"></div>
-                <div class="h-2 w-2/3 rounded-full bg-amber-300"></div>
-                <div class="h-2 w-5/6 rounded-full bg-emerald-300"></div>
-                <div class="h-2 w-1/2 rounded-full bg-violet-300"></div>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.balanceQuota') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.balanceQuotaDesc') }}
-            </p>
-            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium">
-              {{ t('home.features.viewUsage') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
-
-        <article class="home-feature-card group relative isolate flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-800 dark:bg-dark-900">
-          <div class="flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-gray-50 dark:border-dark-800 dark:bg-dark-950">
-            <div class="home-feature-art relative flex h-24 w-24 items-center justify-center rounded-full border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
-              <Icon name="shield" size="xl" class="text-gray-400 dark:text-dark-300" />
-              <span class="absolute -right-1 -top-1 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
-                <Icon name="check" size="md" :stroke-width="2" />
-              </span>
-            </div>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.dataPolicies') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.dataPoliciesDesc') }}
-            </p>
-            <a
-              v-if="docUrl"
-              :href="docUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium"
-            >
-              {{ t('home.docs') }}
-              <Icon name="externalLink" size="xs" />
-            </a>
-          </div>
-        </article>
-      </section>
-
-      <section class="mx-auto mt-20 max-w-7xl">
-        <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="inline-flex items-center gap-2 text-2xl font-bold text-gray-950 hover:text-primary-600 dark:text-white dark:hover:text-primary-300">
-              {{ t('home.providers.title') }}
-              <Icon name="chevronRight" size="md" />
-            </router-link>
-            <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-              {{ formatMarketplaceStat(totalModelCount) }} {{ t('home.stats.modelsStat') }}
-              ·
-              {{ formatMarketplaceStat(supportedProviders.length) }} {{ t('home.stats.providerTypes') }}
-            </p>
-          </div>
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="text-link inline-flex shrink-0 items-center gap-1 self-start whitespace-nowrap text-sm font-medium sm:self-auto">
-            {{ t('home.viewAll') }}
-            <Icon name="arrowRight" size="xs" />
-          </router-link>
-        </div>
-
-        <!-- 精选模型卡：清单来自产品根目录 home-featured-models.json，只渲染模型广场里实际存在的模型 -->
-        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div
-            v-if="homeMarketplaceLoading"
-            class="rounded-xl border border-gray-200 bg-white px-5 py-4 text-center text-sm text-gray-500 dark:border-dark-800 dark:bg-dark-900 dark:text-dark-400 sm:col-span-2 lg:col-span-4"
-          >
-            {{ t('common.loading') }}
-          </div>
-
-          <div
-            v-else-if="featuredModels.length === 0"
-            class="rounded-xl border border-gray-200 bg-white px-5 py-4 text-center text-sm text-gray-500 dark:border-dark-800 dark:bg-dark-900 dark:text-dark-400 sm:col-span-2 lg:col-span-4"
-          >
-            {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
-          </div>
-
-          <template v-else>
-            <article
-              v-for="featured in featuredModels"
-              :key="featured.name"
-              class="flex flex-col rounded-xl border border-gray-200 bg-white p-6 dark:border-dark-800 dark:bg-dark-900"
-            >
-              <div class="flex items-start gap-4">
-                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-950">
-                  <ModelIcon :model="featured.name" size="28px" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <h3 class="truncate text-lg font-semibold text-gray-950 dark:text-white" :title="featured.name">
-                    {{ featured.displayName }}
-                  </h3>
-                  <p class="truncate text-sm text-gray-500 dark:text-dark-400">
-                    {{ t('gotocc.home.featured.byAuthor', { author: featured.author }) }}
-                  </p>
-                </div>
-              </div>
-              <dl class="mt-5 flex flex-1 items-start justify-between gap-4 border-t border-gray-200 pt-5 text-sm dark:border-dark-800">
-                <div class="min-w-0">
-                  <dt class="text-gray-500 dark:text-dark-400">{{ t('gotocc.home.featured.modalities') }}</dt>
-                  <dd class="mt-1.5 flex flex-wrap items-center gap-1">
-                    <template v-if="featured.input.length > 0">
-                      <span v-for="modality in featured.input" :key="`in-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
-                      <Icon name="arrowRight" size="xs" class="text-gray-400 dark:text-dark-500" />
-                      <span v-for="modality in featured.output" :key="`out-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
-                    </template>
-                    <span v-else class="text-gray-400 dark:text-dark-500">—</span>
-                  </dd>
-                </div>
-                <div class="shrink-0 text-right">
-                  <dt class="text-gray-500 dark:text-dark-400">{{ t('gotocc.home.featured.maxDiscount') }}</dt>
-                  <dd
-                    class="mt-1 text-lg font-semibold tabular-nums"
-                    :class="featured.discountOff ? 'text-emerald-600 dark:text-emerald-300' : 'text-gray-400 dark:text-dark-500'"
-                  >
-                    {{ featured.discountOff ?? '—' }}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          </template>
-        </div>
-      </section>
-
-      <section class="mx-auto mt-16 max-w-7xl px-2 sm:px-0">
-        <div class="grid gap-8 md:grid-cols-3">
-          <article
-            v-for="step in homeSteps"
-            :key="step.key"
-            class="flex flex-col"
-          >
-            <div class="flex items-center gap-3">
-              <span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-50 text-base font-semibold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
-                {{ step.index }}
-              </span>
-              <h2 class="text-lg font-semibold tracking-tight text-gray-950 dark:text-white">{{ step.title }}</h2>
-            </div>
-            <p class="mt-4 max-w-sm text-sm leading-6 text-gray-600 dark:text-dark-300 md:min-h-12">{{ step.description }}</p>
-
-            <!-- 插图只是示意：浅色占位、小圆角，三步共用「图标 + 占位线」首行，下方各放一组样例 -->
-            <div class="flex w-full max-w-[240px] flex-col gap-3 pt-6" aria-hidden="true">
-              <div class="flex items-center gap-2 text-primary-500 dark:text-primary-400">
-                <Icon :name="step.icon" size="md" :stroke-width="1.6" class="shrink-0" />
-                <span v-if="step.key === 'api-key'" class="home-step-sample flex h-6 min-w-0 flex-1 items-center px-2 font-mono text-xs tracking-wide">
-                  <span class="truncate">GOTOCC_API_KEY</span>
-                </span>
-                <template v-else>
-                  <span class="home-step-lines w-8"></span>
-                  <span class="home-step-lines w-20"></span>
-                </template>
-              </div>
-
-              <div v-if="step.key === 'signup'" class="flex gap-2">
-                <span class="home-step-sample flex h-10 w-10 items-center justify-center">
-                  <ProviderIcon brand="Google" size="20px" />
-                </span>
-                <span class="home-step-sample flex h-10 w-10 items-center justify-center text-gray-800 dark:text-gray-100">
-                  <GitHubMark class="h-5 w-5" />
-                </span>
-                <span class="home-step-sample flex h-10 w-10 items-center justify-center text-primary-500 dark:text-primary-400">
-                  <Icon name="mail" size="md" :stroke-width="1.6" />
-                </span>
-              </div>
-
-              <div v-else-if="step.key === 'browse'" class="flex flex-col gap-2">
-                <div v-for="name in ['Claude', 'GPT']" :key="name" class="home-step-sample flex h-6 items-center gap-2 px-2">
-                  <span class="w-12 shrink-0 text-xs font-medium">{{ name }}</span>
-                  <span class="home-step-bar h-1.5 min-w-0 flex-1"></span>
-                  <span class="home-step-bar h-1.5 w-10 shrink-0"></span>
-                </div>
-              </div>
-
-              <div v-else class="home-step-sample flex h-6 items-center px-2 text-xs tracking-wider">
-                ••••••••••••••••
-              </div>
+            <div class="flex flex-1 flex-col p-5">
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('home.features.unifiedGateway') }}
+              </h2>
+              <p class="mt-2 text-sm leading-6 surface-muted">
+                {{ t('home.features.unifiedGatewayDesc') }}
+              </p>
+              <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium">
+                {{ t('home.features.browseAll') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
             </div>
           </article>
-        </div>
-      </section>
 
-      <!-- CTA -->
-      <section class="mx-auto mt-24 max-w-3xl text-center">
-        <h2 class="text-3xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl">
-          {{ t('home.cta.title') }}
-        </h2>
-        <p class="mx-auto mt-4 max-w-xl text-base leading-7 text-gray-600 dark:text-dark-300">
-          {{ t('home.cta.description') }}
-        </p>
-        <div class="mt-8">
-          <router-link
-            :to="isAuthenticated ? dashboardPath : '/login'"
-            class="inline-flex min-h-[44px] min-w-[180px] items-center justify-center gap-2 rounded-lg bg-primary-600 px-8 py-3 text-sm font-semibold text-white transition hover:bg-primary-700"
-          >
-            {{ isAuthenticated ? t('home.goToDashboard') : t('home.cta.button') }}
-            <Icon name="arrowRight" size="sm" :stroke-width="2" />
-          </router-link>
-        </div>
-      </section>
-    </main>
+          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
+            <div class="gc-home-inset relative flex h-44 shrink-0 items-center justify-center overflow-hidden border-b">
+              <div class="home-feature-art relative h-full w-full">
+                <div class="absolute left-1/2 top-7 z-10 max-w-[82%] -translate-x-1/2 truncate rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] px-3.5 py-1.5 text-xs font-medium text-gray-800 shadow-sm dark:text-dark-100">
+                  {{ homeRouteLabel }}
+                </div>
+                <svg
+                  class="absolute left-1/2 top-12 h-24 w-[220px] -translate-x-1/2 text-primary-300 dark:text-primary-500/40"
+                  viewBox="0 0 220 110"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M110 0V30"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M110 30C110 60 28 52 28 84M110 30C110 55 110 64 110 84M110 30C110 60 192 52 192 84"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <div class="absolute bottom-6 left-1/2 flex w-[190px] -translate-x-1/2 justify-between">
+                  <span
+                    v-for="brand in homeRouteProviderBrands"
+                    :key="brand"
+                    class="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] text-gray-700 shadow-sm dark:text-dark-100"
+                  >
+                    <ProviderIcon :brand="brand" size="17px" />
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-1 flex-col p-5">
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('home.features.multiAccount') }}
+              </h2>
+              <p class="mt-2 text-sm leading-6 surface-muted">
+                {{ t('home.features.multiAccountDesc') }}
+              </p>
+              <router-link
+                :to="isAuthenticated ? dashboardPath : '/login'"
+                class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium"
+                @click="onCtaClick"
+              >
+                {{ t('home.features.learnMore') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
+            </div>
+          </article>
 
-    <footer class="relative z-10 border-t border-gray-200 bg-white/90 px-6 py-12 backdrop-blur dark:border-dark-800 dark:bg-dark-950/90">
-      <div class="mx-auto max-w-7xl">
-        <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-8">
+          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
+            <div class="gc-home-inset flex h-44 shrink-0 items-center justify-center overflow-hidden border-b p-6">
+              <div class="home-feature-art w-full max-w-[200px] rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] p-4 shadow-sm">
+                <div class="mb-4 flex items-center justify-between text-xs surface-muted">
+                  <span>{{ t('home.features.usageChart') }}</span>
+                  <Icon name="chart" size="sm" />
+                </div>
+                <div class="space-y-3">
+                  <div class="h-2 w-11/12 rounded-full bg-primary-400"></div>
+                  <div class="h-2 w-2/3 rounded-full bg-amber-400"></div>
+                  <div class="h-2 w-5/6 rounded-full bg-emerald-400"></div>
+                  <div class="h-2 w-1/2 rounded-full bg-accent-400"></div>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-1 flex-col p-5">
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('home.features.balanceQuota') }}
+              </h2>
+              <p class="mt-2 text-sm leading-6 surface-muted">
+                {{ t('home.features.balanceQuotaDesc') }}
+              </p>
+              <router-link
+                :to="isAuthenticated ? dashboardPath : '/login'"
+                class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium"
+                @click="onCtaClick"
+              >
+                {{ t('home.features.viewUsage') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
+            </div>
+          </article>
+
+          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
+            <div class="gc-home-inset flex h-44 shrink-0 items-center justify-center overflow-hidden border-b">
+              <div class="home-feature-art relative flex h-24 w-24 items-center justify-center rounded-full border border-[var(--surface-edge)] bg-[var(--surface-solid)] shadow-sm">
+                <Icon name="shield" size="xl" class="text-primary-500/75 dark:text-primary-300/80" />
+                <span class="absolute -right-1 -top-1 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <Icon name="check" size="md" :stroke-width="2" />
+                </span>
+              </div>
+            </div>
+            <div class="flex flex-1 flex-col p-5">
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('home.features.dataPolicies') }}
+              </h2>
+              <p class="mt-2 text-sm leading-6 surface-muted">
+                {{ t('home.features.dataPoliciesDesc') }}
+              </p>
+              <a
+                v-if="docUrl"
+                :href="docUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="home-feature-link text-link mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium"
+              >
+                {{ t('home.docs') }}
+                <Icon name="externalLink" size="xs" />
+              </a>
+            </div>
+          </article>
+        </section>
+
+        <!-- 精选模型卡：清单来自产品根目录 home-featured-models.json，只渲染模型广场里实际存在的模型 -->
+        <section class="mt-16">
+          <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <router-link
+                v-if="showModelPlazaEntry"
+                to="/model-plaza"
+                class="inline-flex items-center gap-2 text-2xl font-bold tracking-tight text-gray-950 transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-300"
+              >
+                {{ t('home.providers.title') }}
+                <Icon name="chevronRight" size="md" />
+              </router-link>
+              <h2
+                v-else
+                class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white"
+              >
+                {{ t('home.providers.title') }}
+              </h2>
+              <p v-if="showModelPlazaEntry" class="mt-1.5 text-sm surface-muted">
+                {{ formatMarketplaceStat(totalModelCount) }} {{ t('home.stats.modelsStat') }}
+                ·
+                {{ formatMarketplaceStat(supportedProviders.length) }} {{ t('home.stats.providerTypes') }}
+              </p>
+              <p v-else class="mt-1.5 text-sm surface-muted">
+                {{ t('home.providers.description') }}
+              </p>
+            </div>
+            <router-link
+              v-if="showModelPlazaEntry"
+              to="/model-plaza"
+              class="text-link inline-flex shrink-0 items-center gap-1 self-start whitespace-nowrap text-sm font-medium sm:self-auto"
+            >
+              {{ t('home.viewAll') }}
+              <Icon name="arrowRight" size="xs" />
+            </router-link>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+            <div
+              v-if="homeMarketplaceLoading"
+              class="gc-home-card px-5 py-6 text-center text-sm surface-muted sm:col-span-2 lg:col-span-4"
+            >
+              {{ t('common.loading') }}
+            </div>
+
+            <div
+              v-else-if="featuredModels.length === 0"
+              class="gc-home-card flex flex-col items-center justify-between gap-3 px-6 py-6 text-center sm:col-span-2 sm:flex-row sm:text-left lg:col-span-4"
+            >
+              <p class="text-sm surface-muted">
+                {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
+              </p>
+              <router-link
+                v-if="!isAuthenticated"
+                to="/login"
+                data-vt-cta="models-login"
+                class="text-link inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium"
+                @click="onCtaClick"
+              >
+                {{ t('home.login') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
+            </div>
+
+            <template v-else>
+              <article
+                v-for="featured in featuredModels"
+                :key="featured.name"
+                data-glow
+                class="gc-home-card gc-home-card-lift flex flex-col p-5"
+              >
+                <div class="flex items-start gap-3.5">
+                  <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--surface-edge)] bg-[var(--surface-soft)] shadow-sm">
+                    <ModelIcon :model="featured.name" size="28px" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <h3 class="truncate text-base font-semibold text-gray-950 dark:text-white" :title="featured.name">
+                      {{ featured.displayName }}
+                    </h3>
+                    <p class="truncate text-xs surface-muted">
+                      {{ t('gotocc.home.featured.byAuthor', { author: featured.author }) }}
+                    </p>
+                  </div>
+                </div>
+                <dl class="mt-5 flex flex-1 items-start justify-between gap-4 border-t border-[var(--frame-divider)] pt-4 text-sm">
+                  <div class="min-w-0">
+                    <dt class="text-xs surface-muted">{{ t('gotocc.home.featured.modalities') }}</dt>
+                    <dd class="mt-1.5 flex flex-wrap items-center gap-1">
+                      <template v-if="featured.input.length > 0">
+                        <span v-for="modality in featured.input" :key="`in-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
+                        <Icon name="arrowRight" size="xs" class="text-gray-400 dark:text-dark-500" />
+                        <span v-for="modality in featured.output" :key="`out-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
+                      </template>
+                      <span v-else class="surface-muted">—</span>
+                    </dd>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <dt class="text-xs surface-muted">{{ t('gotocc.home.featured.maxDiscount') }}</dt>
+                    <dd
+                      class="gc-num mt-1 text-lg font-semibold"
+                      :class="featured.discountOff ? 'text-emerald-600 dark:text-emerald-300' : 'surface-muted'"
+                    >
+                      {{ featured.discountOff ?? '—' }}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            </template>
+          </div>
+        </section>
+
+        <!-- 上手三步：卡片化承载，与控制台视觉秩序一致 -->
+        <section class="mt-16">
+          <div class="grid gap-4 sm:gap-5 md:grid-cols-3">
+            <article
+              v-for="step in homeSteps"
+              :key="step.key"
+              data-glow
+              class="gc-home-card flex flex-col p-6"
+            >
+              <div class="flex items-center gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-primary text-sm font-semibold text-white shadow-sm">
+                  {{ step.index }}
+                </span>
+                <h2 class="text-base font-semibold tracking-tight text-gray-950 dark:text-white">{{ step.title }}</h2>
+              </div>
+              <p class="mt-3.5 text-sm leading-6 surface-muted md:min-h-12">{{ step.description }}</p>
+
+              <!-- 示意插图：沿用柔和占位块 + 小圆角，贴合控制台暖色卡片内嵌质感 -->
+              <div class="mt-auto pt-5" aria-hidden="true">
+                <div class="gc-home-inset flex w-full flex-col gap-3 rounded-lg border p-3.5">
+                  <div class="flex items-center gap-2 text-primary-500 dark:text-primary-400">
+                    <Icon :name="step.icon" size="md" :stroke-width="1.6" class="shrink-0" />
+                    <span v-if="step.key === 'api-key'" class="home-step-sample flex h-6 min-w-0 flex-1 items-center px-2 font-mono text-xs tracking-wide">
+                      <span class="truncate">GOTOCC_API_KEY</span>
+                    </span>
+                    <template v-else>
+                      <span class="home-step-lines w-8"></span>
+                      <span class="home-step-lines w-20"></span>
+                    </template>
+                  </div>
+
+                  <div v-if="step.key === 'signup'" class="flex gap-2">
+                    <span class="home-step-sample flex h-10 w-10 items-center justify-center">
+                      <ProviderIcon brand="Google" size="20px" />
+                    </span>
+                    <span class="home-step-sample flex h-10 w-10 items-center justify-center text-gray-800 dark:text-gray-100">
+                      <GitHubMark class="h-5 w-5" />
+                    </span>
+                    <span class="home-step-sample flex h-10 w-10 items-center justify-center text-primary-500 dark:text-primary-400">
+                      <Icon name="mail" size="md" :stroke-width="1.6" />
+                    </span>
+                  </div>
+
+                  <div v-else-if="step.key === 'browse'" class="flex flex-col gap-2">
+                    <div v-for="name in ['Claude', 'GPT']" :key="name" class="home-step-sample flex h-6 items-center gap-2 px-2">
+                      <span class="w-12 shrink-0 text-xs font-medium">{{ name }}</span>
+                      <span class="home-step-bar h-1.5 min-w-0 flex-1"></span>
+                      <span class="home-step-bar h-1.5 w-10 shrink-0"></span>
+                    </div>
+                  </div>
+
+                  <div v-else class="home-step-sample flex h-6 items-center px-2 text-xs tracking-wider">
+                    ••••••••••••••••
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 底部行动召唤区 -->
+        <section class="gc-home-cta-frame mx-auto mt-16 px-6 py-10 text-center sm:px-10 sm:py-12">
+          <h2 class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">
+            {{ t('home.cta.title') }}
+          </h2>
+          <p class="mx-auto mt-3 max-w-xl text-sm leading-7 surface-muted sm:text-base">
+            {{ t('home.cta.description') }}
+          </p>
+          <div class="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <router-link
+              :to="isAuthenticated ? dashboardPath : '/login'"
+              data-vt-cta="bottom"
+              class="gc-brand-btn inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-8 py-2.5 text-sm font-semibold sm:w-auto"
+              @click="onCtaClick"
+            >
+              {{ isAuthenticated ? t('home.goToDashboard') : t('home.cta.button') }}
+              <Icon name="arrowRight" size="sm" :stroke-width="2" />
+            </router-link>
+          </div>
+        </section>
+      </main>
+
+      <!-- 底部悬浮框 -->
+      <footer class="gc-home-footer gc-floating-bar mx-auto w-full max-w-7xl px-5 py-8 sm:px-8">
+        <div class="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-8">
           <!-- Brand -->
-          <div class="col-span-2 sm:col-span-3 lg:col-auto lg:max-w-[240px] lg:shrink-0">
+          <div class="col-span-2 sm:col-span-3 lg:col-auto lg:max-w-[260px] lg:shrink-0">
             <div class="flex items-center gap-2.5">
-              <span class="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-sm">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-sm">
                 <img :src="siteLogo || '/logo.png'" alt="Logo" class="h-full w-full object-contain" />
               </span>
               <span class="text-sm font-semibold text-gray-950 dark:text-white">{{ siteName }}</span>
             </div>
-            <p class="mt-4 text-sm text-gray-500 dark:text-dark-400">
+            <p class="mt-3 text-xs surface-muted">
               &copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}
             </p>
             <p
               v-for="(line, index) in footerTextLines"
               :key="index"
-              class="mt-1 text-xs text-gray-400 dark:text-dark-500"
+              class="mt-1 text-xs surface-muted"
             >
               {{ line }}
             </p>
@@ -453,12 +545,12 @@
           <!-- Link columns -->
           <div v-for="column in footerColumns" :key="column.title" class="lg:min-w-[140px]">
             <h3 class="text-sm font-semibold text-gray-950 dark:text-white">{{ column.title }}</h3>
-            <ul class="mt-4 space-y-2.5">
+            <ul class="mt-3 space-y-2">
               <li v-for="link in column.links" :key="link.label">
                 <router-link
                   v-if="link.url.startsWith('/')"
                   :to="link.url"
-                  class="text-sm text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
+                  class="text-link text-sm surface-muted"
                 >
                   {{ link.label }}
                 </router-link>
@@ -467,7 +559,7 @@
                   :href="link.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-sm text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
+                  class="text-link text-sm surface-muted"
                 >
                   {{ link.label }}
                 </a>
@@ -475,8 +567,8 @@
             </ul>
           </div>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </div>
   </div>
 </template>
 
@@ -485,11 +577,17 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import GitHubMark from '@/components/auth/GitHubMark.vue'
-import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import GotoCCLocaleMenu from '@/components/gotocc/GotoCCLocaleMenu.vue'
+import { DocsIcon, ModelPlazaIcon, MoonIcon, SunIcon } from '@/components/gotocc/navIcons'
+import SceneBackdrop from '@/components/gotocc/motion/SceneBackdrop.vue'
+import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
+import { markHomeCtaTrigger } from '@/components/gotocc/motion/routeTransition'
+import { vGlow } from '@/components/gotocc/vGlow'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { isTokenModel, modelRate } from '@/components/gotocc/plaza/plazaPricing'
+import { useProductAppearance } from '@/composables/useProductAppearance'
 import { useTheme } from '@/composables/useTheme'
 import { getHomepageModelPlaza, getHomepageStats, type HomepageStats } from '@/api/home'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
@@ -603,7 +701,6 @@ function paidToOfficialRatio(group: ModelPlazaGroup, model: PlazaModel): number 
   return ratios.length > 0 ? Math.max(...ratios) : null
 }
 
-
 const { t, locale } = useI18n()
 
 const authStore = useAuthStore()
@@ -617,6 +714,7 @@ const siteName = computed(() => {
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
+const registrationEnabled = computed(() => appStore.cachedPublicSettings?.registration_enabled === true)
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const currentLanguage = computed(() => String(locale.value).toLowerCase().startsWith('zh') ? 'zh' : 'en')
 const numberLocale = computed(() => currentLanguage.value === 'zh' ? 'zh-CN' : 'en-US')
@@ -624,6 +722,9 @@ const homeHeroTitle = computed(() => t('home.heroTitle'))
 const homeHeroSubtitle = computed(() =>
   appStore.cachedPublicSettings?.site_subtitle || t('home.heroDescription')
 )
+
+// 自定义首页模式下不启用控制台外观令牌，保留管理员自定义页面原样。
+useProductAppearance(() => !homeContent.value)
 
 // 自定义首页支持 URL iframe 和 HTML 两种模式。
 const isHomeContentUrl = computed(() => {
@@ -649,6 +750,11 @@ const userInitial = computed(() => {
 })
 
 const currentYear = computed(() => new Date().getFullYear())
+
+// 记录访客点击的主按钮，切去登录页或控制台时从这个按钮展开。
+function onCtaClick(event: MouseEvent) {
+  markHomeCtaTrigger(event.currentTarget)
+}
 
 // 底栏:管理员配置的链接分组 + 内置"快速链接"列;附加文本按行渲染
 const footerTextLines = computed<string[]>(() => [])
@@ -682,7 +788,7 @@ const homeAnimatedStats = ref<Record<HomeStatsKey, number>>({
 })
 const homeAnimatedStatKeys = new Set<HomeStatsKey>()
 const homeStatAnimationFrames = new Map<HomeStatsKey, number>()
-const homeStatAnimationDurationMs = 3200
+const homeStatAnimationDurationMs = homeLoginMotion.stat_counter.duration_ms
 
 const providerVisualFallbacks = [
   'Google',
@@ -744,7 +850,7 @@ const homeStatAnimationTargets = computed<Record<HomeStatsKey, number | null>>((
   'today-tokens': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.today_tokens),
   'total-tokens': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.total_tokens),
   'total-users': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.total_users),
-  'supported-models': homeMarketplaceLoading.value ? null : normalizedHomeStatTarget(totalModelCount.value),
+  'supported-models': homeMarketplaceLoading.value || !showModelPlazaEntry.value ? null : normalizedHomeStatTarget(totalModelCount.value),
 }))
 
 const supportedProviders = computed<HomeProviderSummary[]>(() => {
@@ -829,8 +935,8 @@ const homeStatsCards = computed<HomeStatsCard[]>(() => [
     label: t('home.stats.totalUsers'),
     value: formatAnimatedHomeStat('total-users', homeStatAnimationTargets.value['total-users'], homeStatsLoading.value, 'number'),
     icon: 'users',
-    iconWrapClass: 'bg-violet-100 dark:bg-violet-500/15',
-    iconClass: 'text-violet-600 dark:text-violet-300',
+    iconWrapClass: 'bg-accent-100 dark:bg-accent-500/15',
+    iconClass: 'text-accent-600 dark:text-accent-300',
   },
   {
     key: 'supported-models',
@@ -964,7 +1070,7 @@ function formatAnimatedHomeStat(
     return '...'
   }
   if (target === null) {
-    return '-'
+    return '—'
   }
 
   const value = homeAnimatedStats.value[key]
@@ -1040,7 +1146,6 @@ function startHomeStatAnimation(key: HomeStatsKey, target: number) {
   const startTime = performance.now()
   const tick = (now: number) => {
     const progress = Math.min((now - startTime) / homeStatAnimationDurationMs, 1)
-    // 四次缓出配合更长时长，让计数器前段启动快，尾段明显慢下来。
     const easedProgress = 1 - Math.pow(1 - progress, 4)
     homeAnimatedStats.value = {
       ...homeAnimatedStats.value,
@@ -1150,9 +1255,11 @@ onMounted(async () => {
   }
 
   if (!homeContent.value) {
-    const requests = [fetchHomeStats()]
+    const requests: Array<Promise<void>> = [fetchHomeStats()]
     if (showModelPlazaEntry.value) {
       requests.push(fetchHomeMarketplace())
+    } else {
+      homeMarketplaceLoading.value = false
     }
     await Promise.all(requests)
   }
@@ -1169,18 +1276,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.ba-theme-shell,
-.ba-theme-backdrop {
-  background: linear-gradient(180deg, theme('colors.primary.100') 0%, theme('colors.primary.50') 40%, #ffffff 100%);
-}
-
-.dark .ba-theme-shell,
-.dark .ba-theme-backdrop {
-  background: linear-gradient(180deg, #111113 0%, #0a0a0c 100%);
-}
 .home-marketplace-icon-enter-active,
 .home-marketplace-icon-leave-active {
-  transition: opacity 220ms ease, transform 220ms ease;
+  transition: opacity 220ms var(--motion-ease-fluid), transform 220ms var(--motion-ease-fluid);
 }
 
 .home-marketplace-icon-enter-from {
@@ -1193,27 +1291,17 @@ onUnmounted(() => {
   transform: translateY(70%);
 }
 
-/* 特性卡：扁平描边，悬停或键盘聚焦只把边框加深为主色，不上浮、不加阴影；插图轻微放大。
-   结构参照 TokenRouter（LGPL-3.0）HomeView.vue。 */
-.home-feature-card {
-  transition: border-color var(--motion-fast) var(--motion-ease);
-}
-
-.home-feature-card:is(:hover, :focus-within) {
-  border-color: theme('colors.primary.300');
-}
-
-.dark .home-feature-card:is(:hover, :focus-within) {
-  border-color: theme('colors.primary.500 / 60%');
+.home-cloud-fade {
+  background: linear-gradient(to top, var(--surface-soft), transparent);
 }
 
 .home-feature-art {
-  transition: transform var(--motion-normal) var(--motion-ease);
+  transition: transform var(--motion-normal) var(--motion-ease-fluid);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .home-feature-card:hover .home-feature-art {
-    transform: scale(1.05);
+    transform: scale(1.04);
   }
 }
 
@@ -1223,7 +1311,7 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: 20;
-  border-radius: theme('borderRadius.xl');
+  border-radius: var(--surface-radius-card);
 }
 
 .home-feature-link:focus-visible {
@@ -1238,35 +1326,35 @@ onUnmounted(() => {
   box-shadow: inset 0 0 0 2px theme('colors.primary.400');
 }
 
-/* 精选模型卡的输入输出能力标签，配色按模态区分，结构参照 TokenRouter（LGPL-3.0）ModalityIcon.vue。 */
+/* 精选模型卡的输入输出能力标签，配色按模态区分。 */
 .home-modality {
   @apply inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium;
 }
 
-/* 上手三步的示意插图：浅色占位与 4px 小圆角，不用白底、描边和阴影。 */
+/* 上手三步的示意插图：浅色占位与 4px 小圆角，贴合控制台内嵌表面。 */
 .home-step-sample,
 .home-step-bar,
 .home-step-lines::before,
 .home-step-lines::after {
-  border-radius: 4px;
+  border-radius: var(--surface-radius-xs);
 }
 
 .home-step-sample {
-  background-color: theme('colors.primary.950 / 4.5%');
-  color: theme('colors.gray.950 / 70%');
+  background-color: theme('colors.primary.950 / 5%');
+  color: var(--surface-text);
 }
 
 .home-step-bar {
-  background-color: theme('colors.primary.950 / 8%');
+  background-color: theme('colors.primary.950 / 10%');
 }
 
 .dark .home-step-sample {
-  background-color: theme('colors.white / 5%');
-  color: theme('colors.white / 70%');
+  background-color: theme('colors.white / 6%');
+  color: theme('colors.white / 78%');
 }
 
 .dark .home-step-bar {
-  background-color: theme('colors.white / 8%');
+  background-color: theme('colors.white / 10%');
 }
 
 /* 占位线：上粗下细两道。 */
@@ -1294,10 +1382,10 @@ onUnmounted(() => {
 }
 
 .dark .home-step-lines::before {
-  background-color: theme('colors.white / 20%');
+  background-color: theme('colors.white / 22%');
 }
 
 .dark .home-step-lines::after {
-  background-color: theme('colors.white / 8%');
+  background-color: theme('colors.white / 10%');
 }
 </style>
