@@ -220,10 +220,53 @@
     }
   },
   "split_flap": {
-    "flip_ms": 230,
-    "char_stagger_ms": 48,
-    "card_stagger_ms": 80,
-    "initial_cycles": 2,
-    "hover_cycles": 2
+    "flip_ms": 300,
+    "char_stagger_ms": 70,
+    "card_stagger_ms": 120,
+    "initial_cycles": 4,
+    "hover_cycles": 3
+  },
+  "model_ribbon": {
+    "tilt_deg": -3,
+    "loop_seconds": 48,
+    "repeat": 2,
+    "models": [
+      {
+        "name": "Claude Opus",
+        "brand": "claude"
+      },
+      {
+        "name": "Claude Sonnet",
+        "brand": "claude"
+      },
+      {
+        "name": "GPT",
+        "brand": "openai"
+      },
+      {
+        "name": "Codex",
+        "brand": "openai"
+      },
+      {
+        "name": "Gemini Pro",
+        "brand": "gemini"
+      },
+      {
+        "name": "Gemini Flash",
+        "brand": "gemini"
+      },
+      {
+        "name": "Grok",
+        "brand": "grok"
+      },
+      {
+        "name": "DeepSeek",
+        "brand": "deepseek"
+      },
+      {
+        "name": "Claude Haiku",
+        "brand": "claude"
+      }
+    ]
   }
 }

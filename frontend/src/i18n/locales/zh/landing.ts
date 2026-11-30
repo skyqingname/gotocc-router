@@ -146,9 +146,16 @@ export default {
       description: '注册后创建一把 API Key，把常用 AI 工具接到同一个稳定入口。',
       button: '免费注册，立即体验'
     },
+    ribbon: {
+      label: '已接入的模型：Claude、GPT、Codex、Gemini、Grok、DeepSeek'
+    },
     footer: {
       allRightsReserved: '保留所有权利。',
-      quickLinks: '快速链接'
+      quickLinks: '快速链接',
+      product: '产品',
+      resources: '资源',
+      friends: '友情链接',
+      canvasSite: 'GoToCC 画布站'
     }
   },
 

@@ -146,9 +146,16 @@ export default {
       description: 'Create one API key and connect your everyday AI tools to a single reliable endpoint.',
       button: 'Sign up and try it'
     },
+    ribbon: {
+      label: 'Connected models: Claude, GPT, Codex, Gemini, Grok, DeepSeek'
+    },
     footer: {
       allRightsReserved: 'All rights reserved.',
-      quickLinks: 'Quick links'
+      quickLinks: 'Quick links',
+      product: 'Product',
+      resources: 'Resources',
+      friends: 'Friends',
+      canvasSite: 'GoToCC Canvas'
     }
   },
 

@@ -1,93 +1,75 @@
 <template>
-  <span class="gc-flap-group" :aria-label="value">
+  <span class="flap-value">
     <span class="sr-only">{{ value }}</span>
-    <span
-      v-for="(tile, idx) in tiles"
-      :key="`${idx}-${tile.isPunct ? 'p' : 'c'}`"
-      aria-hidden="true"
-      class="gc-flap-slot"
-      :class="{
-        'gc-flap-slot-punct': tile.isPunct,
-        'gc-flap-slot-wide': tile.isWide,
-      }"
-    >
-      <template v-if="tile.isPunct">
-        <span class="gc-flap-punct-char">{{ tile.current }}</span>
-      </template>
-      <template v-else>
-        <!-- 静态上半页：翻页中提前露出的目标字符 -->
-        <span class="gc-flap-half gc-flap-top">
-          <span class="gc-flap-glyph"><span hidden></span>{{ tile.animPhase ? tile.next : tile.current }}</span>
-        </span>
-        <!-- 静态下半页：翻页中等待被下半叶覆盖的旧字符 -->
-        <span class="gc-flap-half gc-flap-bottom">
-          <span class="gc-flap-glyph"><span hidden></span>{{ tile.current }}</span>
-        </span>
-        <!-- 常驻翻页叶片，靠交替动画名触发 3D 翻落，零 DOM 增删与重排 -->
-        <span
-          class="gc-flap-half gc-flap-leaf-top"
-          :class="tile.animPhase === 1 ? 'gc-flap-top-a' : tile.animPhase === 2 ? 'gc-flap-top-b' : 'gc-flap-leaf-idle'"
-        >
-          <span class="gc-flap-glyph"><span hidden></span>{{ tile.current }}</span>
-        </span>
-        <span
-          class="gc-flap-half gc-flap-leaf-bottom"
-          :class="tile.animPhase === 1 ? 'gc-flap-bot-a' : tile.animPhase === 2 ? 'gc-flap-bot-b' : 'gc-flap-leaf-idle'"
-        >
-          <span class="gc-flap-glyph"><span hidden></span>{{ tile.next }}</span>
-        </span>
-        <span class="gc-flap-seam"></span>
-      </template>
-    </span>
+    <span v-if="!digits.length" aria-hidden="true" class="flap-plain">{{ value }}</span>
+    <template v-else>
+      <!-- 翻页牌：每位数字一块石墨色翻片，中间一道合页；小数点不占翻片，单位和加号跟在后面。 -->
+      <span aria-hidden="true" class="flap-row" :style="{ '--flap-half-ms': `${halfMs}ms` }">
+        <template v-for="(tile, index) in tiles" :key="index">
+          <span v-if="tile.dot" class="flap-dot"></span>
+          <span v-else class="flap-tile">
+            <span class="flap-half flap-top"><span class="flap-glyph">{{ tile.step ? tile.next : tile.shown }}</span></span>
+            <span class="flap-half flap-bottom"><span class="flap-glyph">{{ tile.shown }}</span></span>
+            <template v-if="tile.step">
+              <span :key="`top-${tile.step}`" class="flap-half flap-leaf-top"><span class="flap-glyph">{{ tile.shown }}</span></span>
+              <span :key="`bottom-${tile.step}`" class="flap-half flap-leaf-bottom"><span class="flap-glyph">{{ tile.next }}</span></span>
+            </template>
+            <span class="flap-hinge"></span>
+          </span>
+        </template>
+      </span>
+      <span v-if="unit || plus" aria-hidden="true" class="flap-suffix">
+        <span v-if="unit" class="flap-unit">{{ unit }}</span><span v-if="plus" class="flap-plus">+</span>
+      </span>
+    </template>
   </span>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
 
-interface FlapTileState {
-  current: string
+// 首页数字卡的翻页牌：首次出现和鼠标移上卡片时，各位数字从左到右错峰往前翻几页，停在真实数值上。
+// 节奏参数在根目录 home-login-motion.json 的 split_flap。
+
+interface FlapTile {
+  dot: boolean
+  shown: string
   next: string
-  animPhase: 0 | 1 | 2
-  isPunct: boolean
-  isWide: boolean
+  target: string
+  // 每翻一页加一，作为两片翻叶的 key，让动画从头播放；0 表示静止。
+  step: number
 }
 
-const props = withDefaults(
-  defineProps<{
-    value: string
-    loading?: boolean
-    cardIndex?: number
-    triggerKey?: number
-  }>(),
-  {
-    loading: false,
-    cardIndex: 0,
-    triggerKey: 0,
-  },
-)
+const props = withDefaults(defineProps<{
+  value: string
+  loading?: boolean
+  cardIndex?: number
+  triggerKey?: number
+}>(), {
+  loading: false,
+  cardIndex: 0,
+  triggerKey: 0,
+})
 
 const cfg = homeLoginMotion.split_flap
-const DIGIT_RE = /^[0-9]$/
-const WIDE_CHAR_RE = /[\u4e00-\u9fff]/
+const halfMs = cfg.flip_ms / 2
 
-const tiles = ref<FlapTileState[]>([])
+// 「6203.9万+」拆成数字段「6203.9」、单位「万」和加号；加载中「...」和无数据「—」没有数字段，按原文显示。
+const parts = computed(() => {
+  const match = /^([0-9][0-9.]*)(.*?)(\+?)$/.exec(props.loading ? '' : props.value)
+  return match ? { digits: match[1]!, unit: match[2]!, plus: match[3] === '+' } : { digits: '', unit: '', plus: false }
+})
+const digits = computed(() => parts.value.digits)
+const unit = computed(() => parts.value.unit)
+const plus = computed(() => parts.value.plus)
+
+const tiles = ref<FlapTile[]>([])
 const timers = new Set<number>()
-let hasPlayedInitial = false
-let isBusy = false
+let flipping = false
+let played = false
 
-function isReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function clearAllTimers() {
-  timers.forEach((id) => window.clearTimeout(id))
-  timers.clear()
-  isBusy = false
-}
-
-function schedule(fn: () => void, ms: number) {
+function later(fn: () => void, ms: number) {
   const id = window.setTimeout(() => {
     timers.delete(id)
     fn()
@@ -95,206 +77,140 @@ function schedule(fn: () => void, ms: number) {
   timers.add(id)
 }
 
-function buildStaticTiles(text: string): FlapTileState[] {
-  return Array.from(text).map((ch) => ({
-    current: ch,
-    next: ch,
-    animPhase: 0,
-    isPunct: ch === '.' || ch === ',',
-    isWide: WIDE_CHAR_RE.test(ch),
-  }))
+function stopAll() {
+  timers.forEach(id => window.clearTimeout(id))
+  timers.clear()
+  flipping = false
 }
 
-function buildFlipSequence(targetChar: string, cycles: number): string[] {
-  if (DIGIT_RE.test(targetChar)) {
-    const targetDigit = Number(targetChar)
-    const seq: string[] = []
-    for (let step = cycles; step >= 0; step--) {
-      seq.push(String((targetDigit - step + 10) % 10))
-    }
-    return seq
-  }
-  if (targetChar === '+' || targetChar === '—') {
-    return ['·', targetChar]
-  }
-  return [targetChar, targetChar]
+function settle(text: string) {
+  tiles.value = Array.from(text).map(ch => ({ dot: ch === '.', shown: ch, next: ch, target: ch, step: 0 }))
 }
 
-function playCascade(text: string, cycles: number, baseDelayMs: number) {
-  clearAllTimers()
+// 目标数字往前倒推 pages 页作为起点，逐页翻到目标。
+function pagesTo(target: string, pages: number): string[] {
+  const end = Number(target)
+  return Array.from({ length: pages + 1 }, (_, i) => String((end - pages + i + 10) % 10))
+}
+
+function play(text: string, pages: number, delayMs: number) {
+  stopAll()
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    settle(text)
+    return
+  }
   const chars = Array.from(text)
-  if (!chars.length) {
+  const sequences = chars.map(ch => (ch === '.' ? [ch] : pagesTo(ch, pages)))
+  tiles.value = chars.map((ch, i) => ({ dot: ch === '.', shown: sequences[i]![0]!, next: sequences[i]![0]!, target: ch, step: 0 }))
+  flipping = true
+  let finish = delayMs
+  let digitIndex = 0
+  chars.forEach((ch, i) => {
+    if (ch === '.') return
+    const start = delayMs + digitIndex * cfg.char_stagger_ms
+    digitIndex += 1
+    sequences[i]!.slice(1).forEach((page, p) => {
+      const at = start + p * cfg.flip_ms
+      later(() => {
+        const tile = tiles.value[i]!
+        tile.next = page
+        tile.step += 1
+      }, at)
+      later(() => {
+        const tile = tiles.value[i]!
+        tile.shown = page
+        if (page === tile.target) tile.step = 0
+      }, at + cfg.flip_ms)
+      finish = Math.max(finish, at + cfg.flip_ms)
+    })
+  })
+  later(() => {
+    flipping = false
+  }, finish)
+}
+
+watch(digits, text => {
+  if (!text) {
+    stopAll()
     tiles.value = []
     return
   }
-
-  if (isReducedMotion() || props.loading || text === '...') {
-    tiles.value = buildStaticTiles(text)
+  if (played) {
+    play(text, 1, 0)
     return
   }
+  played = true
+  play(text, cfg.initial_cycles, props.cardIndex * cfg.card_stagger_ms)
+}, { immediate: true })
 
-  isBusy = true
-  const sequences = chars.map((ch) => (ch === '.' || ch === ',' ? [ch] : buildFlipSequence(ch, cycles)))
+watch(() => props.triggerKey, (next, prev) => {
+  if (next > 0 && next !== prev && !flipping && digits.value) play(digits.value, cfg.hover_cycles, 0)
+})
 
-  tiles.value = chars.map((ch, idx) => ({
-    current: sequences[idx][0] ?? ch,
-    next: ch,
-    animPhase: 0,
-    isPunct: ch === '.' || ch === ',',
-    isWide: WIDE_CHAR_RE.test(ch),
-  }))
-
-  let maxEndMs = baseDelayMs
-  const stepStride = cfg.flip_ms + 18
-
-  chars.forEach((ch, idx) => {
-    if (ch === '.' || ch === ',') return
-    const seq = sequences[idx]
-    const steps = seq.length - 1
-    if (steps <= 0) return
-
-    const charStart = baseDelayMs + idx * cfg.char_stagger_ms
-    for (let s = 0; s < steps; s++) {
-      const stepStart = charStart + s * stepStride
-      const fromChar = seq[s]
-      const toChar = seq[s + 1]
-      const nextPhase: 1 | 2 = s % 2 === 0 ? 1 : 2
-
-      schedule(() => {
-        const slot = tiles.value[idx]
-        if (!slot) return
-        slot.current = fromChar
-        slot.next = toChar
-        slot.animPhase = nextPhase
-      }, stepStart)
-
-      schedule(() => {
-        const slot = tiles.value[idx]
-        if (!slot) return
-        slot.current = toChar
-        slot.animPhase = 0
-      }, stepStart + cfg.flip_ms)
-
-      const endTime = stepStart + cfg.flip_ms
-      if (endTime > maxEndMs) maxEndMs = endTime
-    }
-  })
-
-  schedule(() => {
-    isBusy = false
-  }, maxEndMs + 24)
-}
-
-function triggerHoverFlip() {
-  if (isBusy || props.loading || !props.value || props.value === '...') return
-  playCascade(props.value, cfg.hover_cycles, 0)
-}
-
-watch(
-  [() => props.value, () => props.loading],
-  ([val, loading]) => {
-    if (loading || val === '...') {
-      clearAllTimers()
-      tiles.value = buildStaticTiles(val)
-      return
-    }
-    if (!hasPlayedInitial) {
-      hasPlayedInitial = true
-      playCascade(val, cfg.initial_cycles, props.cardIndex * cfg.card_stagger_ms)
-    } else {
-      playCascade(val, 1, 0)
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  () => props.triggerKey,
-  (next, prev) => {
-    if (next !== prev && next > 0) {
-      triggerHoverFlip()
-    }
-  },
-)
-
-defineExpose({ flip: triggerHoverFlip })
-
-onBeforeUnmount(clearAllTimers)
+onBeforeUnmount(stopAll)
 </script>
 
 <style scoped>
-.gc-flap-group {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 2.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 640px) {
-  .gc-flap-group {
-    gap: 3px;
-  }
-}
-
-.gc-flap-slot {
-  position: relative;
-  display: inline-block;
-  width: clamp(16px, 3.6vw, 24px);
-  height: clamp(27px, 5.4vw, 38px);
-  border-radius: 5px;
-  font-size: clamp(0.92rem, 2.35vw, 1.38rem);
-  font-weight: 700;
-  line-height: clamp(27px, 5.4vw, 38px);
-  letter-spacing: -0.02em;
-  perspective: 340px;
-  transform-style: preserve-3d;
-  contain: layout style;
-  box-shadow:
-    0 1px 0 0 rgb(15 23 42 / 10%),
-    0 2.5px 4px -2px rgb(15 23 42 / 16%);
-}
-
-:global(.dark) .gc-flap-slot {
-  box-shadow:
-    0 1px 0 0 rgb(0 0 0 / 55%),
-    0 3px 6px -2px rgb(0 0 0 / 52%);
-}
-
-.gc-flap-slot-wide {
-  width: clamp(20px, 4.4vw, 29px);
-  font-size: clamp(0.8rem, 2vw, 1.15rem);
-}
-
-.gc-flap-slot-punct {
-  width: clamp(6px, 1.4vw, 9px);
-  box-shadow: none;
+.flap-value {
   display: inline-flex;
   align-items: flex-end;
-  justify-content: center;
+  gap: 0.4rem;
+  --flap-w: clamp(18px, 4.3vw, 27px);
+  --flap-h: clamp(28px, 6.2vw, 40px);
+  --flap-radius: 6px;
+  /* 石墨翻片带一点靛紫，和品牌色同一调子；深色模式下边缘多一道浅线和卡片分开。 */
+  --flap-top: linear-gradient(180deg, #363345 0%, #2c2a39 100%);
+  --flap-bottom: linear-gradient(180deg, #252330 0%, #1d1c27 100%);
+  --flap-ink: #fbfaff;
+  --flap-edge: transparent;
 }
 
-.gc-flap-punct-char {
-  display: inline-block;
-  line-height: 1;
-  padding-bottom: 3px;
-  font-weight: 800;
+:global(.dark) .flap-value {
+  --flap-top: linear-gradient(180deg, #3d3a4d 0%, #333142 100%);
+  --flap-bottom: linear-gradient(180deg, #2b2938 0%, #24222f 100%);
+  --flap-edge: rgb(255 255 255 / 7%);
+}
+
+.flap-plain {
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 700;
+  line-height: var(--flap-h);
   color: var(--surface-text);
 }
 
-.gc-flap-half {
+.flap-row {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.flap-tile {
+  position: relative;
+  width: var(--flap-w);
+  height: var(--flap-h);
+  border-radius: var(--flap-radius);
+  font-size: calc(var(--flap-h) * 0.62);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--flap-ink);
+  perspective: 240px;
+  box-shadow:
+    0 0 0 1px var(--flap-edge),
+    0 1px 1.5px rgb(17 16 26 / 30%),
+    0 6px 12px -6px rgb(17 16 26 / 45%);
+}
+
+.flap-half {
   position: absolute;
   left: 0;
   right: 0;
   height: 50%;
   overflow: hidden;
-  border: 1px solid var(--surface-edge);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  color: var(--surface-text);
 }
 
-.gc-flap-glyph {
+.flap-glyph {
   position: absolute;
   left: 0;
   right: 0;
@@ -302,106 +218,146 @@ onBeforeUnmount(clearAllTimers)
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
 }
 
-.gc-flap-top,
-.gc-flap-leaf-top {
+.flap-top,
+.flap-leaf-top {
   top: 0;
-  border-bottom: none;
-  border-radius: 5px 5px 0 0;
-  background-color: var(--console-flap-top);
+  border-radius: var(--flap-radius) var(--flap-radius) 0 0;
+  background: var(--flap-top);
 }
 
-.gc-flap-top .gc-flap-glyph,
-.gc-flap-leaf-top .gc-flap-glyph {
+.flap-bottom,
+.flap-leaf-bottom {
+  bottom: 0;
+  border-radius: 0 0 var(--flap-radius) var(--flap-radius);
+  background: var(--flap-bottom);
+}
+
+.flap-top .flap-glyph,
+.flap-leaf-top .flap-glyph {
   top: 0;
 }
 
-.gc-flap-bottom,
-.gc-flap-leaf-bottom {
-  bottom: 0;
-  border-top: none;
-  border-radius: 0 0 5px 5px;
-  background-color: var(--console-flap-bottom);
-}
-
-.gc-flap-bottom .gc-flap-glyph,
-.gc-flap-leaf-bottom .gc-flap-glyph {
+.flap-bottom .flap-glyph,
+.flap-leaf-bottom .flap-glyph {
   bottom: 0;
 }
 
-/* 翻页中线折痕与微高光 */
-.gc-flap-seam {
+/* 上半页顶边一道细高光，像纸牌的边。 */
+.flap-top::before {
+  content: '';
   position: absolute;
-  left: 1px;
-  right: 1px;
-  top: 50%;
+  inset: 0 0 auto;
+  height: 1px;
+  background: rgb(255 255 255 / 10%);
+}
+
+/* 合页：一道暗缝加下方一线反光，两端各一颗小铆钉。 */
+.flap-hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5px);
   z-index: 6;
   height: 1px;
-  background: var(--console-flap-seam);
-  box-shadow: 0 1px 0 var(--console-flap-highlight);
+  background: rgb(8 8 14 / 70%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 6%);
   pointer-events: none;
 }
 
-.gc-flap-leaf-idle {
-  visibility: hidden;
-  pointer-events: none;
+.flap-hinge::before,
+.flap-hinge::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 5px;
+  border-radius: 1px;
+  background: #121119;
 }
 
-.gc-flap-leaf-top {
+.flap-hinge::before {
+  left: 0;
+}
+
+.flap-hinge::after {
+  right: 0;
+}
+
+/* 翻页：旧数字的上半页往下翻倒，接着新数字的下半页落下盖住旧的下半页；翻动时页面由亮变暗。 */
+.flap-leaf-top {
   z-index: 4;
-  transform-origin: center bottom;
-  will-change: transform;
+  transform-origin: 50% 100%;
+  animation: flap-fall var(--flap-half-ms) cubic-bezier(0.55, 0, 0.9, 0.45) forwards;
 }
 
-.gc-flap-leaf-bottom {
+.flap-leaf-bottom {
   z-index: 5;
-  transform-origin: center top;
+  transform-origin: 50% 0;
   transform: rotateX(90deg);
-  will-change: transform;
+  animation: flap-land var(--flap-half-ms) cubic-bezier(0.2, 0.7, 0.35, 1.25) var(--flap-half-ms) forwards;
 }
 
-.gc-flap-top-a {
-  animation: gc-flap-fold-top-a calc(var(--vt-flap-ms, 230ms) * 0.5) var(--vt-ease-flap-down) forwards;
+.flap-leaf-top::after,
+.flap-leaf-bottom::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.gc-flap-top-b {
-  animation: gc-flap-fold-top-b calc(var(--vt-flap-ms, 230ms) * 0.5) var(--vt-ease-flap-down) forwards;
+.flap-leaf-top::after {
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 55%));
+  opacity: 0;
+  animation: flap-shade-in var(--flap-half-ms) ease-in forwards;
 }
 
-.gc-flap-bot-a {
-  animation: gc-flap-fold-bot-a calc(var(--vt-flap-ms, 230ms) * 0.5) var(--vt-ease-flap-settle) calc(var(--vt-flap-ms, 230ms) * 0.5) forwards;
+.flap-leaf-bottom::after {
+  background: linear-gradient(180deg, rgb(0 0 0 / 45%), transparent);
+  animation: flap-shade-out var(--flap-half-ms) ease-out var(--flap-half-ms) forwards;
 }
 
-.gc-flap-bot-b {
-  animation: gc-flap-fold-bot-b calc(var(--vt-flap-ms, 230ms) * 0.5) var(--vt-ease-flap-settle) calc(var(--vt-flap-ms, 230ms) * 0.5) forwards;
+@keyframes flap-fall {
+  to { transform: rotateX(-90deg); }
 }
 
-@keyframes gc-flap-fold-top-a {
-  0% { transform: rotateX(0deg); }
-  100% { transform: rotateX(-90deg); }
+@keyframes flap-land {
+  to { transform: rotateX(0deg); }
 }
 
-@keyframes gc-flap-fold-top-b {
-  0% { transform: rotateX(0deg); }
-  100% { transform: rotateX(-90deg); }
+@keyframes flap-shade-in {
+  to { opacity: 1; }
 }
 
-@keyframes gc-flap-fold-bot-a {
-  0% { transform: rotateX(90deg); }
-  100% { transform: rotateX(0deg); }
+@keyframes flap-shade-out {
+  to { opacity: 0; }
 }
 
-@keyframes gc-flap-fold-bot-b {
-  0% { transform: rotateX(90deg); }
-  100% { transform: rotateX(0deg); }
+.flap-dot {
+  width: 5px;
+  height: 5px;
+  margin: 0 1px 3px;
+  border-radius: 1.5px;
+  background: var(--surface-text);
+  opacity: 0.75;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gc-flap-leaf-top,
-  .gc-flap-leaf-bottom {
-    animation: none !important;
-    visibility: hidden !important;
-  }
+.flap-suffix {
+  display: inline-flex;
+  align-items: baseline;
+  padding-bottom: 1px;
+  font-size: calc(var(--flap-h) * 0.5);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.flap-unit {
+  color: var(--surface-text);
+}
+
+.flap-plus {
+  @apply ml-px bg-gradient-primary bg-clip-text text-transparent;
 }
 </style>

@@ -296,178 +296,10 @@
           </article>
         </section>
 
-        <!-- 精选模型卡：清单来自产品根目录 home-featured-models.json，只渲染模型广场里实际存在的模型 -->
-        <section class="mt-16">
-          <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <router-link
-                v-if="showModelPlazaEntry"
-                to="/model-plaza"
-                class="inline-flex items-center gap-2 text-2xl font-bold tracking-tight text-gray-950 transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-300"
-              >
-                {{ t('home.providers.title') }}
-                <Icon name="chevronRight" size="md" />
-              </router-link>
-              <h2
-                v-else
-                class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white"
-              >
-                {{ t('home.providers.title') }}
-              </h2>
-              <p v-if="showModelPlazaEntry" class="mt-1.5 text-sm surface-muted">
-                {{ formatMarketplaceStat(totalModelCount) }} {{ t('home.stats.modelsStat') }}
-                ·
-                {{ formatMarketplaceStat(supportedProviders.length) }} {{ t('home.stats.providerTypes') }}
-              </p>
-              <p v-else class="mt-1.5 text-sm surface-muted">
-                {{ t('home.providers.description') }}
-              </p>
-            </div>
-            <router-link
-              v-if="showModelPlazaEntry"
-              to="/model-plaza"
-              class="text-link inline-flex shrink-0 items-center gap-1 self-start whitespace-nowrap text-sm font-medium sm:self-auto"
-            >
-              {{ t('home.viewAll') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-            <div
-              v-if="homeMarketplaceLoading"
-              class="gc-home-card px-5 py-6 text-center text-sm surface-muted sm:col-span-2 lg:col-span-4"
-            >
-              {{ t('common.loading') }}
-            </div>
-
-            <div
-              v-else-if="featuredModels.length === 0"
-              class="gc-home-card flex flex-col items-center justify-between gap-3 px-6 py-6 text-center sm:col-span-2 sm:flex-row sm:text-left lg:col-span-4"
-            >
-              <p class="text-sm surface-muted">
-                {{ homeMarketplaceError ? t('home.providers.unavailable') : modelPlazaRequiresAuth && !isAuthenticated ? t('home.providers.signInToView') : t('home.providers.empty') }}
-              </p>
-              <router-link
-                v-if="!isAuthenticated"
-                to="/login"
-                data-vt-cta="models-login"
-                class="text-link inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium"
-                @click="onCtaClick"
-              >
-                {{ t('home.login') }}
-                <Icon name="arrowRight" size="xs" />
-              </router-link>
-            </div>
-
-            <template v-else>
-              <article
-                v-for="featured in featuredModels"
-                :key="featured.name"
-                data-glow
-                class="gc-home-card gc-home-card-lift flex flex-col p-5"
-              >
-                <div class="flex items-start gap-3.5">
-                  <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--surface-edge)] bg-[var(--surface-soft)] shadow-sm">
-                    <ModelIcon :model="featured.name" size="28px" />
-                  </span>
-                  <div class="min-w-0 flex-1">
-                    <h3 class="truncate text-base font-semibold text-gray-950 dark:text-white" :title="featured.name">
-                      {{ featured.displayName }}
-                    </h3>
-                    <p class="truncate text-xs surface-muted">
-                      {{ t('gotocc.home.featured.byAuthor', { author: featured.author }) }}
-                    </p>
-                  </div>
-                </div>
-                <dl class="mt-5 flex flex-1 items-start justify-between gap-4 border-t border-[var(--frame-divider)] pt-4 text-sm">
-                  <div class="min-w-0">
-                    <dt class="text-xs surface-muted">{{ t('gotocc.home.featured.modalities') }}</dt>
-                    <dd class="mt-1.5 flex flex-wrap items-center gap-1">
-                      <template v-if="featured.input.length > 0">
-                        <span v-for="modality in featured.input" :key="`in-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
-                        <Icon name="arrowRight" size="xs" class="text-gray-400 dark:text-dark-500" />
-                        <span v-for="modality in featured.output" :key="`out-${modality}`" class="home-modality" :class="MODALITY_CLASSES[modality]">{{ modalityLabel(modality) }}</span>
-                      </template>
-                      <span v-else class="surface-muted">—</span>
-                    </dd>
-                  </div>
-                  <div class="shrink-0 text-right">
-                    <dt class="text-xs surface-muted">{{ t('gotocc.home.featured.maxDiscount') }}</dt>
-                    <dd
-                      class="gc-num mt-1 text-lg font-semibold"
-                      :class="featured.discountOff ? 'text-emerald-600 dark:text-emerald-300' : 'surface-muted'"
-                    >
-                      {{ featured.discountOff ?? '—' }}
-                    </dd>
-                  </div>
-                </dl>
-              </article>
-            </template>
-          </div>
-        </section>
-
-        <!-- 上手三步：卡片化承载，与控制台视觉秩序一致 -->
-        <section class="mt-16">
-          <div class="grid gap-4 sm:gap-5 md:grid-cols-3">
-            <article
-              v-for="(step, idx) in homeSteps"
-              :key="step.key"
-              data-glow
-              data-reveal
-              :style="{ '--gc-reveal-delay': `${idx * cardStaggerMs}ms` }"
-              class="gc-reveal gc-home-card gc-home-card-lift flex flex-col p-6"
-            >
-              <div class="flex items-center gap-3">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-primary text-sm font-semibold text-white shadow-sm">
-                  {{ step.index }}
-                </span>
-                <h2 class="text-base font-semibold tracking-tight text-gray-950 dark:text-white">{{ step.title }}</h2>
-              </div>
-              <p class="mt-3.5 text-sm leading-6 surface-muted md:min-h-12">{{ step.description }}</p>
-
-              <!-- 示意插图：沿用柔和占位块 + 小圆角，贴合控制台暖色卡片内嵌质感 -->
-              <div class="mt-auto pt-5" aria-hidden="true">
-                <div class="gc-home-inset flex w-full flex-col gap-3 rounded-lg border p-3.5">
-                  <div class="flex items-center gap-2 text-primary-500 dark:text-primary-400">
-                    <Icon :name="step.icon" size="md" :stroke-width="1.6" class="shrink-0" />
-                    <span v-if="step.key === 'api-key'" class="home-step-sample flex h-6 min-w-0 flex-1 items-center px-2 font-mono text-xs tracking-wide">
-                      <span class="truncate">GOTOCC_API_KEY</span>
-                    </span>
-                    <template v-else>
-                      <span class="home-step-lines w-8"></span>
-                      <span class="home-step-lines w-20"></span>
-                    </template>
-                  </div>
-
-                  <div v-if="step.key === 'signup'" class="flex gap-2">
-                    <span class="home-step-sample flex h-10 w-10 items-center justify-center">
-                      <ProviderIcon brand="Google" size="20px" />
-                    </span>
-                    <span class="home-step-sample flex h-10 w-10 items-center justify-center text-gray-800 dark:text-gray-100">
-                      <GitHubMark class="h-5 w-5" />
-                    </span>
-                    <span class="home-step-sample flex h-10 w-10 items-center justify-center text-primary-500 dark:text-primary-400">
-                      <Icon name="mail" size="md" :stroke-width="1.6" />
-                    </span>
-                  </div>
-
-                  <div v-else-if="step.key === 'browse'" class="flex flex-col gap-2">
-                    <div v-for="name in ['Claude', 'GPT']" :key="name" class="home-step-sample flex h-6 items-center gap-2 px-2">
-                      <span class="w-12 shrink-0 text-xs font-medium">{{ name }}</span>
-                      <span class="home-step-bar h-1.5 min-w-0 flex-1"></span>
-                      <span class="home-step-bar h-1.5 w-10 shrink-0"></span>
-                    </div>
-                  </div>
-
-                  <div v-else class="home-step-sample flex h-6 items-center px-2 text-xs tracking-wider">
-                    ••••••••••••••••
-                  </div>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
+        <!-- 模型环带：斜贴的长带上滚动各家模型的图标和名字，横跨整张纸面 -->
+        <div class="-mx-4 mt-10 sm:-mx-8 lg:-mx-12">
+          <ModelRibbon />
+        </div>
 
         <!-- 底部行动召唤区 -->
         <section data-reveal class="gc-reveal gc-home-cta-frame mx-auto mt-16 px-6 py-10 text-center sm:px-10 sm:py-12">
@@ -548,7 +380,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
-import GitHubMark from '@/components/auth/GitHubMark.vue'
 import GotoCCLocaleMenu from '@/components/gotocc/GotoCCLocaleMenu.vue'
 import { DocsIcon, ModelPlazaIcon, MoonIcon, SunIcon } from '@/components/gotocc/navIcons'
 import SceneBackdrop from '@/components/gotocc/motion/SceneBackdrop.vue'
@@ -559,29 +390,27 @@ import FeatureOrbitArt from '@/components/gotocc/home/FeatureOrbitArt.vue'
 import FeatureRoutingArt from '@/components/gotocc/home/FeatureRoutingArt.vue'
 import FeatureBillingArt from '@/components/gotocc/home/FeatureBillingArt.vue'
 import FeatureProtocolArt from '@/components/gotocc/home/FeatureProtocolArt.vue'
+import ModelRibbon from '@/components/gotocc/home/ModelRibbon.vue'
 import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
 import { markHomeCtaTrigger } from '@/components/gotocc/motion/routeTransition'
 import { vGlow } from '@/components/gotocc/vGlow'
-import ModelIcon from '@/components/common/ModelIcon.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { isTokenModel, modelRate } from '@/components/gotocc/plaza/plazaPricing'
 import { useProductAppearance } from '@/composables/useProductAppearance'
 import { useTheme } from '@/composables/useTheme'
 import { getHomepageModelPlaza, getHomepageStats, type HomepageStats } from '@/api/home'
-import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { sanitizeUrl } from '@/utils/url'
+import navigationLinks from '../../../navigation-links.json'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import {
   providerBrandDisplayName,
   providerBrandFilterKey,
   resolveProviderBrandKey,
 } from '@/utils/providerBrand'
-import featuredConfig from '../../../home-featured-models.json'
 
 type HomeStatsKey = 'today-tokens' | 'total-tokens' | 'total-users' | 'supported-models'
 type HomeStatsIcon = 'bolt' | 'database' | 'users' | 'grid'
-type HomeStepIcon = 'userPlus' | 'grid' | 'key'
 type HomeStatFormat = 'compact' | 'number'
 
 interface HomeProviderCategory {
@@ -595,17 +424,6 @@ interface HomeProviderSummary extends HomeProviderCategory {
   firstIndex: number
 }
 
-// 首页精选模型卡：模型名与开发者署名来自参数文件，显示名、输入输出能力与折扣来自模型广场接口。
-interface HomeFeaturedModel {
-  name: string
-  displayName: string
-  author: string
-  input: string[]
-  output: string[]
-  // 相对官方价省下的比例，已按界面语言格式化；没有折扣或无法比较时为 null。
-  discountOff: string | null
-}
-
 interface HomeStatsCard {
   key: HomeStatsKey
   label: string
@@ -614,14 +432,6 @@ interface HomeStatsCard {
   icon: HomeStatsIcon
   iconWrapClass: string
   iconClass: string
-}
-
-interface HomeStep {
-  key: string
-  index: number
-  title: string
-  description: string
-  icon: HomeStepIcon
 }
 
 interface HomeMarketplaceModel {
@@ -647,30 +457,6 @@ function adaptPlazaGroup(group: ModelPlazaGroup): HomeMarketplaceGroup {
     sort_order: group.id,
     models: group.models.map((model) => ({ id: model.name, display_name: model.name })),
   }
-}
-
-// 输入输出能力标签配色，类名写成完整字符串，保证 Tailwind 能扫描到。
-const MODALITY_CLASSES: Record<string, string> = {
-  text: 'bg-blue-500/10 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300',
-  image: 'bg-green-500/10 text-green-600 dark:bg-green-400/10 dark:text-green-300',
-  audio: 'bg-amber-500/10 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300',
-  video: 'bg-rose-500/10 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300',
-  pdf: 'bg-violet-500/10 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300',
-}
-
-// 实付价与官方价之比，口径同模型广场卡片和计费：实付 = 渠道单价 × 该分组对这个模型的生效倍率（含用户专属倍率），
-// 取标准时段的基础档。输入、输出各算一次取较大者，表示两项都至少便宜这么多。非 token 计费或缺官方价时无法比较。
-function paidToOfficialRatio(group: ModelPlazaGroup, model: PlazaModel): number | null {
-  const pricing = model.pricing
-  const official = model.official_pricing
-  if (!isTokenModel(model) || !pricing || !official) return null
-  const rate = modelRate(group, model)
-  const ratios = (['input_price', 'output_price'] as const).flatMap((field) => {
-    const paid = pricing[field]
-    const reference = official[field]
-    return paid != null && reference ? [(paid * rate) / reference] : []
-  })
-  return ratios.length > 0 ? Math.max(...ratios) : null
 }
 
 const { t, locale } = useI18n()
@@ -727,19 +513,35 @@ function onCtaClick(event: MouseEvent) {
   markHomeCtaTrigger(event.currentTarget)
 }
 
-// 底栏:管理员配置的链接分组 + 内置"快速链接"列;附加文本按行渲染
+// 底栏：产品、资源、友情链接三列；附加文本按行渲染
 const footerTextLines = computed<string[]>(() => [])
 
+const isCustomerSite = computed(() => appStore.cachedPublicSettings?.reseller_invitation_required === true)
+const legalDocuments = computed(() =>
+  appStore.cachedPublicSettings?.login_agreement_enabled ? appStore.cachedPublicSettings?.login_agreement_documents ?? [] : [],
+)
+
 const footerColumns = computed(() => {
-  const quickLinks: Array<{ label: string; url: string }> = []
+  const product: Array<{ label: string; url: string }> = []
   if (showModelPlazaEntry.value) {
-    quickLinks.push({ label: t('home.nav.models'), url: '/model-plaza' })
+    product.push({ label: t('home.nav.models'), url: '/model-plaza' })
   }
-  quickLinks.push({ label: t('keyUsage.title'), url: '/key-usage' })
+  product.push({ label: isAuthenticated.value ? t('home.goToDashboard') : t('home.login'), url: isAuthenticated.value ? dashboardPath.value : '/login' })
+  product.push({ label: t('keyUsage.title'), url: '/key-usage' })
+
+  const resources: Array<{ label: string; url: string }> = []
   if (docUrl.value) {
-    quickLinks.push({ label: t('home.docs'), url: docUrl.value })
+    resources.push({ label: t('home.docs'), url: docUrl.value })
   }
-  return [{ title: t('home.footer.quickLinks'), links: quickLinks }]
+  legalDocuments.value.forEach(doc => resources.push({ label: doc.title, url: `/legal/${doc.id}` }))
+
+  const friends = isCustomerSite.value ? [] : [{ label: t('home.footer.canvasSite'), url: navigationLinks.canvas_url }]
+
+  return [
+    { title: t('home.footer.product'), links: product },
+    { title: t('home.footer.resources'), links: resources },
+    { title: t('home.footer.friends'), links: friends },
+  ].filter(column => column.links.length > 0)
 })
 
 const plazaGroups = ref<ModelPlazaGroup[]>([])
@@ -834,23 +636,6 @@ const supportedProviders = computed<HomeProviderSummary[]>(() => {
   })
 })
 
-// 精选模型按参数文件顺序排列；模型广场里没有的模型不出卡片。同一模型在多个分组出现时，折扣取当前访客能用的分组中最大的一个。
-const featuredModels = computed<HomeFeaturedModel[]>(() => featuredConfig.models.flatMap(({ model: name, author }) => {
-  const offers = plazaGroups.value.flatMap((group) => group.models.filter((model) => model.name === name).map((model) => ({ group, model })))
-  if (offers.length === 0) return []
-  const info = offers[0].model.info
-  const ratios = offers.map(({ group, model }) => paidToOfficialRatio(group, model)).filter((ratio): ratio is number => ratio !== null)
-  const best = ratios.length > 0 ? Math.min(...ratios) : null
-  return [{
-    name,
-    displayName: info?.display_name || name,
-    author,
-    input: info?.input_modalities ?? [],
-    output: info?.output_modalities ?? [],
-    discountOff: best !== null && best < 1 ? formatDiscountOff(1 - best) : null,
-  }]
-}))
-
 const homeStatsCards = computed<HomeStatsCard[]>(() => [
   {
     key: 'today-tokens',
@@ -900,30 +685,6 @@ const homeMarketplaceButtonBrand = computed(() => {
   return brands[homeMarketplaceButtonIconIndex.value % brands.length]
 })
 
-const homeSteps = computed<HomeStep[]>(() => [
-  {
-    key: 'signup',
-    index: 1,
-    title: t('home.steps.signup.title'),
-    description: t('home.steps.signup.description'),
-    icon: 'userPlus',
-  },
-  {
-    key: 'browse',
-    index: 2,
-    title: t('home.steps.browse.title'),
-    description: t('home.steps.browse.description'),
-    icon: 'grid',
-  },
-  {
-    key: 'api-key',
-    index: 3,
-    title: t('home.steps.apiKey.title'),
-    description: t('home.steps.apiKey.description'),
-    icon: 'key',
-  },
-])
-
 function homeProviderCategory(group: HomeMarketplaceGroup): HomeProviderCategory {
   const brandSource = group.display_brand?.trim() || group.name.trim()
   const brandKey = resolveProviderBrandKey(brandSource)
@@ -971,12 +732,6 @@ function homeProviderPriority(key: string): number {
   return index === -1 ? priorities.length : index
 }
 
-function formatDiscountOff(value: number): string {
-  return new Intl.NumberFormat(numberLocale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value)
-}
-
-const modalityLabel = (modality: string) => t(`gotocc.plaza.modalities.${modality}`)
-
 function formatHomeStatValue(
   target: number | null,
   loading: boolean,
@@ -990,13 +745,6 @@ function formatHomeStatValue(
   }
   const formatted = format === 'compact' ? formatCompactNumber(target) : formatWholeNumber(target)
   return `${formatted}+`
-}
-
-function formatMarketplaceStat(value: number): string {
-  if (homeMarketplaceLoading.value) {
-    return '...'
-  }
-  return new Intl.NumberFormat(numberLocale.value).format(value)
 }
 
 function formatCompactNumber(target: number): string {
@@ -1176,65 +924,4 @@ onUnmounted(() => {
 }
 
 /* 精选模型卡的输入输出能力标签，配色按模态区分。 */
-.home-modality {
-  @apply inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium;
-}
-
-/* 上手三步的示意插图：浅色占位与 4px 小圆角，贴合控制台内嵌表面。 */
-.home-step-sample,
-.home-step-bar,
-.home-step-lines::before,
-.home-step-lines::after {
-  border-radius: var(--surface-radius-xs);
-}
-
-.home-step-sample {
-  background-color: theme('colors.primary.950 / 5%');
-  color: var(--surface-text);
-}
-
-.home-step-bar {
-  background-color: theme('colors.primary.950 / 10%');
-}
-
-.dark .home-step-sample {
-  background-color: theme('colors.white / 6%');
-  color: theme('colors.white / 78%');
-}
-
-.dark .home-step-bar {
-  background-color: theme('colors.white / 10%');
-}
-
-/* 占位线：上粗下细两道。 */
-.home-step-lines {
-  display: flex;
-  height: 1rem;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
-
-.home-step-lines::before,
-.home-step-lines::after {
-  content: '';
-}
-
-.home-step-lines::before {
-  height: 4px;
-  background-color: theme('colors.primary.950 / 18%');
-}
-
-.home-step-lines::after {
-  height: 2px;
-  background-color: theme('colors.primary.950 / 8%');
-}
-
-.dark .home-step-lines::before {
-  background-color: theme('colors.white / 22%');
-}
-
-.dark .home-step-lines::after {
-  background-color: theme('colors.white / 10%');
-}
 </style>
