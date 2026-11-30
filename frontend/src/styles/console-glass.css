@@ -18,7 +18,6 @@
   --motion-row-stagger: 22ms;
   --motion-flow: 1600ms;
   --motion-shimmer: 1400ms;
-  --reveal-blur: 2px;
   --reveal-shift: 6px;
   --row-shift: 4px;
   /* 统一缓动：弹层、菜单、分段控件都换成同一条曲线。 */
@@ -333,11 +332,11 @@
   .console-save-bar { right: max(var(--frame-gap), env(safe-area-inset-right)); bottom: max(var(--frame-gap), env(safe-area-inset-bottom)); }
 }
 
-/* ============ 内容切换：模糊上浮 ============
-   以内容为 key 重新挂载即播放：标题、代码块、地址换了都用它。 */
+/* ============ 内容切换：淡入上浮 ============
+   以内容为 key 重新挂载即播放：标题、代码块、地址换了都用它。只动透明度和位移（不加模糊），由合成器播放。 */
 .gc-reveal { animation: gc-reveal var(--motion-reveal) var(--motion-ease-fluid) both; }
 @keyframes gc-reveal {
-  from { opacity: 0; filter: blur(var(--reveal-blur)); transform: translateY(var(--reveal-shift)); }
+  from { opacity: 0; transform: translateY(var(--reveal-shift)); }
 }
 
 /* ============ 高度折叠 ============
@@ -368,16 +367,23 @@
 
 /* ============ 骨架闪光 ============ */
 .gc-skeleton {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--surface-radius-xs);
   background-color: var(--skeleton-base);
+}
+/* 闪光是一条和骨架块等宽的渐变，从左外侧横移到右外侧，只动 transform。 */
+.gc-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(90deg, transparent 0%, var(--skeleton-sheen) 50%, transparent 100%);
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
+  transform: translateX(-100%);
   animation: gc-shimmer var(--motion-shimmer) linear infinite;
 }
 @keyframes gc-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 /* 数字统一等宽，金额与计数对齐不跳动。 */
@@ -399,7 +405,6 @@
     --motion-collapse: 1ms;
     --motion-row: 1ms;
     --motion-row-stagger: 0ms;
-    --reveal-blur: 0px;
     --reveal-shift: 0px;
     --row-shift: 0px;
     --tip-shift: 0px;
@@ -413,7 +418,7 @@
     --row-arrow-nudge: 0px;
   }
   .console-flow { display: none; }
-  .gc-skeleton { animation: none; }
+  .gc-skeleton::after { animation: none; }
   .console-aurora-drift { transition: none; transform: none; }
   .console-aurora-drift > i { animation: none; }
 }
