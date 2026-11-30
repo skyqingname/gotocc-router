@@ -132,6 +132,10 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		GlobalIPAccessControlEnabled: settings.GlobalIPAccessControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+
+		PaymentRedeemPurchaseEnabled: settings.PaymentRedeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     settings.PaymentRedeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    settings.PaymentRedeemPurchaseMode,
 	})
 }
 

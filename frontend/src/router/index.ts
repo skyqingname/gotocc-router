@@ -398,12 +398,8 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'profile.description'
     }
   },
-  {
-    path: '/purchase/redeem-shop',
-    name: 'RedeemShop',
-    component: () => import('@/views/user/RedeemShopView.vue'),
-    meta: { requiresAuth: true, requiresPayment: true, titleKey: 'featureExtensions.purchaseTitle' }
-  },
+  // 兑换码购买并入「充值与订阅」的小铺充值选项卡。
+  { path: '/purchase/redeem-shop', redirect: { path: '/wallet', query: { tab: 'shop' } } },
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',

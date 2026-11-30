@@ -233,6 +233,9 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyBackendModeEnabled,
 		SettingPaymentEnabled,
 		SettingBalancePayDisabled,
+		SettingPaymentRedeemPurchaseEnabled,
+		SettingPaymentRedeemPurchaseURL,
+		SettingPaymentRedeemPurchaseMode,
 		SettingKeyOIDCConnectEnabled,
 		SettingKeyOIDCConnectProviderName,
 		SettingKeyGitHubOAuthEnabled,
@@ -318,6 +321,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	if v, err := strconv.ParseFloat(settings[SettingKeyBalanceLowNotifyThreshold], 64); err == nil && v >= 0 {
 		balanceLowNotifyThreshold = v
 	}
+
+	redeemPurchaseEnabled, redeemPurchaseURL, redeemPurchaseMode := publicRedeemPurchase(settings)
 
 	return applyResellerSitePublicSettings(ctx, &PublicSettings{
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
@@ -405,6 +410,10 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		GlobalIPAccessControlEnabled: settings[SettingKeyGlobalIPAccessControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+
+		PaymentRedeemPurchaseEnabled: redeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     redeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    redeemPurchaseMode,
 	})
 }
 
@@ -693,6 +702,11 @@ type PublicSettingsInjectionPayload struct {
 	RiskControlEnabled            bool   `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool   `json:"allow_user_view_error_requests"`
 	GlobalIPAccessControlEnabled  bool   `json:"global_ip_access_control_enabled"`
+
+	// 兑换码购买：充值与订阅的「小铺充值」选项卡，只看它自己的开关，与在线支付开关无关
+	PaymentRedeemPurchaseEnabled bool   `json:"payment_redeem_purchase_enabled"`
+	PaymentRedeemPurchaseURL     string `json:"payment_redeem_purchase_url"`
+	PaymentRedeemPurchaseMode    string `json:"payment_redeem_purchase_mode"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -785,6 +799,10 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		GlobalIPAccessControlEnabled:         settings.GlobalIPAccessControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+
+		PaymentRedeemPurchaseEnabled: settings.PaymentRedeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     settings.PaymentRedeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    settings.PaymentRedeemPurchaseMode,
 	}, nil
 }
 
@@ -864,12 +882,13 @@ func (s *SettingService) GetFrameSrcOrigins(ctx context.Context) ([]string, erro
 		addOrigin(settings.PurchaseSubscriptionURL)
 	}
 
-	vals, err := s.settingRepo.GetMultiple(ctx, []string{SettingPaymentEnabled, SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode})
+	// 兑换码购买内嵌时放行小铺地址，与在线支付开关无关。
+	vals, err := s.settingRepo.GetMultiple(ctx, []string{SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode})
 	if err != nil {
 		return nil, err
 	}
-	if vals[SettingPaymentEnabled] == "true" && vals[SettingPaymentRedeemPurchaseEnabled] == "true" && vals[SettingPaymentRedeemPurchaseMode] == "iframe" && ValidateRedeemPurchase(true, vals[SettingPaymentRedeemPurchaseURL], "iframe") == nil {
-		addOrigin(vals[SettingPaymentRedeemPurchaseURL])
+	if enabled, rawURL, mode := publicRedeemPurchase(vals); enabled && mode == "iframe" {
+		addOrigin(rawURL)
 	}
 
 	// all custom menu items (including admin-only, since CSP must allow all iframes)

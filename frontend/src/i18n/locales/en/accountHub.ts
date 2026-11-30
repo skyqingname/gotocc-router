@@ -7,18 +7,26 @@ export default {
     leadPayment: 'Online top-ups arrive instantly. Track plan usage under Subscriptions and every payment under Orders.',
     leadRedeem: 'Online payment is not available yet. Top up with a redeem code; active subscriptions are listed here too.',
     tabs: {
+      shop: 'Shop',
       recharge: 'Top up',
       subscription: 'Subscriptions',
       orders: 'Orders',
       redeem: 'Redeem',
     },
     tips: {
+      shop: 'Buy redeem codes in the shop, then add them to your balance under Redeem',
       recharge: 'Pay online to add balance you can use right away',
       subscription: 'See active plans and their usage, or buy a new plan',
       orders: 'Top-up and plan payments; cancel or request a refund here',
       redeem: 'Enter a redeem code to add balance',
       frozen: '{amount} is held by running tasks and settles at actual usage',
       subscriptionCount: 'Includes active and expired subscriptions',
+    },
+    shop: {
+      embedLead: 'After buying a redeem code in the shop, add it to your balance on the Redeem tab.',
+      openNewTab: 'Open in new window',
+      cardLead: 'The shop opens in a new window. After buying a redeem code, come back to the Redeem tab to add it to your balance.',
+      open: 'Open shop',
     },
     subscription: {
       emptyBuy: 'Pick a plan below to get started.',

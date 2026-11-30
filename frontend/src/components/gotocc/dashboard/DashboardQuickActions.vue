@@ -51,7 +51,7 @@ const styles = computed<Record<string, ActionStyle>>(() => ({
   usage: { icon: 'chart', title: t('dashboard.viewUsage'), description: t('dashboard.checkDetailedLogs'), iconClass: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300', arrowClass: 'group-hover:text-emerald-500 dark:group-hover:text-emerald-400' },
   checkin: { icon: 'calendar', description: t('dashboardFocus.quick.checkin'), iconClass: 'bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300', arrowClass: 'group-hover:text-sky-500 dark:group-hover:text-sky-400' },
   credits: { icon: 'gift', description: t('consoleTips.nav.credits'), iconClass: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', arrowClass: 'group-hover:text-amber-500 dark:group-hover:text-amber-400' },
-  // 去充值：开着在线支付进充值选项卡，关着进兑换。
+  // 去充值：落在充值与订阅排第一的选项卡（有小铺充值就是小铺）。
   wallet: { icon: 'creditCard', description: t('dashboardFocus.quick.wallet'), to: rechargePath(appStore.cachedPublicSettings), iconClass: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', arrowClass: 'group-hover:text-amber-500 dark:group-hover:text-amber-400' },
   reseller: { icon: 'userPlus', description: t('dashboardFocus.quick.reseller'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },
   affiliate: { icon: 'userPlus', description: t('dashboardFocus.quick.affiliate'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },

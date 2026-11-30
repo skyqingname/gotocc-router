@@ -22,5 +22,8 @@ func applyResellerSitePublicSettings(ctx context.Context, settings *PublicSettin
 	settings.CustomMenuItems = resellersite.Rewrite(ctx, settings.CustomMenuItems)
 	settings.CustomEndpoints = "[]"
 	settings.BalanceLowNotifyRechargeURL = resellersite.Rewrite(ctx, settings.BalanceLowNotifyRechargeURL)
+	// 客户只向站长付款，看不到主站小铺。
+	settings.PaymentRedeemPurchaseEnabled = false
+	settings.PaymentRedeemPurchaseURL = ""
 	return settings, nil
 }

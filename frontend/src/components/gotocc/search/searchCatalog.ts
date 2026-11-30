@@ -246,7 +246,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
           ]
         : []),
       ...(visible.has('/keys') ? [action('create-key', texts((code) => t('dashboard.createApiKey', {}, { locale: code })), 'key', () => router.push('/keys'))] : []),
-      // 前往充值：与余额提醒、仪表盘一样落到「去充值」的选项卡（开着在线支付是充值，关着是兑换）。
+      // 前往充值：与余额提醒、仪表盘一样落到「去充值」的选项卡（充值与订阅排第一的那个）。
       ...(visible.has('/wallet')
         ? [action('wallet', texts((code) => t('gotocc.search.actions.goTo', { page: t('nav.wallet', {}, { locale: code }) }, { locale: code })), 'creditCard', () => router.push(userNav.to(rechargePath(appStore.cachedPublicSettings))))]
         : []),

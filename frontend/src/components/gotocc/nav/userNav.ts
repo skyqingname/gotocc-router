@@ -97,6 +97,7 @@ export function useUserNav() {
             tip: t('consoleTips.nav.wallet'),
             hideInSimpleMode: true,
             tabs: [
+              page({ key: 'wallet-shop', path: '/wallet?tab=shop', titleKey: 'walletCenter.tabs.shop', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.shop'), when: walletTab('shop') }),
               page({ key: 'wallet-recharge', path: '/wallet?tab=recharge', titleKey: 'nav.recharge', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.recharge'), when: walletTab('recharge') }),
               page({ key: 'wallet-subscription', path: '/wallet?tab=subscription', titleKey: 'nav.mySubscriptions', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.subscription'), when: walletTab('subscription') }),
               page({ key: 'wallet-orders', path: '/wallet?tab=orders', titleKey: 'nav.myOrders', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.orders'), when: walletTab('orders') }),

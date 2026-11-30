@@ -7,18 +7,26 @@ export default {
     leadPayment: '在线充值即时到账；买过的套餐在「订阅」里看用量，所有付款记录在「订单」。',
     leadRedeem: '在线支付暂未开放，可以用兑换码给余额充值；生效中的订阅也在这里看。',
     tabs: {
+      shop: '小铺充值',
       recharge: '充值',
       subscription: '订阅',
       orders: '订单',
       redeem: '兑换',
     },
     tips: {
+      shop: '在小铺买兑换码，买到后在「兑换」里充进余额',
       recharge: '在线支付给余额充值，到账后马上能用',
       subscription: '看生效中的套餐和用量，也可以买新套餐',
       orders: '充值和购买订阅的付款记录，可以取消或申请退款',
       redeem: '输入兑换码给余额充值',
       frozen: '进行中的任务暂扣 {amount}，结束后按实际用量结算',
       subscriptionCount: '生效中和已过期的订阅都算在内',
+    },
+    shop: {
+      embedLead: '在小铺买到兑换码后，到「兑换」选项卡充进余额。',
+      openNewTab: '新窗口打开',
+      cardLead: '小铺在新窗口打开；买到兑换码后回到「兑换」选项卡充进余额。',
+      open: '打开小铺',
     },
     subscription: {
       emptyBuy: '在下方选一个套餐开通。',

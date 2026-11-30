@@ -450,6 +450,11 @@ type PublicSettings struct {
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// 兑换码购买：充值与订阅的「小铺充值」选项卡，只看它自己的开关，与在线支付开关无关
+	PaymentRedeemPurchaseEnabled bool   `json:"payment_redeem_purchase_enabled"`
+	PaymentRedeemPurchaseURL     string `json:"payment_redeem_purchase_url"`
+	PaymentRedeemPurchaseMode    string `json:"payment_redeem_purchase_mode"`
 }
 
 type LoginAgreementDocument struct {

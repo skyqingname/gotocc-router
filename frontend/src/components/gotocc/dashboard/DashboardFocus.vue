@@ -36,8 +36,8 @@
           <RouterLink to="/credits" class="btn btn-primary btn-sm">{{ t('dashboardFocus.balance.credits') }}</RouterLink>
         </template>
         <template v-else>
-          <RouterLink v-if="rechargeAvailable" to="/wallet?tab=recharge" class="btn btn-primary btn-sm" :data-tip="t('dashboardFocus.balance.rechargeTip')">{{ t('dashboardFocus.balance.recharge') }}</RouterLink>
-          <RouterLink to="/wallet?tab=redeem" class="btn btn-sm" :class="rechargeAvailable ? 'btn-secondary' : 'btn-primary'" :data-tip="t('dashboardFocus.balance.redeemTip')">{{ t('dashboardFocus.balance.redeem') }}</RouterLink>
+          <RouterLink v-if="topUpTab" :to="`/wallet?tab=${topUpTab}`" class="btn btn-primary btn-sm" :data-tip="t(topUpTab === 'shop' ? 'walletCenter.tips.shop' : 'dashboardFocus.balance.rechargeTip')">{{ t('dashboardFocus.balance.recharge') }}</RouterLink>
+          <RouterLink to="/wallet?tab=redeem" class="btn btn-sm" :class="topUpTab ? 'btn-secondary' : 'btn-primary'" :data-tip="t('dashboardFocus.balance.redeemTip')">{{ t('dashboardFocus.balance.redeem') }}</RouterLink>
         </template>
       </div>
     </section>
@@ -139,7 +139,8 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 const supportMode = computed(() => adminSupportContext.value !== null)
 const isCustomer = computed(() => !!view.user?.reseller_customer)
-const rechargeAvailable = computed(() => walletTabs(appStore.cachedPublicSettings).includes('recharge'))
+// 余额卡的「充值」：充值与订阅里排在前面的小铺充值或在线充值，都没有时只留兑换。
+const topUpTab = computed(() => walletTabs(appStore.cachedPublicSettings).find(tab => tab === 'shop' || tab === 'recharge'))
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
 
 const balance = computed(() => Number(view.user?.balance ?? 0))

@@ -41,5 +41,7 @@
   "frontend/src/components/user/dashboard/UserDashboardStats.vue",
   "frontend/src/components/keys/EndpointPopover.vue",
   "frontend/src/api/channelMonitor.ts",
-  "frontend/src/utils/availableChannelCatalogCache.ts"
+  "frontend/src/utils/availableChannelCatalogCache.ts",
+  "frontend/src/views/user/RedeemShopView.vue",
+  "frontend/src/views/user/__tests__/RedeemShopView.spec.ts"
 ]

@@ -1,7 +1,7 @@
 <template>
   <AppLayout appearance="user" workspace>
     <div class="workspace-page wallet-page">
-      <!-- 顶部：可用余额和四个选项卡。选项卡记在地址栏 ?tab=，刷新、分享、支付回跳都回到同一处。 -->
+      <!-- 顶部：可用余额和选项卡。选项卡记在地址栏 ?tab=，刷新、分享、支付回跳都回到同一处。 -->
       <section class="card workspace-fixed wallet-hero">
         <div class="wallet-hero-main">
           <div class="wallet-balance" :data-tip="balanceTip">
@@ -20,7 +20,8 @@
       </section>
 
       <div :key="tab" class="workspace-body wallet-body gc-reveal">
-        <PaymentView v-if="tab === 'recharge'" tab="recharge" @update:tab="tab = $event" />
+        <WalletShopTab v-if="tab === 'shop'" />
+        <PaymentView v-else-if="tab === 'recharge'" tab="recharge" @update:tab="tab = $event" />
         <PaymentView v-else-if="tab === 'subscription' && paymentEnabled" tab="subscription" @update:tab="tab = $event">
           <template #lead><SubscriptionsView /></template>
         </PaymentView>
@@ -43,6 +44,7 @@ import PaymentView from './PaymentView.vue'
 import SubscriptionsView from './SubscriptionsView.vue'
 import UserOrdersView from './UserOrdersView.vue'
 import RedeemView from './RedeemView.vue'
+import WalletShopTab from '@/components/gotocc/wallet/WalletShopTab.vue'
 import { useUserView } from '@/composables/useUserView'
 import { useCountUp } from '@/components/gotocc/dashboard/useCountUp'
 import { COUNT_UP_MS } from '@/components/gotocc/dashboard/motion'
@@ -52,9 +54,10 @@ import { withCreditUnit } from '@/utils/credits'
 import { defaultWalletTab, walletTabs, type WalletTab } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
-// 充值与订阅：原「充值/订阅」「我的订阅」「我的订单」「兑换」四页合成一个入口。
-// 有哪些选项卡和默认选项卡见 router/walletRedirect.ts：充值要开着在线支付且没关余额充值；订单要开着在线支付；
-// 订阅要开着订阅功能，其中可购买的套餐也要开着在线支付；兑换始终有。默认是充值，没有充值时开着支付进订阅、关着进兑换。
+// 充值与订阅：小铺充值（后台「兑换码购买」）和原「充值/订阅」「我的订阅」「我的订单」「兑换」合成一个入口。
+// 有哪些选项卡和默认选项卡见 router/walletRedirect.ts：小铺充值要开着兑换码购买且填了地址，排第一；充值要开着在线支付且没关余额充值；
+// 订单要开着在线支付；订阅要开着订阅功能，其中可购买的套餐也要开着在线支付；兑换始终有。
+// 默认是排第一的小铺充值；没有小铺时是充值，没有充值时开着支付进订阅、关着进兑换。
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
