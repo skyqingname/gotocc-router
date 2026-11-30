@@ -110,90 +110,93 @@
       </header>
 
       <!-- 主内容纸面：与控制台 .app-main 同一套圆角、暖色半透明底与投影 -->
-      <main class="gc-home-paper mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
-        <!-- Hero -->
-        <section class="mx-auto max-w-4xl text-center">
-          <h1 class="mx-auto max-w-4xl text-3xl font-bold leading-[1.12] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl">
-            {{ homeHeroTitle }}
-          </h1>
-          <p class="mx-auto mt-5 max-w-2xl text-base leading-7 surface-muted sm:text-lg sm:leading-8">
-            {{ homeHeroSubtitle }}
-          </p>
+      <main ref="homeMainRef" class="gc-home-paper mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
+        <!-- 英雄区与指标卡：背后铺设实时点阵地球与全球请求光弧 -->
+        <div class="gc-hero-band -mx-4 -mt-10 px-4 pb-4 pt-10 sm:-mx-8 sm:-mt-14 sm:px-8 sm:pt-14 lg:-mx-12 lg:-mt-16 lg:px-12 lg:pt-16">
+          <HeroWorldCanvas :is-dark="isDark" />
 
-          <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <router-link
-              :to="isAuthenticated ? dashboardPath : '/login'"
-              data-vt-cta="hero"
-              class="gc-brand-btn inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
-              @click="onCtaClick"
-            >
-              {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
-              <Icon name="arrowRight" size="sm" :stroke-width="2" />
-            </router-link>
-            <router-link
-              v-if="showModelPlazaEntry"
-              to="/model-plaza"
-              class="btn btn-secondary inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
-            >
-              {{ t('home.exploreMarketplace') }}
-              <span class="relative flex h-5 w-5 items-center justify-center overflow-hidden">
-                <Transition name="home-marketplace-icon" mode="out-in">
-                  <ProviderIcon
-                    v-if="homeMarketplaceButtonBrand"
-                    :key="homeMarketplaceButtonBrand"
-                    :brand="homeMarketplaceButtonBrand"
-                    size="18px"
-                  />
-                  <Icon v-else key="marketplace-fallback" name="sparkles" size="sm" class="text-primary-500" />
-                </Transition>
-              </span>
-            </router-link>
-          </div>
-        </section>
-
-        <!-- 数据统计卡：采用控制台同款实底指标卡（手机两列、桌面四列） -->
-        <section class="mx-auto mt-10 grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:mt-14 lg:grid-cols-4">
-          <div
-            v-for="card in homeStatsCards"
-            :key="card.key"
-            data-glow
-            class="gc-home-stat min-w-0 p-4 text-left sm:p-5"
-          >
-            <div class="flex items-center gap-2">
-              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" :class="card.iconWrapClass">
-                <Icon :name="card.icon" size="xs" :class="card.iconClass" />
-              </span>
-              <p class="truncate text-xs font-medium surface-muted">{{ card.label }}</p>
-            </div>
-            <p class="gc-num mt-3 min-h-[1.2em] break-words text-xl font-bold leading-tight tracking-tight text-gray-950 dark:text-white sm:text-2xl md:text-3xl">
-              {{ card.value }}
+          <section class="relative z-10 mx-auto max-w-4xl text-center">
+            <h1 class="mx-auto flex max-w-4xl flex-wrap items-baseline justify-center gap-x-[0.22em] text-3xl font-bold leading-[1.18] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl">
+              <span>{{ t('home.heroTitlePrefix') }}</span>
+              <HeroModelWordmark />
+            </h1>
+            <p class="mx-auto mt-5 max-w-2xl text-base leading-7 surface-muted sm:text-lg sm:leading-8">
+              {{ homeHeroSubtitle }}
             </p>
-          </div>
-        </section>
-        <p v-if="homeStatsError" class="mt-3 text-center text-xs surface-muted">
-          {{ t('home.stats.unavailable') }}
-        </p>
 
-        <!-- 特性卡：实底加框 + 跟随柔光，整张卡通过 .home-feature-link::after 可点 -->
-        <section class="mt-12 grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
-          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
-            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
-              <div class="home-feature-art absolute inset-0">
-                <span
-                  v-for="(icon, index) in homeProviderCloudIcons"
-                  :key="`${icon.brand}-${index}`"
-                  class="absolute flex h-7 w-7 items-center justify-center rounded-full border border-[var(--surface-edge)] bg-[var(--surface-solid)] text-gray-700 shadow-sm dark:text-dark-100"
-                  :style="{
-                    left: icon.left,
-                    top: icon.top,
-                    opacity: icon.opacity,
-                    transform: `translate(-50%, -50%) scale(${icon.scale})`,
-                  }"
-                >
-                  <ProviderIcon :brand="icon.brand" size="14px" />
+            <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <router-link
+                :to="isAuthenticated ? dashboardPath : '/login'"
+                data-vt-cta="hero"
+                class="gc-brand-btn inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
+                @click="onCtaClick"
+              >
+                {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
+                <Icon name="arrowRight" size="sm" :stroke-width="2" />
+              </router-link>
+              <router-link
+                v-if="showModelPlazaEntry"
+                to="/model-plaza"
+                class="btn btn-secondary inline-flex min-h-[44px] w-full min-w-[184px] items-center justify-center gap-2 whitespace-nowrap px-6 py-2.5 text-sm font-semibold sm:w-auto"
+              >
+                {{ t('home.exploreMarketplace') }}
+                <span class="relative flex h-5 w-5 items-center justify-center overflow-hidden">
+                  <Transition name="home-marketplace-icon" mode="out-in">
+                    <ProviderIcon
+                      v-if="homeMarketplaceButtonBrand"
+                      :key="homeMarketplaceButtonBrand"
+                      :brand="homeMarketplaceButtonBrand"
+                      size="18px"
+                    />
+                    <Icon v-else key="marketplace-fallback" name="sparkles" size="sm" class="text-primary-500" />
+                  </Transition>
                 </span>
+              </router-link>
+            </div>
+          </section>
+
+          <!-- 数据统计卡：实底指标卡 + 翻页日历（Split-Flap）数字，入场与悬停均从左到右顺次翻页 -->
+          <section class="relative z-10 mx-auto mt-10 grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:mt-14 lg:grid-cols-4">
+            <div
+              v-for="(card, idx) in homeStatsCards"
+              :key="card.key"
+              data-glow
+              class="gc-home-stat min-w-0 p-3.5 text-left sm:p-5"
+              @mouseenter="triggerStatFlip(card.key)"
+            >
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" :class="card.iconWrapClass">
+                  <Icon :name="card.icon" size="xs" :class="card.iconClass" />
+                </span>
+                <p class="truncate text-xs font-medium surface-muted">{{ card.label }}</p>
               </div>
-              <span class="home-cloud-fade pointer-events-none absolute inset-x-0 bottom-0 h-8"></span>
+              <div class="mt-3 flex min-h-[34px] items-center sm:min-h-[40px]">
+                <SplitFlapValue
+                  :value="card.value"
+                  :loading="card.loading"
+                  :card-index="idx"
+                  :trigger-key="statHoverCounts[card.key]"
+                />
+              </div>
+            </div>
+          </section>
+          <p v-if="homeStatsError" class="relative z-10 mt-3 text-center text-xs surface-muted">
+            {{ t('home.stats.unavailable') }}
+          </p>
+        </div>
+
+        <!-- 特性卡：实底加框 + 跟随柔光 + 四组克制实时动态插图，整张卡通过 .home-feature-link::after 可点 -->
+        <section class="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
+          <article
+            data-glow
+            data-reveal
+            :style="{ '--gc-reveal-delay': `${0 * cardStaggerMs}ms` }"
+            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+            @pointerenter="orbitHovered = true"
+            @pointerleave="orbitHovered = false"
+          >
+            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
+              <FeatureOrbitArt :site-logo="siteLogo" :hovered="orbitHovered" />
             </div>
             <div class="flex flex-1 flex-col p-5">
               <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -209,41 +212,14 @@
             </div>
           </article>
 
-          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
-            <div class="gc-home-inset relative flex h-44 shrink-0 items-center justify-center overflow-hidden border-b">
-              <div class="home-feature-art relative h-full w-full">
-                <div class="absolute left-1/2 top-7 z-10 max-w-[82%] -translate-x-1/2 truncate rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] px-3.5 py-1.5 text-xs font-medium text-gray-800 shadow-sm dark:text-dark-100">
-                  {{ homeRouteLabel }}
-                </div>
-                <svg
-                  class="absolute left-1/2 top-12 h-24 w-[220px] -translate-x-1/2 text-primary-300 dark:text-primary-500/40"
-                  viewBox="0 0 220 110"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M110 0V30"
-                    stroke="currentColor"
-                    stroke-width="1.35"
-                    stroke-linecap="round"
-                  />
-                  <path
-                    d="M110 30C110 60 28 52 28 84M110 30C110 55 110 64 110 84M110 30C110 60 192 52 192 84"
-                    stroke="currentColor"
-                    stroke-width="1.35"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                <div class="absolute bottom-6 left-1/2 flex w-[190px] -translate-x-1/2 justify-between">
-                  <span
-                    v-for="brand in homeRouteProviderBrands"
-                    :key="brand"
-                    class="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] text-gray-700 shadow-sm dark:text-dark-100"
-                  >
-                    <ProviderIcon :brand="brand" size="17px" />
-                  </span>
-                </div>
-              </div>
+          <article
+            data-glow
+            data-reveal
+            :style="{ '--gc-reveal-delay': `${1 * cardStaggerMs}ms` }"
+            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+          >
+            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
+              <FeatureRoutingArt />
             </div>
             <div class="flex flex-1 flex-col p-5">
               <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -263,20 +239,14 @@
             </div>
           </article>
 
-          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
-            <div class="gc-home-inset flex h-44 shrink-0 items-center justify-center overflow-hidden border-b p-6">
-              <div class="home-feature-art w-full max-w-[200px] rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-solid)] p-4 shadow-sm">
-                <div class="mb-4 flex items-center justify-between text-xs surface-muted">
-                  <span>{{ t('home.features.usageChart') }}</span>
-                  <Icon name="chart" size="sm" />
-                </div>
-                <div class="space-y-3">
-                  <div class="h-2 w-11/12 rounded-full bg-primary-400"></div>
-                  <div class="h-2 w-2/3 rounded-full bg-amber-400"></div>
-                  <div class="h-2 w-5/6 rounded-full bg-emerald-400"></div>
-                  <div class="h-2 w-1/2 rounded-full bg-accent-400"></div>
-                </div>
-              </div>
+          <article
+            data-glow
+            data-reveal
+            :style="{ '--gc-reveal-delay': `${2 * cardStaggerMs}ms` }"
+            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+          >
+            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
+              <FeatureBillingArt />
             </div>
             <div class="flex flex-1 flex-col p-5">
               <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -296,14 +266,14 @@
             </div>
           </article>
 
-          <article data-glow class="home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden">
-            <div class="gc-home-inset flex h-44 shrink-0 items-center justify-center overflow-hidden border-b">
-              <div class="home-feature-art relative flex h-24 w-24 items-center justify-center rounded-full border border-[var(--surface-edge)] bg-[var(--surface-solid)] shadow-sm">
-                <Icon name="shield" size="xl" class="text-primary-500/75 dark:text-primary-300/80" />
-                <span class="absolute -right-1 -top-1 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-300">
-                  <Icon name="check" size="md" :stroke-width="2" />
-                </span>
-              </div>
+          <article
+            data-glow
+            data-reveal
+            :style="{ '--gc-reveal-delay': `${3 * cardStaggerMs}ms` }"
+            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+          >
+            <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
+              <FeatureProtocolArt />
             </div>
             <div class="flex flex-1 flex-col p-5">
               <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -441,10 +411,12 @@
         <section class="mt-16">
           <div class="grid gap-4 sm:gap-5 md:grid-cols-3">
             <article
-              v-for="step in homeSteps"
+              v-for="(step, idx) in homeSteps"
               :key="step.key"
               data-glow
-              class="gc-home-card flex flex-col p-6"
+              data-reveal
+              :style="{ '--gc-reveal-delay': `${idx * cardStaggerMs}ms` }"
+              class="gc-reveal gc-home-card gc-home-card-lift flex flex-col p-6"
             >
               <div class="flex items-center gap-3">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-primary text-sm font-semibold text-white shadow-sm">
@@ -498,7 +470,7 @@
         </section>
 
         <!-- 底部行动召唤区 -->
-        <section class="gc-home-cta-frame mx-auto mt-16 px-6 py-10 text-center sm:px-10 sm:py-12">
+        <section data-reveal class="gc-reveal gc-home-cta-frame mx-auto mt-16 px-6 py-10 text-center sm:px-10 sm:py-12">
           <h2 class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">
             {{ t('home.cta.title') }}
           </h2>
@@ -580,6 +552,13 @@ import GitHubMark from '@/components/auth/GitHubMark.vue'
 import GotoCCLocaleMenu from '@/components/gotocc/GotoCCLocaleMenu.vue'
 import { DocsIcon, ModelPlazaIcon, MoonIcon, SunIcon } from '@/components/gotocc/navIcons'
 import SceneBackdrop from '@/components/gotocc/motion/SceneBackdrop.vue'
+import HeroWorldCanvas from '@/components/gotocc/home/HeroWorldCanvas.vue'
+import HeroModelWordmark from '@/components/gotocc/home/HeroModelWordmark.vue'
+import SplitFlapValue from '@/components/gotocc/home/SplitFlapValue.vue'
+import FeatureOrbitArt from '@/components/gotocc/home/FeatureOrbitArt.vue'
+import FeatureRoutingArt from '@/components/gotocc/home/FeatureRoutingArt.vue'
+import FeatureBillingArt from '@/components/gotocc/home/FeatureBillingArt.vue'
+import FeatureProtocolArt from '@/components/gotocc/home/FeatureProtocolArt.vue'
 import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
 import { markHomeCtaTrigger } from '@/components/gotocc/motion/routeTransition'
 import { vGlow } from '@/components/gotocc/vGlow'
@@ -631,6 +610,7 @@ interface HomeStatsCard {
   key: HomeStatsKey
   label: string
   value: string
+  loading: boolean
   icon: HomeStatsIcon
   iconWrapClass: string
   iconClass: string
@@ -642,14 +622,6 @@ interface HomeStep {
   title: string
   description: string
   icon: HomeStepIcon
-}
-
-interface HomeProviderCloudIcon {
-  brand: string
-  left: string
-  top: string
-  opacity: number
-  scale: number
 }
 
 interface HomeMarketplaceModel {
@@ -718,7 +690,6 @@ const registrationEnabled = computed(() => appStore.cachedPublicSettings?.regist
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const currentLanguage = computed(() => String(locale.value).toLowerCase().startsWith('zh') ? 'zh' : 'en')
 const numberLocale = computed(() => currentLanguage.value === 'zh' ? 'zh-CN' : 'en-US')
-const homeHeroTitle = computed(() => t('home.heroTitle'))
 const homeHeroSubtitle = computed(() =>
   appStore.cachedPublicSettings?.site_subtitle || t('home.heroDescription')
 )
@@ -780,77 +751,44 @@ const homeMarketplaceError = ref(false)
 const homeStatsError = ref(false)
 const homeMarketplaceButtonIconIndex = ref(0)
 let homeMarketplaceButtonIconTimer: number | null = null
-const homeAnimatedStats = ref<Record<HomeStatsKey, number>>({
+const homeMainRef = ref<HTMLElement | null>(null)
+const orbitHovered = ref(false)
+const cardStaggerMs = homeLoginMotion.home_stage.card_stagger_ms
+const statHoverCounts = ref<Record<HomeStatsKey, number>>({
   'today-tokens': 0,
   'total-tokens': 0,
   'total-users': 0,
   'supported-models': 0,
 })
-const homeAnimatedStatKeys = new Set<HomeStatsKey>()
-const homeStatAnimationFrames = new Map<HomeStatsKey, number>()
-const homeStatAnimationDurationMs = homeLoginMotion.stat_counter.duration_ms
+let revealObserver: IntersectionObserver | null = null
 
-const providerVisualFallbacks = [
-  'Google',
-  'Meta',
-  'Gemini',
-  'OpenAI',
-  'Qwen',
-  'DeepSeek',
-  'Mistral',
-  'Moonshot',
-  'Claude',
-  'xAI',
-  'Antigravity',
-  'Zhipu',
-  'Cohere',
-  'Perplexity',
-  'Minimax',
-  'Doubao',
-  'Baidu',
-  'Tencent',
-  'Cloudflare',
-  'OpenRouter',
-]
-
-const providerCloudLayout = [
-  { left: '7%', top: '13%', opacity: 0.72, scale: 0.94 },
-  { left: '25%', top: '13%', opacity: 0.8, scale: 0.94 },
-  { left: '43%', top: '13%', opacity: 0.9, scale: 1 },
-  { left: '62%', top: '13%', opacity: 0.8, scale: 0.94 },
-  { left: '81%', top: '13%', opacity: 0.72, scale: 0.94 },
-  { left: '17%', top: '35%', opacity: 0.86, scale: 0.98 },
-  { left: '35%', top: '35%', opacity: 0.92, scale: 1 },
-  { left: '53%', top: '35%', opacity: 0.96, scale: 1.04 },
-  { left: '72%', top: '35%', opacity: 0.9, scale: 0.98 },
-  { left: '91%', top: '35%', opacity: 0.76, scale: 0.94 },
-  { left: '7%', top: '57%', opacity: 0.82, scale: 0.94 },
-  { left: '25%', top: '57%', opacity: 0.9, scale: 0.98 },
-  { left: '43%', top: '57%', opacity: 1, scale: 1.06 },
-  { left: '62%', top: '57%', opacity: 0.9, scale: 0.98 },
-  { left: '81%', top: '57%', opacity: 0.82, scale: 0.94 },
-  { left: '17%', top: '79%', opacity: 0.72, scale: 0.94 },
-  { left: '35%', top: '79%', opacity: 0.78, scale: 0.96 },
-  { left: '53%', top: '79%', opacity: 0.82, scale: 0.98 },
-  { left: '72%', top: '79%', opacity: 0.78, scale: 0.96 },
-  { left: '91%', top: '79%', opacity: 0.66, scale: 0.92 },
-  { left: '7%', top: '98%', opacity: 0.6, scale: 0.9 },
-  { left: '25%', top: '98%', opacity: 0.66, scale: 0.92 },
-  { left: '43%', top: '98%', opacity: 0.7, scale: 0.94 },
-  { left: '62%', top: '98%', opacity: 0.66, scale: 0.92 },
-  { left: '81%', top: '98%', opacity: 0.6, scale: 0.9 },
-  { left: '99%', top: '98%', opacity: 0.48, scale: 0.86 },
-] as const
+function triggerStatFlip(key: HomeStatsKey) {
+  statHoverCounts.value = {
+    ...statHoverCounts.value,
+    [key]: statHoverCounts.value[key] + 1,
+  }
+}
 
 const totalModelCount = computed(() =>
   marketplaceGroups.value.reduce((total, group) => total + group.models.length, 0)
 )
 
-const homeStatAnimationTargets = computed<Record<HomeStatsKey, number | null>>(() => ({
+const supportedModelsTarget = computed<number | null>(() => {
+  const fromStats = normalizedHomeStatTarget(homeStats.value?.supported_models)
+  if (fromStats !== null) return fromStats
+  if (homeMarketplaceLoading.value || !showModelPlazaEntry.value) return null
+  return normalizedHomeStatTarget(totalModelCount.value)
+})
+
+const supportedModelsLoading = computed(
+  () => homeStatsLoading.value || (homeStats.value?.supported_models === undefined && showModelPlazaEntry.value && homeMarketplaceLoading.value),
+)
+
+const homeStatTargets = computed<Record<HomeStatsKey, number | null>>(() => ({
   'today-tokens': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.today_tokens),
   'total-tokens': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.total_tokens),
   'total-users': homeStatsLoading.value ? null : normalizedHomeStatTarget(homeStats.value?.total_users),
-  'supported-models': homeMarketplaceLoading.value || !showModelPlazaEntry.value ? null : normalizedHomeStatTarget(totalModelCount.value),
+  'supported-models': supportedModelsTarget.value,
 }))
 
 const supportedProviders = computed<HomeProviderSummary[]>(() => {
@@ -917,7 +855,8 @@ const homeStatsCards = computed<HomeStatsCard[]>(() => [
   {
     key: 'today-tokens',
     label: t('home.stats.todayTokens'),
-    value: formatAnimatedHomeStat('today-tokens', homeStatAnimationTargets.value['today-tokens'], homeStatsLoading.value),
+    value: formatHomeStatValue(homeStatTargets.value['today-tokens'], homeStatsLoading.value),
+    loading: homeStatsLoading.value,
     icon: 'bolt',
     iconWrapClass: 'bg-primary-100 dark:bg-primary-500/15',
     iconClass: 'text-primary-600 dark:text-primary-300',
@@ -925,7 +864,8 @@ const homeStatsCards = computed<HomeStatsCard[]>(() => [
   {
     key: 'total-tokens',
     label: t('home.stats.totalTokens'),
-    value: formatAnimatedHomeStat('total-tokens', homeStatAnimationTargets.value['total-tokens'], homeStatsLoading.value),
+    value: formatHomeStatValue(homeStatTargets.value['total-tokens'], homeStatsLoading.value),
+    loading: homeStatsLoading.value,
     icon: 'database',
     iconWrapClass: 'bg-emerald-100 dark:bg-emerald-500/15',
     iconClass: 'text-emerald-600 dark:text-emerald-300',
@@ -933,7 +873,8 @@ const homeStatsCards = computed<HomeStatsCard[]>(() => [
   {
     key: 'total-users',
     label: t('home.stats.totalUsers'),
-    value: formatAnimatedHomeStat('total-users', homeStatAnimationTargets.value['total-users'], homeStatsLoading.value, 'number'),
+    value: formatHomeStatValue(homeStatTargets.value['total-users'], homeStatsLoading.value, 'number'),
+    loading: homeStatsLoading.value,
     icon: 'users',
     iconWrapClass: 'bg-accent-100 dark:bg-accent-500/15',
     iconClass: 'text-accent-600 dark:text-accent-300',
@@ -941,17 +882,13 @@ const homeStatsCards = computed<HomeStatsCard[]>(() => [
   {
     key: 'supported-models',
     label: t('home.stats.supportedModels'),
-    value: formatAnimatedHomeStat('supported-models', homeStatAnimationTargets.value['supported-models'], homeMarketplaceLoading.value, 'number'),
+    value: formatHomeStatValue(homeStatTargets.value['supported-models'], supportedModelsLoading.value, 'number'),
+    loading: supportedModelsLoading.value,
     icon: 'grid',
     iconWrapClass: 'bg-primary-100 dark:bg-primary-500/15',
     iconClass: 'text-primary-600 dark:text-primary-300',
   },
 ])
-
-const homeProviderVisuals = computed(() => {
-  const brands = supportedProviders.value.map(provider => provider.iconBrand)
-  return mergeProviderVisualBrands(brands)
-})
 
 const homeMarketplaceButtonBrands = computed(() => supportedProviders.value.map(provider => provider.iconBrand))
 
@@ -961,26 +898,6 @@ const homeMarketplaceButtonBrand = computed(() => {
     return ''
   }
   return brands[homeMarketplaceButtonIconIndex.value % brands.length]
-})
-
-const homeProviderCloudIcons = computed<HomeProviderCloudIcon[]>(() => {
-  const brands = homeProviderVisuals.value
-  return providerCloudLayout.map((layout, index) => ({
-    brand: brands[index % brands.length],
-    ...layout,
-  }))
-})
-
-const homeRouteProviderBrands = computed(() => homeProviderVisuals.value.slice(0, 3))
-
-const homeRouteLabel = computed(() => {
-  for (const group of marketplaceGroups.value) {
-    const model = group.models.find(item => /gpt/i.test(item.display_name || item.id))
-    if (model) {
-      return `${group.display_brand || group.name}/${model.display_name || model.id}`
-    }
-  }
-  return 'OpenAI/GPT'
 })
 
 const homeSteps = computed<HomeStep[]>(() => [
@@ -1060,11 +977,10 @@ function formatDiscountOff(value: number): string {
 
 const modalityLabel = (modality: string) => t(`gotocc.plaza.modalities.${modality}`)
 
-function formatAnimatedHomeStat(
-  key: HomeStatsKey,
+function formatHomeStatValue(
   target: number | null,
   loading: boolean,
-  format: HomeStatFormat = 'compact'
+  format: HomeStatFormat = 'compact',
 ): string {
   if (loading) {
     return '...'
@@ -1072,11 +988,7 @@ function formatAnimatedHomeStat(
   if (target === null) {
     return '—'
   }
-
-  const value = homeAnimatedStats.value[key]
-  const formatted = format === 'compact'
-    ? formatAnimatedCompactNumber(value, target)
-    : formatWholeNumber(value)
+  const formatted = format === 'compact' ? formatCompactNumber(target) : formatWholeNumber(target)
   return `${formatted}+`
 }
 
@@ -1087,36 +999,12 @@ function formatMarketplaceStat(value: number): string {
   return new Intl.NumberFormat(numberLocale.value).format(value)
 }
 
-function formatAnimatedCompactNumber(value: number, target: number): string {
-  const targetParts = new Intl.NumberFormat(numberLocale.value, {
+function formatCompactNumber(target: number): string {
+  return new Intl.NumberFormat(numberLocale.value, {
     notation: 'compact',
     maximumFractionDigits: 1,
-  }).formatToParts(target)
-  const compactPart = targetParts.find(part => part.type === 'compact')?.value ?? ''
-  const scaledValue = compactPart ? scaleCompactValue(value, target) : value
-  const decimalDigits = compactPart && targetParts.some(part => part.type === 'fraction') ? 1 : 0
-  const numberText = new Intl.NumberFormat(numberLocale.value, {
-    minimumFractionDigits: decimalDigits,
-    maximumFractionDigits: decimalDigits,
     useGrouping: false,
-  }).format(scaledValue)
-
-  return `${numberText}${compactPart}`
-}
-
-function scaleCompactValue(value: number, target: number): number {
-  const compactTargetNumber = Number(new Intl.NumberFormat(numberLocale.value, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).formatToParts(target)
-    .filter(part => part.type === 'integer' || part.type === 'decimal' || part.type === 'fraction')
-    .map(part => part.value)
-    .join(''))
-  if (!Number.isFinite(compactTargetNumber) || compactTargetNumber <= 0) {
-    return value
-  }
-
-  return value / (target / compactTargetNumber)
+  }).format(target)
 }
 
 function formatWholeNumber(value: number): string {
@@ -1130,53 +1018,37 @@ function normalizedHomeStatTarget(value?: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null
 }
 
-function startHomeStatAnimation(key: HomeStatsKey, target: number) {
-  homeAnimatedStatKeys.add(key)
-  if (homeStatAnimationFrames.has(key)) {
-    cancelAnimationFrame(homeStatAnimationFrames.get(key)!)
-    homeStatAnimationFrames.delete(key)
-  }
-
+function setupScrollReveal() {
+  const root = homeMainRef.value
+  if (!root) return
+  const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  if (reduceMotion || target === 0) {
-    homeAnimatedStats.value = { ...homeAnimatedStats.value, [key]: target }
+  if (reduceMotion || typeof IntersectionObserver === 'undefined') {
+    targets.forEach((el) => el.classList.add('gc-reveal-in'))
     return
   }
 
-  const startTime = performance.now()
-  const tick = (now: number) => {
-    const progress = Math.min((now - startTime) / homeStatAnimationDurationMs, 1)
-    const easedProgress = 1 - Math.pow(1 - progress, 4)
-    homeAnimatedStats.value = {
-      ...homeAnimatedStats.value,
-      [key]: target * easedProgress,
-    }
-
-    if (progress < 1) {
-      homeStatAnimationFrames.set(key, requestAnimationFrame(tick))
-      return
-    }
-
-    homeAnimatedStats.value = { ...homeAnimatedStats.value, [key]: target }
-    homeStatAnimationFrames.delete(key)
-  }
-
-  homeStatAnimationFrames.set(key, requestAnimationFrame(tick))
-}
-
-watch(
-  homeStatAnimationTargets,
-  (targets) => {
-    const statEntries = Object.entries(targets) as Array<[HomeStatsKey, number | null]>
-    statEntries.forEach(([key, target]) => {
-      if (target === null || homeAnimatedStatKeys.has(key)) {
-        return
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('gc-reveal-in')
+          revealObserver?.unobserve(entry.target)
+        }
       }
-      startHomeStatAnimation(key, target)
-    })
-  },
-  { immediate: true }
-)
+    },
+    { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+  )
+
+  targets.forEach((el) => {
+    const rect = el.getBoundingClientRect()
+    if (rect.top < window.innerHeight * 0.96) {
+      el.classList.add('gc-reveal-in')
+    } else {
+      revealObserver?.observe(el)
+    }
+  })
+}
 
 watch(
   homeMarketplaceButtonBrands,
@@ -1189,22 +1061,6 @@ watch(
   },
   { immediate: true }
 )
-
-function mergeProviderVisualBrands(brands: string[]): string[] {
-  const seen = new Set<string>()
-  const merged: string[] = []
-
-  ;[...brands, ...providerVisualFallbacks].forEach((brand) => {
-    const normalizedBrand = brand.trim()
-    if (!normalizedBrand || seen.has(normalizedBrand)) {
-      return
-    }
-    seen.add(normalizedBrand)
-    merged.push(normalizedBrand)
-  })
-
-  return merged
-}
 
 async function fetchHomeMarketplace() {
   homeMarketplaceLoading.value = true
@@ -1239,8 +1095,13 @@ async function fetchHomeStats() {
 
 onMounted(async () => {
   authStore.checkAuth()
+  setupScrollReveal()
   homeMarketplaceButtonIconTimer = window.setInterval(() => {
-    if (homeMarketplaceButtonBrands.value.length <= 1) {
+    if (
+      document.hidden ||
+      document.documentElement.hasAttribute('data-gc-vt') ||
+      homeMarketplaceButtonBrands.value.length <= 1
+    ) {
       return
     }
     homeMarketplaceButtonIconIndex.value += 1
@@ -1266,8 +1127,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  homeStatAnimationFrames.forEach(frameId => cancelAnimationFrame(frameId))
-  homeStatAnimationFrames.clear()
+  revealObserver?.disconnect()
+  revealObserver = null
   if (homeMarketplaceButtonIconTimer) {
     window.clearInterval(homeMarketplaceButtonIconTimer)
     homeMarketplaceButtonIconTimer = null
@@ -1291,19 +1152,7 @@ onUnmounted(() => {
   transform: translateY(70%);
 }
 
-.home-cloud-fade {
-  background: linear-gradient(to top, var(--surface-soft), transparent);
-}
 
-.home-feature-art {
-  transition: transform var(--motion-normal) var(--motion-ease-fluid);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-feature-card:hover .home-feature-art {
-    transform: scale(1.04);
-  }
-}
 
 /* 卡内链接的 ::after 铺满整卡，整张卡都可点；文字仍是链接的可读名称。键盘聚焦时在卡内画焦点框。 */
 .home-feature-link::after {

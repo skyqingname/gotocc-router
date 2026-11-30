@@ -5,6 +5,7 @@ export interface HomepageStats {
   today_tokens: number
   total_tokens: number
   total_users: number
+  supported_models?: number
 }
 
 export async function getHomepageStats(): Promise<HomepageStats> {

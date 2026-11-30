@@ -2,43 +2,228 @@
   "easing": {
     "fluid": "cubic-bezier(0.22, 1, 0.36, 1)",
     "enter": "cubic-bezier(0.16, 1, 0.3, 1)",
-    "exit": "cubic-bezier(0.4, 0, 1, 1)"
+    "exit": "cubic-bezier(0.4, 0, 1, 1)",
+    "spring": "cubic-bezier(0.34, 1.36, 0.64, 1)",
+    "flap_down": "cubic-bezier(0.55, 0.06, 0.78, 0.24)",
+    "flap_settle": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   "view_transition": {
-    "home_to_auth_ms": 540,
-    "auth_to_home_ms": 500,
-    "auth_to_console_ms": 620,
-    "console_to_auth_ms": 540,
-    "auth_switch_ms": 340,
-    "home_to_console_ms": 580,
-    "console_to_home_ms": 540,
-    "fade_fallback_ms": 260,
-    "old_exit_ratio": 0.44,
-    "new_enter_delay_ratio": 0.1
+    "home_to_auth_ms": 480,
+    "auth_to_home_ms": 440,
+    "auth_to_console_ms": 540,
+    "console_to_auth_ms": 480,
+    "auth_switch_ms": 300,
+    "home_to_console_ms": 500,
+    "console_to_home_ms": 480,
+    "fade_fallback_ms": 240,
+    "old_exit_ratio": 0.38,
+    "new_enter_delay_ratio": 0.08
   },
   "console_panels": {
-    "sidebar_delay_ms": 40,
-    "header_delay_ms": 95,
-    "main_delay_ms": 140,
-    "panel_duration_ms": 480,
-    "sidebar_shift_px": -28,
-    "header_shift_px": -18,
-    "main_shift_px": 16,
-    "main_scale_from": 0.982
+    "sidebar_delay_ms": 32,
+    "header_delay_ms": 72,
+    "main_delay_ms": 108,
+    "panel_duration_ms": 440,
+    "sidebar_shift_px": -24,
+    "header_shift_px": -14,
+    "main_shift_px": 14,
+    "main_scale_from": 0.985
   },
   "auth_card": {
-    "enter_shift_px": 16,
-    "exit_shift_px": -12,
-    "switch_shift_px": 20,
-    "morph_scale_from": 0.96
+    "enter_shift_px": 14,
+    "exit_shift_px": -10,
+    "switch_shift_px": 18,
+    "morph_scale_from": 0.965
   },
   "home_stage": {
     "enter_shift_px": 14,
-    "exit_shift_px": -14,
-    "card_stagger_ms": 45,
-    "card_enter_ms": 420
+    "exit_shift_px": -12,
+    "card_stagger_ms": 55,
+    "card_enter_ms": 440,
+    "hover_ms": 210,
+    "press_ms": 110,
+    "popover_ms": 190
   },
   "stat_counter": {
     "duration_ms": 1600
+  },
+  "hero_title": {
+    "models": [
+      "Claude",
+      "GPT",
+      "Gemini",
+      "Grok",
+      "DeepSeek"
+    ],
+    "dwell_ms": 2400,
+    "flip_ms": 440
+  },
+  "hero_globe": {
+    "rotation_speed": 0.0021,
+    "tilt_deg": 18,
+    "dot_count_desktop": 720,
+    "dot_count_mobile": 320,
+    "arc_count_desktop": 8,
+    "arc_count_mobile": 4,
+    "arc_speed": 0.0052,
+    "max_dpr": 1.5,
+    "mobile_breakpoint_px": 640,
+    "light": {
+      "dot": "rgba(79, 70, 229, 0.34)",
+      "dot_land": "rgba(67, 56, 202, 0.62)",
+      "ring": "rgba(99, 102, 241, 0.19)",
+      "arc_start": "rgba(79, 70, 229, 0.80)",
+      "arc_end": "rgba(139, 92, 246, 0.72)",
+      "pulse": "rgba(79, 70, 229, 0.98)",
+      "halo": "rgba(99, 102, 241, 0.18)",
+      "city": "rgba(99, 102, 241, 0.86)",
+      "wash": "rgba(253, 252, 250, 0.78)"
+    },
+    "dark": {
+      "dot": "rgba(165, 180, 252, 0.30)",
+      "dot_land": "rgba(167, 139, 250, 0.68)",
+      "ring": "rgba(129, 140, 248, 0.22)",
+      "arc_start": "rgba(129, 140, 248, 0.85)",
+      "arc_end": "rgba(196, 181, 253, 0.76)",
+      "pulse": "rgba(224, 231, 255, 0.96)",
+      "halo": "rgba(129, 140, 248, 0.20)",
+      "city": "rgba(167, 139, 250, 0.90)",
+      "wash": "rgba(20, 20, 24, 0.70)"
+    }
+  },
+  "feature_animations": {
+    "orbit": {
+      "hover_speed_factor": 0.26,
+      "depth_min_scale": 0.7,
+      "depth_max_scale": 1.12,
+      "depth_min_opacity": 0.4,
+      "rings": [
+        {
+          "rx": 96,
+          "ry": 31,
+          "tilt_deg": -17,
+          "speed_deg_per_sec": 22,
+          "icons": [
+            "claude",
+            "openai",
+            "gemini",
+            "deepseek"
+          ]
+        },
+        {
+          "rx": 74,
+          "ry": 36,
+          "tilt_deg": 23,
+          "speed_deg_per_sec": -28,
+          "icons": [
+            "xai",
+            "qwen",
+            "meta",
+            "mistral"
+          ]
+        }
+      ]
+    },
+    "routing": {
+      "failover_cycle_ms": 5800,
+      "error_start_ratio": 0.34,
+      "error_end_ratio": 0.76,
+      "pulse_speed_ms": 1650,
+      "nodes": [
+        {
+          "id": "pool-a",
+          "label": "Pool A",
+          "brand": "claude"
+        },
+        {
+          "id": "pool-b",
+          "label": "Pool B",
+          "brand": "openai"
+        },
+        {
+          "id": "pool-c",
+          "label": "Pool C",
+          "brand": "gemini"
+        }
+      ]
+    },
+    "billing": {
+      "tick_interval_ms": 1850,
+      "initial_cost": 12.48,
+      "entries": [
+        {
+          "model": "claude-sonnet-4",
+          "tokens": "4.2k",
+          "delta": 0.0126,
+          "bars": [
+            0.76,
+            0.54,
+            0.88
+          ]
+        },
+        {
+          "model": "gpt-5.4",
+          "tokens": "2.8k",
+          "delta": 0.0084,
+          "bars": [
+            0.58,
+            0.72,
+            0.64
+          ]
+        },
+        {
+          "model": "gemini-2.5-pro",
+          "tokens": "6.1k",
+          "delta": 0.0092,
+          "bars": [
+            0.84,
+            0.62,
+            0.74
+          ]
+        },
+        {
+          "model": "deepseek-v3",
+          "tokens": "9.5k",
+          "delta": 0.0041,
+          "bars": [
+            0.68,
+            0.82,
+            0.56
+          ]
+        }
+      ]
+    },
+    "protocol": {
+      "char_interval_ms": 62,
+      "pause_after_cmd_ms": 1650,
+      "erase_interval_ms": 24,
+      "commands": [
+        {
+          "cmd": "claude --model sonnet-4",
+          "protocol": "Anthropic",
+          "badge": "anthropic",
+          "response": "200 OK · messages"
+        },
+        {
+          "cmd": "codex --model gpt-5.4",
+          "protocol": "OpenAI",
+          "badge": "openai",
+          "response": "200 OK · responses"
+        },
+        {
+          "cmd": "gemini --model 2.5-pro",
+          "protocol": "Gemini",
+          "badge": "gemini",
+          "response": "200 OK · v1beta"
+        }
+      ]
+    }
+  },
+  "split_flap": {
+    "flip_ms": 230,
+    "char_stagger_ms": 48,
+    "card_stagger_ms": 80,
+    "initial_cycles": 2,
+    "hover_cycles": 2
   }
 }

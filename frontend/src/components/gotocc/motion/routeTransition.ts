@@ -35,7 +35,7 @@ const AUTH_ORDER: Record<string, number> = {
 
 const SCENE_PREFETCH_MAP: Record<string, string[]> = {
   '/home': ['/login', '/register'],
-  '/login': ['/dashboard', '/register', '/forgot-password', '/home'],
+  '/login': ['/dashboard', '/admin/dashboard', '/register', '/forgot-password', '/home'],
   '/register': ['/login', '/email-verify', '/home'],
   '/forgot-password': ['/login', '/home'],
   '/reset-password': ['/login'],
@@ -50,16 +50,20 @@ let activeTransitionToken = 0
 let finishDomUpdate: (() => void) | null = null
 let manualTransitionActive = false
 let loggingOut = false
-
-export function isLoggingOut(): boolean {
-  return loggingOut
-}
 let seamlessConsoleEntry = false
 let clickedHomeCta: HTMLElement | null = null
 let identityCommitHandler: (() => void) | null = null
 let routerInstalled = false
 
 const fallbackTransitionName = ref<string>('')
+
+export function isLoggingOut(): boolean {
+  return loggingOut
+}
+
+export function isViewTransitionActive(): boolean {
+  return activeTransition !== null
+}
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -199,10 +203,38 @@ function scheduleIdlePrefetch(router: Router, route: RouteLocationNormalized): v
     void prefetchRoutePaths(router, targets)
   }
   if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(run, { timeout: 1800 })
+    window.requestIdleCallback(run, { timeout: 1000 })
   } else {
-    window.setTimeout(run, 400)
+    window.setTimeout(run, 250)
   }
+}
+
+function installProactivePrefetch(router: Router): void {
+  const handleIntent = (event: Event) => {
+    const target = event.target
+    if (!(target instanceof Element)) return
+
+    // 悬停或聚焦任意站内路由链接时，立即预拉目标路由分包，避免点击瞬间才编译/解析 chunk。
+    const anchor = target.closest<HTMLAnchorElement>('a[href]')
+    if (anchor) {
+      const href = anchor.getAttribute('href')
+      if (href && href.startsWith('/')) {
+        const cleanPath = href.split(/[?#]/)[0]
+        if (cleanPath && !prefetchedPaths.has(cleanPath)) {
+          void prefetchRoutePaths(router, [cleanPath])
+        }
+      }
+      return
+    }
+
+    // 聚焦登录/注册表单输入或提交按钮时，提前预热控制台主包。
+    if (target.closest('.auth-card input, .auth-card button[type="submit"]')) {
+      void prefetchRoutePaths(router, ['/dashboard', '/admin/dashboard'])
+    }
+  }
+
+  document.addEventListener('pointerover', handleIntent, { passive: true, capture: true })
+  document.addEventListener('focusin', handleIntent, { passive: true, capture: true })
 }
 
 /**
@@ -271,6 +303,7 @@ export async function logoutWithTransition(router: Router, authStore: LogoutStor
 export function installSceneTransitions(router: Router): void {
   if (routerInstalled || typeof document === 'undefined') return
   routerInstalled = true
+  installProactivePrefetch(router)
 
   router.beforeResolve((to, from) => {
     if (manualTransitionActive) return

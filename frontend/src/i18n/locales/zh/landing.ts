@@ -17,7 +17,8 @@ export default {
     },
     // 新增：面向用户的价值主张
     heroBadge: '原生接口、智能调度、按量计费',
-    heroTitle: '原生 AI 接口，直达无阻',
+    heroTitlePrefix: '一个密钥，畅连',
+    heroTitle: '一个密钥，畅连主流 AI 模型',
     heroSubtitle: '一个密钥，畅用多个 AI 模型',
     heroDescription: '良心成本价，公益运营站。公开透明，欢迎监督！',
     tags: {
@@ -54,13 +55,13 @@ export default {
     },
     features: {
       unifiedGateway: '模型统一接入',
-      unifiedGatewayDesc: '一把 API Key 调用 Claude、GPT、Gemini、Grok 等已接入模型，无需分别申请。',
+      unifiedGatewayDesc: '一把 API Key 畅调 Claude、GPT、Gemini、Grok 等主流模型，免去逐个平台申请与切换。',
       multiAccount: '账号池自动调度',
-      multiAccountDesc: '多账号智能轮询，遇到限流自动切换，让 Claude Code 与 Codex 工作流持续运行。',
+      multiAccountDesc: '多账号池智能路由与限流故障切换，保障 Claude Code 与 Codex 长时任务稳定运行。',
       balanceQuota: '按量计费，无月付',
-      balanceQuotaDesc: '充多少用多少，账单与用量明细实时可查，不为闲置订阅浪费成本。',
+      balanceQuotaDesc: '用多少扣多少，请求明细与消费账单实时可查，不为闲置月费买单。',
       dataPolicies: '原生协议兼容',
-      dataPoliciesDesc: '支持 Anthropic、OpenAI Compatible 与 Responses 协议，现有工具只需更换地址和密钥。',
+      dataPoliciesDesc: '兼容 Anthropic、OpenAI 与 Gemini 原生协议，现有客户端改填地址与密钥即可接入。',
       browseAll: '浏览全部',
       learnMore: '了解更多',
       viewUsage: '查看用量',

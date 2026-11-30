@@ -4,12 +4,28 @@
 
 :root {
   --console-brand-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --console-hero-wash:
+    radial-gradient(46% 34% at 50% 24%, color-mix(in srgb, var(--console-paper-fill) 66%, transparent) 0%, transparent 74%),
+    linear-gradient(to bottom, transparent 66%, var(--console-paper-fill) 100%);
+  --console-terminal-bg: #161822;
+  --console-flap-top: #f7f6f2;
+  --console-flap-bottom: #eeede7;
+  --console-flap-seam: rgb(15 23 42 / 14%);
+  --console-flap-highlight: rgb(255 255 255 / 72%);
   --brand-btn-shadow: 0 10px 24px -12px rgb(79 70 229 / 62%), 0 2px 6px -2px rgb(79 70 229 / 28%);
   --brand-badge-ring: rgb(99 102 241 / 22%);
   --auth-card-glint: linear-gradient(90deg, transparent 8%, rgb(99 102 241 / 52%) 36%, rgb(139 92 246 / 52%) 64%, transparent 92%);
 }
 
 .dark {
+  --console-hero-wash:
+    radial-gradient(46% 34% at 50% 24%, color-mix(in srgb, var(--console-paper-fill) 58%, transparent) 0%, transparent 74%),
+    linear-gradient(to bottom, transparent 66%, var(--console-paper-fill) 100%);
+  --console-terminal-bg: #11131b;
+  --console-flap-top: #26262c;
+  --console-flap-bottom: #1e1e24;
+  --console-flap-seam: rgb(0 0 0 / 54%);
+  --console-flap-highlight: rgb(255 255 255 / 8%);
   --brand-btn-shadow: 0 12px 28px -12px rgb(99 102 241 / 58%), 0 2px 8px -2px rgb(0 0 0 / 48%);
   --brand-badge-ring: rgb(165 180 252 / 20%);
   --auth-card-glint: linear-gradient(90deg, transparent 8%, rgb(129 140 248 / 48%) 36%, rgb(167 139 250 / 48%) 64%, transparent 92%);
@@ -57,16 +73,56 @@
   box-shadow: var(--paper-shadow);
 }
 
+.gc-hero-band {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--frame-radius) - 2px);
+}
+
 .gc-home-card,
 .gc-home-stat {
+  contain: layout style paint;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-card);
   background-color: var(--surface-solid);
   box-shadow: var(--surface-shadow);
   transition:
-    border-color var(--motion-hover) var(--motion-ease-fluid),
-    box-shadow var(--motion-hover) var(--motion-ease-fluid),
-    transform var(--motion-hover) var(--motion-ease-fluid);
+    border-color var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid),
+    box-shadow var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid),
+    transform var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid);
+}
+
+/* 滚入视口卡片渐进浮现（仅走 transform + opacity，绝不触发布局重排） */
+.gc-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--vt-home-enter-shift, 14px), 0);
+  transition:
+    opacity var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-reveal-delay, 0ms),
+    transform var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-reveal-delay, 0ms);
+}
+
+.gc-reveal.gc-reveal-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 首页与认证页小控件交互顺滑微调（按钮按压、标签切换、语言/下拉弹层） */
+.gc-scene-root .btn:not(:disabled),
+.gc-scene-root .gc-bar-link,
+.gc-scene-root .header-nav-link {
+  transition:
+    transform var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    background-color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    border-color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    box-shadow var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid);
+}
+
+.gc-scene-root .btn:not(:disabled):active,
+.gc-scene-root .gc-bar-link:active,
+.gc-scene-root .header-nav-link:active {
+  transform: scale(0.975);
+  transition-duration: var(--vt-home-press-ms, 110ms);
 }
 
 .gc-home-inset {
@@ -788,8 +844,16 @@
   .gc-scene-fade-leave-active {
     transition-duration: 0ms !important;
   }
+  .gc-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
   .gc-brand-btn:hover,
   .gc-brand-btn:active,
+  .gc-scene-root .btn:active,
+  .gc-scene-root .gc-bar-link:active,
+  .gc-scene-root .header-nav-link:active,
   .gc-home-stat:hover,
   .gc-home-card-lift:hover {
     transform: none !important;
