@@ -5,7 +5,9 @@
       <div class="ribbon-track" :class="{ 'ribbon-track-paused': !active }">
         <div v-for="copy in 2" :key="copy" class="ribbon-copy" :aria-hidden="true">
           <span v-for="(item, index) in items" :key="`${copy}-${index}`" class="ribbon-item">
-            <ProviderIcon :brand="item.brand" size="1.1em" color="currentColor" />
+            <!-- 各家 logo 用原本的品牌配色；Gemini 用四色的 Google「G」。 -->
+            <GoogleMark v-if="item.brand === 'gemini'" class="ribbon-mark" />
+            <ProviderIcon v-else :brand="item.brand" size="1.1em" />
             <span>{{ item.name }}</span>
             <span class="ribbon-star">✦</span>
           </span>
@@ -19,6 +21,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
+import GoogleMark from '@/components/auth/GoogleMark.vue'
 import { homeLoginMotion } from '@/components/gotocc/motion/homeMotion'
 import { useViewportActive } from './useViewportActive'
 
@@ -50,21 +53,21 @@ const ribbonStyle = computed(() => ({
   padding: clamp(28px, 4vw, 52px) 0;
 }
 
-/* 彩色长带：从天蓝经靛紫、品红到橙色的渐变，白字压在上面都看得清；上下各有一道同色细线隔着一点距离，像压在页面上的胶带。 */
+/* 浅色长带配深色字，各家 logo 保留原本的品牌配色；上下各有一道细线隔着一点距离，像压在页面上的胶带。
+   深色模式下也用浅色带（稍暗一点不刺眼），黑色的 OpenAI、Grok 标志才看得见。 */
 .ribbon {
-  --ribbon-colors: #0284c7 0%, #4f46e5 22%, #7c3aed 42%, #c026d3 62%, #e11d48 82%, #ea580c 100%;
   position: relative;
   left: -5%;
   width: 110%;
   transform: rotate(var(--ribbon-tilt));
-  background-image: linear-gradient(90deg, var(--ribbon-colors));
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgb(30 12 60 / 22%);
-  box-shadow: 0 18px 40px -22px rgb(124 58 237 / 50%);
+  background-color: #ffffff;
+  color: #1c1b24;
+  box-shadow: 0 0 0 1px rgb(28 27 36 / 6%), 0 16px 36px -20px rgb(60 50 120 / 32%);
 }
 
 .dark .ribbon {
-  box-shadow: 0 18px 40px -22px rgb(0 0 0 / 70%);
+  background-color: #eeedf3;
+  box-shadow: 0 16px 36px -20px rgb(0 0 0 / 70%);
 }
 
 .ribbon::before,
@@ -74,8 +77,7 @@ const ribbonStyle = computed(() => ({
   left: 0;
   right: 0;
   height: 1px;
-  background-image: linear-gradient(90deg, var(--ribbon-colors));
-  opacity: 0.75;
+  background-color: rgb(28 27 36 / 22%);
 }
 
 .ribbon::before {
@@ -113,7 +115,20 @@ const ribbonStyle = computed(() => ({
   white-space: nowrap;
 }
 
+.ribbon-mark {
+  width: 1.1em;
+  height: 1.1em;
+  flex-shrink: 0;
+}
+
+.dark .ribbon::before,
+.dark .ribbon::after {
+  background-color: rgb(238 237 243 / 40%);
+}
+
+/* 星标用品牌紫，和各家 logo 一起点缀颜色。 */
 .ribbon-star {
+  color: #7c3aed;
   margin: 0 1.4em;
   font-size: 0.85em;
   opacity: 0.9;
