@@ -155,8 +155,8 @@ onBeforeUnmount(stopAll)
   display: inline-flex;
   align-items: flex-end;
   gap: 0.4rem;
-  --flap-w: clamp(18px, 4.3vw, 27px);
-  --flap-h: clamp(28px, 6.2vw, 40px);
+  --flap-w: clamp(15px, 4vw, 27px);
+  --flap-h: clamp(25px, 6vw, 40px);
   --flap-radius: 6px;
   /* 石墨翻片带一点靛紫，和品牌色同一调子；深色模式下边缘多一道浅线和卡片分开。
      渐变用 background-image：构建时的卡片透明度处理会把 background 简写里的变量包进 color-mix，渐变放进去就失效。 */
@@ -182,7 +182,7 @@ onBeforeUnmount(stopAll)
 .flap-row {
   display: inline-flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: clamp(2px, 0.4vw, 3px);
 }
 
 .flap-tile {
