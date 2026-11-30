@@ -407,7 +407,12 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	checkinHandler := handler.NewCheckinHandler(dailyCheckinService)
+	easterEggRepository := repository.NewEasterEggRepository(client)
+	easterEggService, err := service.NewEasterEggService(easterEggRepository, resellerRepository, settingRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
+	if err != nil {
+		return nil, err
+	}
+	checkinHandler := handler.NewCheckinHandler(dailyCheckinService, easterEggService)
 	serviceStatusRepository := repository.NewServiceStatusRepository(db)
 	serviceStatusService := service.NewServiceStatusService(serviceStatusRepository, apiKeyService, modelPlazaService)
 	serviceStatusHandler := handler.NewServiceStatusHandler(serviceStatusService)

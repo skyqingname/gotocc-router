@@ -1,5 +1,12 @@
 # Database Migrations
 
+Migration `349_easter_egg_finds.sql` adds `easter_egg_finds`, one row per user
+and site-local calendar day when the console easter egg is found, with the
+reward credited at that time. The `(user_id, found_date)` pair is unique, so a
+user finds at most one a day; `found_date` is indexed for the site-wide daily
+count. Only a new table is created; no existing table is locked or rewritten.
+See [check-in and service status](../../docs/SERVICE_STATUS_AND_CHECKIN.md).
+
 Migration `348_async_image_task_thumbnails.sql` (Plus `319_async_image_task_thumbnails.sql`)
 adds the durable console thumbnail queue to `async_image_tasks`: `thumbnails`,
 `thumbnail_retry_at` and `thumbnail_attempts`, plus a partial index over completed
