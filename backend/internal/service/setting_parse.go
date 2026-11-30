@@ -64,7 +64,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyEmailVerifyEnabled:                        "false",
 		SettingKeyRegistrationEmailSuffixWhitelist:          "[]",
 		SettingKeyRegistrationEmailDomainQuotaEnabled:       "false",
-		SettingKeyPromoCodeEnabled:                          "true", // 默认启用优惠码功能
+		SettingKeyPromoCodeEnabled:                          "false",
 		SettingKeyLoginAgreementEnabled:                     "false",
 		SettingKeyLoginAgreementMode:                        defaultLoginAgreementMode,
 		SettingKeyLoginAgreementUpdatedAt:                   defaultLoginAgreementDate,
@@ -195,14 +195,23 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyOpsQueryModeDefault:          "auto",
 		SettingKeyOpsMetricsIntervalSeconds:    "60",
 
+		// Model quality inspection defaults (disabled, conservative limits)
+		SettingKeyModelQualityInspectionEnabled:              "false",
+		SettingKeyQualityInspectionQuarantineEnabled:         "false",
+		SettingKeyQualityInspectionQuarantineCooldownMinutes: "60",
+		SettingKeyQualityInspectionMaxRequestsPerRound:       "30",
+		SettingKeyQualityInspectionStabilityRounds:           "5",
+
 		// Channel monitor defaults (enabled, 60s)
-		SettingKeyChannelMonitorEnabled:                "true",
-		SettingKeyChannelMonitorMode:                   ChannelMonitorModeV1,
-		SettingKeyChannelMonitorDefaultIntervalSeconds: "60",
-		SettingKeyChannelMonitorHideThroughput:         "true",
-		SettingKeyChannelMonitorV1Enabled:              "false",
-		SettingKeyChannelMonitorShowQuota:              "false",
-		SettingKeyChannelMonitorHideUserRanking:        "false",
+		SettingKeyChannelMonitorEnabled:                           "true",
+		SettingKeyChannelMonitorMode:                              ChannelMonitorModeV1,
+		SettingKeyChannelMonitorDefaultIntervalSeconds:            "60",
+		SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds: strconv.Itoa(monitorDefaultResponseHeaderTimeoutSeconds),
+		SettingKeyChannelMonitorProbeTotalTimeoutSeconds:          strconv.Itoa(monitorDefaultTotalTimeoutSeconds),
+		SettingKeyChannelMonitorHideThroughput:                    "true",
+		SettingKeyChannelMonitorV1Enabled:                         "false",
+		SettingKeyChannelMonitorShowQuota:                         "false",
+		SettingKeyChannelMonitorHideUserRanking:                   "false",
 
 		// Grok: safe defaults — no cross-vendor model rewrite unless operators enable it.
 		// Keep "false" even though official later flipped the in-tree default
@@ -213,7 +222,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 
 		// Available channels feature (default disabled; opt-in)
 		SettingKeyAvailableChannelsEnabled: "false",
-		SettingKeyAvailableChannelsLayout:  AvailableChannelsLayoutCard,
+		SettingKeyAvailableChannelsLayout:  CatalogLayoutCard,
 
 		// Subscription feature (default enabled; opt-out)
 		SettingKeySubscriptionEnabled: "true",
@@ -221,6 +230,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		// Model plaza feature (default disabled; opt-in, sign-in required when enabled)
 		SettingKeyModelPlazaEnabled:       "false",
 		SettingKeyModelPlazaRequireAuth:   "true",
+		SettingKeyModelPlazaLayout:        CatalogLayoutCard,
 		SettingKeyModelPlazaDescription:   "",
 		SettingKeyPluginManagementEnabled: "false",
 
@@ -352,7 +362,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 		EmailVerifyEnabled:                     emailVerifyEnabled,
 		RegistrationEmailSuffixWhitelist:       ParseRegistrationEmailSuffixWhitelist(settings[SettingKeyRegistrationEmailSuffixWhitelist]),
 		RegistrationEmailDomainQuotaEnabled:    settings[SettingKeyRegistrationEmailDomainQuotaEnabled] == "true",
-		PromoCodeEnabled:                       settings[SettingKeyPromoCodeEnabled] != "false", // 默认启用
+		PromoCodeEnabled:                       settings[SettingKeyPromoCodeEnabled] == "true",
 		PasswordResetEnabled:                   emailVerifyEnabled && settings[SettingKeyPasswordResetEnabled] == "true",
 		FrontendURL:                            settings[SettingKeyFrontendURL],
 		InvitationCodeEnabled:                  settings[SettingKeyInvitationCodeEnabled] == "true",
@@ -847,12 +857,25 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 		}
 	}
 
+	// Model quality inspection (default: disabled)
+	result.ModelQualityInspectionEnabled = isTrueSettingValue(settings[SettingKeyModelQualityInspectionEnabled])
+	result.QualityInspectionQuarantineEnabled = isTrueSettingValue(settings[SettingKeyQualityInspectionQuarantineEnabled])
+	result.QualityInspectionQuarantineCooldownMinutes = parseIntWithRange(
+		settings[SettingKeyQualityInspectionQuarantineCooldownMinutes], 60, 5, 10080)
+	result.QualityInspectionMaxRequestsPerRound = parseIntWithRange(
+		settings[SettingKeyQualityInspectionMaxRequestsPerRound], 30, 1, 200)
+	result.QualityInspectionStabilityRounds = parseIntWithRange(
+		settings[SettingKeyQualityInspectionStabilityRounds], 5, 3, 30)
+
 	// Channel monitor feature (default: enabled, 60s)
 	result.ChannelMonitorEnabled = !isFalseSettingValue(settings[SettingKeyChannelMonitorEnabled])
 	result.ChannelMonitorMode = normalizeChannelMonitorMode(settings[SettingKeyChannelMonitorMode])
 	result.ChannelMonitorDefaultIntervalSeconds = parseChannelMonitorInterval(
 		settings[SettingKeyChannelMonitorDefaultIntervalSeconds],
 	)
+	probeTimeouts := readChannelMonitorProbeTimeouts(settings)
+	result.ChannelMonitorProbeResponseHeaderTimeoutSeconds = probeTimeouts.responseHeaderSeconds
+	result.ChannelMonitorProbeTotalTimeoutSeconds = probeTimeouts.totalSeconds
 	// 默认隐藏吞吐（迁移 206 的隐私默认）：未配置时必须与 setting_public.go 的
 	// 公开读取路径给出同一个值，否则管理端看到“未隐藏”而用户端实际已隐藏。
 	result.ChannelMonitorHideThroughput = !isFalseSettingValue(settings[SettingKeyChannelMonitorHideThroughput])
@@ -874,7 +897,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 
 	// Available channels feature (default: disabled; strict true)
 	result.AvailableChannelsEnabled = settings[SettingKeyAvailableChannelsEnabled] == "true"
-	result.AvailableChannelsLayout = normalizeAvailableChannelsLayout(settings[SettingKeyAvailableChannelsLayout])
+	result.AvailableChannelsLayout = normalizeCatalogLayout(settings[SettingKeyAvailableChannelsLayout])
 
 	// Subscription feature (default: enabled; only an explicit false disables)
 	result.SubscriptionEnabled = !isFalseSettingValue(settings[SettingKeySubscriptionEnabled])
@@ -882,6 +905,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	// Model plaza feature (default: disabled; authentication required when enabled).
 	result.ModelPlazaEnabled = settings[SettingKeyModelPlazaEnabled] == "true"
 	result.ModelPlazaRequireAuth = settings[SettingKeyModelPlazaRequireAuth] != "false"
+	result.ModelPlazaLayout = normalizeCatalogLayout(settings[SettingKeyModelPlazaLayout])
 	result.ModelPlazaDescription = settings[SettingKeyModelPlazaDescription]
 	result.PluginManagementEnabled = settings[SettingKeyPluginManagementEnabled] == "true"
 

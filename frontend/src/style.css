@@ -625,6 +625,27 @@ input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--
     @apply text-center;
   }
 
+  /* Compact and large empty states from Plus v0.2.26; the default size is unchanged. */
+  .empty-state--sm {
+    @apply px-3 py-4;
+  }
+
+  .empty-state--lg {
+    @apply px-3 py-8;
+  }
+
+  .empty-state--sm .empty-state-title {
+    @apply text-xs font-medium;
+  }
+
+  .empty-state--lg .empty-state-title {
+    @apply text-base font-semibold;
+  }
+
+  .empty-state--sm .empty-state-description {
+    @apply text-xs;
+  }
+
   .empty-state-icon {
     @apply mb-4 h-16 w-16;
     @apply text-gray-300 dark:text-dark-600;

@@ -302,13 +302,13 @@
       "source": "https://platform.claude.com/docs/en/models/fable-5-2/overview"
     },
     "gemini-4-carbon": {
-      "input_cost_per_token": 2e-06,
-      "output_cost_per_token": 1e-05,
-      "cache_read_input_token_cost": 1e-07,
+      "input_cost_per_token": 4e-06,
+      "output_cost_per_token": 2e-05,
+      "cache_read_input_token_cost": 2e-07,
       "cache_creation_input_token_cost": 0.0,
-      "input_cost_per_token_priority": 3.6e-06,
-      "output_cost_per_token_priority": 1.8e-05,
-      "cache_read_input_token_cost_priority": 1.8e-07,
+      "input_cost_per_token_priority": 7.2e-06,
+      "output_cost_per_token_priority": 3.6e-05,
+      "cache_read_input_token_cost_priority": 3.6e-07,
       "litellm_provider": "gemini",
       "mode": "chat",
       "supports_prompt_caching": true,
@@ -403,28 +403,26 @@
     "glm-4.5v": "2026-10-25",
     "glm-4.6v": "2026-10-25",
     "claude-fable-5-2": "2026-11-11",
-    "gemini-4-carbon": "2026-11-11",
+    "gemini-4-carbon": "2026-11-30",
     "gemini-4-hydrogen": "2026-11-15",
     "gpt-6.2-sol": "2026-11-18",
     "gpt-6.2-astra": "2026-11-18"
   },
   "model_pricing_notes": {
     "gemini-4-carbon": {
-      "verified_on": "2026-11-11",
-      "current_price_valid_through": "2026-11-30",
-      "announced_price_effective_from": "2026-12-01",
-      "announced_standard_per_million": {
-        "input": 4,
-        "output": 20,
-        "cache_read": 0.2
+      "verified_on": "2026-11-30",
+      "price_effective_from": "2026-12-01",
+      "previous_standard_per_million": {
+        "input": 2,
+        "output": 10,
+        "cache_read": 0.1
       },
-      "announced_priority_per_million": {
-        "input": 7.2,
-        "output": 36,
-        "cache_read": 0.36
+      "previous_priority_per_million": {
+        "input": 3.6,
+        "output": 18,
+        "cache_read": 0.18
       },
-      "automatic_date_switch": false,
-      "note": "Explicit caching is unsupported. Current promotional rates are frozen in this release; review and update before the announced price change."
+      "note": "Google's pricing page lists $2/$10/$0.10 standard, $3.60/$18/$0.18 priority through 2026-11-30 and $4/$20/$0.20 standard, $7.20/$36/$0.36 priority starting 2026-12-01. This card carries the 2026-12-01 rates; it applies from the moment the release is deployed. Explicit caching is unsupported."
     },
     "gemini-4-hydrogen": {
       "verified_on": "2026-11-15",

@@ -186,7 +186,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		RechargeBonusTiers:            cfg.RechargeBonusTiers,
 		RechargeBonusMode:             cfg.RechargeBonusMode,
 		RechargeBonusNotice:           cfg.RechargeBonusNotice,
-		RedeemPurchaseEnabled:         cfg.Enabled && cfg.RedeemPurchaseEnabled,
+		RedeemPurchaseEnabled:         cfg.RedeemPurchaseEnabled,
 		RedeemPurchaseURL:             cfg.RedeemPurchaseURL,
 		RedeemPurchaseMode:            cfg.RedeemPurchaseMode,
 		HelpText:                      cfg.HelpText,

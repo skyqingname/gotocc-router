@@ -1,0 +1,847 @@
+/* GoToCC 访客首页、登录注册页质感统一，以及「首页 ↔ 登录 ↔ 控制台」跨场景过渡动画。
+   所有时长、缓动、位移参数由 homeMotion.ts 从根目录 home-login-motion.json 写入 :root。
+   在 console-hover.css 之后加载；不动 console-glass.css 里的流动背景速度和幅度。 */
+
+:root {
+  --console-brand-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --console-hero-wash:
+    radial-gradient(46% 34% at 50% 24%, color-mix(in srgb, var(--console-paper-fill) 66%, transparent) 0%, transparent 74%),
+    linear-gradient(to bottom, transparent 66%, var(--console-paper-fill) 100%);
+  --console-terminal-bg: #161822;
+  --brand-btn-shadow: 0 10px 24px -12px rgb(79 70 229 / 62%), 0 2px 6px -2px rgb(79 70 229 / 28%);
+  --brand-badge-ring: rgb(99 102 241 / 22%);
+  --auth-card-glint: linear-gradient(90deg, transparent 8%, rgb(99 102 241 / 52%) 36%, rgb(139 92 246 / 52%) 64%, transparent 92%);
+}
+
+.dark {
+  --console-hero-wash:
+    radial-gradient(46% 34% at 50% 24%, color-mix(in srgb, var(--console-paper-fill) 58%, transparent) 0%, transparent 74%),
+    linear-gradient(to bottom, transparent 66%, var(--console-paper-fill) 100%);
+  --console-terminal-bg: #11131b;
+  --brand-btn-shadow: 0 12px 28px -12px rgb(99 102 241 / 58%), 0 2px 8px -2px rgb(0 0 0 / 48%);
+  --brand-badge-ring: rgb(165 180 252 / 20%);
+  --auth-card-glint: linear-gradient(90deg, transparent 8%, rgb(129 140 248 / 48%) 36%, rgb(167 139 250 / 48%) 64%, transparent 92%);
+}
+
+/* ============ 共享场景底布（与控制台 .app-layout::before + .console-aurora 同构） ============ */
+.gc-scene-root {
+  position: relative;
+  isolation: isolate;
+  color: var(--surface-text);
+  background-color: transparent;
+}
+
+.auth-layout.gc-scene-root {
+  background-color: transparent;
+  background-image: none;
+}
+
+.gc-scene-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  background: var(--console-canvas);
+}
+
+:root[data-console-background] .gc-scene-canvas {
+  background: linear-gradient(var(--console-background-mask), var(--console-background-mask)), var(--console-custom-background-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ============ 控制台同款实底加框面板、暖色纸面与主按钮 ============ */
+.gc-floating-bar {
+  border: 1px solid var(--frame-edge);
+  border-radius: var(--frame-radius);
+  background-color: var(--console-frame-fill);
+  box-shadow: var(--frame-shadow);
+}
+
+.gc-home-paper {
+  border-radius: var(--frame-radius);
+  background-color: var(--console-paper-fill);
+  box-shadow: var(--paper-shadow);
+}
+
+.gc-hero-band {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--frame-radius) - 2px);
+}
+
+.gc-home-card,
+.gc-home-stat {
+  contain: layout style paint;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+  transition:
+    border-color var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid),
+    box-shadow var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid),
+    transform var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid);
+}
+
+/* 滚入视口卡片渐进浮现（仅走 transform + opacity，绝不触发布局重排）。
+   类名与控制台的 .gc-reveal（内容切换动画）分开：本文件全局加载，同名会把控制台弹窗标题等元素压成透明。 */
+.gc-home-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--vt-home-enter-shift, 14px), 0);
+  transition:
+    opacity var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-home-reveal-delay, 0ms),
+    transform var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-home-reveal-delay, 0ms);
+}
+
+.gc-home-reveal.gc-home-reveal-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 首页与认证页小控件交互顺滑微调（按钮按压、标签切换、语言/下拉弹层） */
+.gc-scene-root .btn:not(:disabled),
+.gc-scene-root .gc-bar-link,
+.gc-scene-root .header-nav-link {
+  transition:
+    transform var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    background-color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    border-color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    color var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid),
+    box-shadow var(--vt-home-hover-ms, 210ms) var(--vt-ease-fluid);
+}
+
+.gc-scene-root .btn:not(:disabled):active,
+.gc-scene-root .gc-bar-link:active,
+.gc-scene-root .header-nav-link:active {
+  transform: scale(0.975);
+  transition-duration: var(--vt-home-press-ms, 110ms);
+}
+
+.gc-home-inset {
+  background-color: var(--surface-soft);
+  border-color: var(--frame-divider);
+}
+
+.gc-brand-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgb(99 102 241 / 42%);
+  border-radius: var(--surface-radius-control);
+  background-color: transparent;
+  background-image: var(--console-brand-gradient);
+  color: #ffffff;
+  box-shadow: var(--brand-btn-shadow);
+  transition:
+    transform var(--motion-hover) var(--motion-ease-fluid),
+    box-shadow var(--motion-hover) var(--motion-ease-fluid),
+    filter var(--motion-hover) var(--motion-ease-fluid);
+}
+
+.gc-brand-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, var(--btn-sheen) 50%, transparent 70%);
+  transform: translateX(-110%);
+}
+
+@media (hover: hover) {
+  .gc-brand-btn:hover {
+    transform: translateY(var(--hover-lift));
+    filter: brightness(1.05);
+  }
+  .gc-brand-btn:hover::after {
+    transform: translateX(110%);
+    transition: transform var(--motion-sheen) var(--motion-ease-fluid);
+  }
+  .gc-home-card:hover,
+  .gc-home-stat:hover {
+    border-color: var(--card-hover-edge);
+    box-shadow: var(--card-hover-shadow);
+  }
+  .gc-home-stat:hover,
+  .gc-home-card-lift:hover {
+    transform: translateY(var(--hover-lift-card));
+  }
+}
+
+.gc-brand-btn:active {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--motion-press);
+}
+
+.gc-brand-btn:focus-visible {
+  outline: 2px solid theme('colors.primary.500');
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-product-ui] .gc-scene-root :is(.gc-home-card, .gc-home-stat, .auth-card, [data-glow]):hover {
+    background-image: radial-gradient(var(--card-glow-size) circle at var(--glow-x) var(--glow-y), var(--card-glow), transparent 70%);
+  }
+}
+
+/* 首页顶部悬浮框与登录页顶部工具条：与控制台顶栏一致的交互态 */
+.gc-bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 36px;
+  padding: 0 0.625rem;
+  border-radius: var(--surface-radius-control);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--surface-text);
+  transition:
+    background-color var(--motion-hover) var(--motion-ease-fluid),
+    color var(--motion-hover) var(--motion-ease-fluid);
+}
+
+.gc-bar-link:hover,
+.gc-bar-link:focus-visible {
+  background-color: var(--surface-hover);
+  color: theme('colors.primary.600');
+}
+
+.dark .gc-bar-link:hover,
+.dark .gc-bar-link:focus-visible {
+  color: theme('colors.primary.300');
+}
+
+.gc-bar-link:focus-visible {
+  outline: 2px solid theme('colors.primary.500');
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .gc-header-responsive .header-nav-label {
+    display: none;
+  }
+  .gc-hide-below-sm {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .gc-hide-below-md {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .gc-hide-below-lg {
+    display: none;
+  }
+}
+
+/* ============ 登录与认证外壳 ============ */
+.auth-layout.gc-scene-root .auth-card {
+  position: relative;
+  overflow: visible;
+  border: 1px solid var(--frame-edge);
+  border-radius: var(--frame-radius);
+  background-color: var(--surface-panel);
+  box-shadow: var(--paper-shadow);
+}
+
+.auth-layout.gc-scene-root .auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 18px auto;
+  height: 1px;
+  pointer-events: none;
+  background: var(--auth-card-glint);
+}
+
+.auth-layout.gc-scene-root .auth-brand {
+  min-height: 0;
+  border-bottom: 1px solid var(--frame-divider);
+}
+
+.auth-layout.gc-scene-root .auth-brand-mark {
+  box-shadow: 0 0 0 1px var(--brand-badge-ring), var(--surface-shadow);
+}
+
+.auth-layout.gc-scene-root .auth-card h2 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.auth-layout.gc-scene-root .auth-card-footer {
+  border-top: 1px solid var(--frame-divider);
+}
+
+/* ============ View Transitions 命名绑定（仅在过渡期间激活，避免常驻创建层叠上下文） ============ */
+:root[data-product-ui] {
+  background-color: var(--console-canvas);
+}
+
+:root[data-gc-vt] {
+  view-transition-name: none;
+}
+
+/* 过渡期间画布底色由 html/body 承接，避免 .app-layout::before 被截进 gc-console-page 遮住底层流动极光。 */
+:root[data-gc-vt]:not([data-console-background]) .app-layout::before {
+  background: transparent;
+}
+
+:root[data-gc-vt]:not([data-console-background]) .console-aurora {
+  view-transition-name: gc-aurora;
+}
+
+/* 三个场景各自独立页面层，保留自身滚动位置与高度，绝不纵向挤压变形。 */
+:root[data-gc-vt] .gc-home-stage {
+  view-transition-name: gc-home-page;
+}
+
+:root[data-gc-vt] .gc-auth-stage {
+  view-transition-name: gc-auth-page;
+}
+
+:root[data-gc-vt] .app-layout {
+  view-transition-name: gc-console-page;
+}
+
+:root[data-gc-vt] .gc-home-header,
+:root[data-gc-vt] .gc-auth-header,
+:root[data-gc-vt] .app-layout .app-header {
+  view-transition-name: gc-shell-bar;
+}
+
+:root[data-gc-vt] [data-vt-role="brand-logo"] {
+  view-transition-name: gc-brand-logo;
+}
+
+@media (min-width: 1024px) {
+  :root[data-gc-vt] .app-layout .sidebar {
+    view-transition-name: gc-console-sidebar;
+  }
+  :root[data-gc-vt] .app-layout .sidebar-logo {
+    view-transition-name: gc-brand-logo;
+  }
+}
+
+@media (max-width: 1023px) {
+  :root[data-gc-vt] .app-layout .header-mobile-logo {
+    view-transition-name: gc-brand-logo;
+  }
+}
+
+/* 舞台卡片变形绑定：首页主按钮 ↔ 登录卡片 ↔ 控制台正文面板 */
+:root[data-gc-vt="home-to-auth"] [data-vt-cta-active="true"],
+:root[data-gc-vt="auth-to-home"] [data-vt-cta-active="true"],
+:root[data-gc-vt="home-to-console"] [data-vt-cta-active="true"],
+:root[data-gc-vt="console-to-home"] [data-vt-cta-active="true"],
+:root[data-gc-vt="home-to-auth"] .auth-layout .auth-card,
+:root[data-gc-vt="auth-to-home"] .auth-layout .auth-card,
+:root[data-gc-vt="auth-to-console"] .auth-layout .auth-card,
+:root[data-gc-vt="console-to-auth"] .auth-layout .auth-card,
+:root[data-gc-vt="auth-switch"] .auth-layout .auth-card,
+:root[data-gc-vt="auth-to-console"] .app-layout .app-main,
+:root[data-gc-vt="console-to-auth"] .app-layout .app-main,
+:root[data-gc-vt="home-to-console"] .app-layout .app-main,
+:root[data-gc-vt="console-to-home"] .app-layout .app-main {
+  view-transition-name: gc-stage-card;
+}
+
+:root[data-gc-vt="auth-switch"] [data-vt-role="auth-content"] {
+  view-transition-name: gc-auth-content;
+}
+
+/* ============ View Transitions 层级与基础合成设置 ============ */
+::view-transition-group(gc-aurora) {
+  z-index: 1;
+  animation: none;
+}
+
+::view-transition-old(gc-aurora) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(gc-aurora) {
+  animation: none;
+  opacity: 1;
+}
+
+::view-transition-group(gc-home-page),
+::view-transition-group(gc-auth-page),
+::view-transition-group(gc-console-page) {
+  z-index: 2;
+  animation: none;
+}
+
+::view-transition-group(gc-stage-card) {
+  z-index: 12;
+  overflow: hidden;
+  border-radius: var(--frame-radius);
+  box-shadow: var(--paper-shadow);
+  animation-timing-function: var(--vt-ease-fluid);
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="auth-to-home"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="auth-switch"]::view-transition-group(gc-stage-card) {
+  background-color: var(--surface-panel);
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="console-to-auth"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="home-to-console"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="console-to-home"]::view-transition-group(gc-stage-card) {
+  background-color: var(--console-paper-fill);
+}
+
+::view-transition-group(gc-shell-bar) {
+  z-index: 14;
+  overflow: hidden;
+  border-radius: var(--frame-radius);
+  animation-timing-function: var(--vt-ease-fluid);
+}
+
+::view-transition-group(gc-console-sidebar) {
+  z-index: 16;
+  animation-timing-function: var(--vt-ease-fluid);
+}
+
+::view-transition-group(gc-auth-content) {
+  z-index: 18;
+  animation-timing-function: var(--vt-ease-fluid);
+}
+
+::view-transition-group(gc-brand-logo) {
+  z-index: 24;
+  animation-timing-function: var(--vt-ease-fluid);
+}
+
+::view-transition-image-pair(gc-stage-card),
+::view-transition-image-pair(gc-shell-bar) {
+  overflow: hidden;
+  border-radius: var(--frame-radius);
+  isolation: auto;
+}
+
+::view-transition-old(gc-brand-logo),
+::view-transition-new(gc-brand-logo) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(gc-home-page),
+::view-transition-new(gc-home-page),
+::view-transition-old(gc-auth-page),
+::view-transition-new(gc-auth-page),
+::view-transition-old(gc-console-page),
+::view-transition-new(gc-console-page),
+::view-transition-old(gc-stage-card),
+::view-transition-new(gc-stage-card),
+::view-transition-old(gc-shell-bar),
+::view-transition-new(gc-shell-bar),
+::view-transition-old(gc-console-sidebar),
+::view-transition-new(gc-console-sidebar),
+::view-transition-old(gc-auth-content),
+::view-transition-new(gc-auth-content) {
+  mix-blend-mode: normal;
+}
+
+/* ============ 1. 首页 → 登录页 ============ */
+:root[data-gc-vt="home-to-auth"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="home-to-auth"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="home-to-auth"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-home-to-auth-ms);
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-old(gc-home-page) {
+  animation: gc-vt-home-out calc(var(--vt-home-to-auth-ms) * var(--vt-old-exit-ratio)) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-new(gc-auth-page) {
+  animation: gc-vt-fade-in calc(var(--vt-home-to-auth-ms) * 0.65) var(--vt-ease-enter) calc(var(--vt-home-to-auth-ms) * var(--vt-new-enter-delay-ratio)) both;
+}
+
+/* 按钮保持原始 1:1 清晰度并迅速融进展开的圆角卡壳，避免放大拉伸文字。 */
+:root[data-gc-vt="home-to-auth"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: center;
+  animation: gc-vt-fade-out calc(var(--vt-home-to-auth-ms) * 0.22) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-in calc(var(--vt-home-to-auth-ms) * 0.7) var(--vt-ease-enter) calc(var(--vt-home-to-auth-ms) * 0.14) both;
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-old(gc-shell-bar) {
+  animation: gc-vt-fade-out calc(var(--vt-home-to-auth-ms) * 0.36) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="home-to-auth"]::view-transition-new(gc-shell-bar) {
+  animation: gc-vt-fade-in calc(var(--vt-home-to-auth-ms) * 0.68) var(--vt-ease-enter) calc(var(--vt-home-to-auth-ms) * 0.1) both;
+}
+
+/* ============ 2. 登录页 → 首页 ============ */
+:root[data-gc-vt="auth-to-home"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="auth-to-home"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="auth-to-home"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-auth-to-home-ms);
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-old(gc-auth-page) {
+  animation: gc-vt-fade-out calc(var(--vt-auth-to-home-ms) * 0.32) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-new(gc-home-page) {
+  animation: gc-vt-home-in calc(var(--vt-auth-to-home-ms) * 0.85) var(--vt-ease-fluid) calc(var(--vt-auth-to-home-ms) * 0.1) both;
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-out calc(var(--vt-auth-to-home-ms) * 0.32) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: center;
+  animation: gc-vt-fade-in calc(var(--vt-auth-to-home-ms) * 0.56) var(--vt-ease-enter) calc(var(--vt-auth-to-home-ms) * 0.24) both;
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-old(gc-shell-bar) {
+  animation: gc-vt-fade-out calc(var(--vt-auth-to-home-ms) * 0.36) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-home"]::view-transition-new(gc-shell-bar) {
+  animation: gc-vt-fade-in calc(var(--vt-auth-to-home-ms) * 0.65) var(--vt-ease-enter) calc(var(--vt-auth-to-home-ms) * 0.1) both;
+}
+
+/* ============ 3. 登录页 → 控制台（侧栏 → 顶栏 → 正文依次就位） ============ */
+:root[data-gc-vt="auth-to-console"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="auth-to-console"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="auth-to-console"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-auth-to-console-ms);
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-new(gc-console-sidebar) {
+  animation: gc-vt-sidebar-in var(--vt-console-panel-ms) var(--vt-ease-fluid) var(--vt-console-sidebar-delay) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-old(gc-shell-bar) {
+  animation: gc-vt-fade-out calc(var(--vt-console-panel-ms) * 0.36) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-new(gc-shell-bar) {
+  animation: gc-vt-fade-in calc(var(--vt-console-panel-ms) * 0.72) var(--vt-ease-enter) var(--vt-console-header-delay) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-out calc(var(--vt-auth-to-console-ms) * 0.28) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  animation: gc-vt-main-in var(--vt-console-panel-ms) var(--vt-ease-fluid) var(--vt-console-main-delay) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-old(gc-auth-page) {
+  animation: gc-vt-fade-out calc(var(--vt-auth-to-console-ms) * 0.32) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-to-console"]::view-transition-new(gc-console-page) {
+  animation: gc-vt-fade-in calc(var(--vt-auth-to-console-ms) * 0.6) var(--vt-ease-enter) var(--vt-console-sidebar-delay) both;
+}
+
+/* ============ 4. 控制台 → 登录页（退出登录收拢回登录卡） ============ */
+:root[data-gc-vt="console-to-auth"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="console-to-auth"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="console-to-auth"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-console-to-auth-ms);
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-old(gc-console-sidebar) {
+  animation: gc-vt-sidebar-out calc(var(--vt-console-to-auth-ms) * 0.56) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  animation: gc-vt-fade-out calc(var(--vt-console-to-auth-ms) * 0.34) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-in calc(var(--vt-console-to-auth-ms) * 0.72) var(--vt-ease-enter) calc(var(--vt-console-to-auth-ms) * 0.16) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-old(gc-shell-bar) {
+  animation: gc-vt-fade-out calc(var(--vt-console-to-auth-ms) * 0.36) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-new(gc-shell-bar) {
+  animation: gc-vt-fade-in calc(var(--vt-console-to-auth-ms) * 0.65) var(--vt-ease-enter) calc(var(--vt-console-to-auth-ms) * 0.12) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-old(gc-console-page) {
+  animation: gc-vt-fade-out calc(var(--vt-console-to-auth-ms) * 0.34) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-auth"]::view-transition-new(gc-auth-page) {
+  animation: gc-vt-fade-in calc(var(--vt-console-to-auth-ms) * 0.65) var(--vt-ease-enter) calc(var(--vt-console-to-auth-ms) * 0.14) both;
+}
+
+/* ============ 5. 登录 ↔ 注册 ↔ 忘记密码 ↔ 邮箱验证 ============ */
+:root[data-gc-vt="auth-switch"]::view-transition-group(gc-shell-bar) {
+  animation: none;
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-old(gc-shell-bar) {
+  animation: none;
+  opacity: 0;
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-new(gc-shell-bar) {
+  animation: none;
+  opacity: 1;
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="auth-switch"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-auth-switch-ms);
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-out calc(var(--vt-auth-switch-ms) * 0.45) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  animation: gc-vt-fade-in calc(var(--vt-auth-switch-ms) * 0.6) var(--vt-ease-enter) both;
+}
+
+:root[data-gc-vt="auth-switch"]::view-transition-group(gc-auth-content) {
+  animation-duration: var(--vt-auth-switch-ms);
+}
+
+:root[data-gc-vt="auth-switch"][data-gc-vt-dir="forward"]::view-transition-old(gc-auth-content) {
+  animation: gc-vt-switch-out-left calc(var(--vt-auth-switch-ms) * 0.52) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-switch"][data-gc-vt-dir="forward"]::view-transition-new(gc-auth-content) {
+  animation: gc-vt-switch-in-right calc(var(--vt-auth-switch-ms) * 0.85) var(--vt-ease-fluid) calc(var(--vt-auth-switch-ms) * 0.14) both;
+}
+
+:root[data-gc-vt="auth-switch"][data-gc-vt-dir="backward"]::view-transition-old(gc-auth-content) {
+  animation: gc-vt-switch-out-right calc(var(--vt-auth-switch-ms) * 0.52) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="auth-switch"][data-gc-vt-dir="backward"]::view-transition-new(gc-auth-content) {
+  animation: gc-vt-switch-in-left calc(var(--vt-auth-switch-ms) * 0.85) var(--vt-ease-fluid) calc(var(--vt-auth-switch-ms) * 0.14) both;
+}
+
+/* ============ 6 & 7. 首页 ↔ 控制台（已登录用户直达与返回） ============ */
+:root[data-gc-vt="home-to-console"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="home-to-console"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="home-to-console"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-home-to-console-ms);
+}
+
+:root[data-gc-vt="home-to-console"]::view-transition-new(gc-console-sidebar) {
+  animation: gc-vt-sidebar-in var(--vt-console-panel-ms) var(--vt-ease-fluid) var(--vt-console-sidebar-delay) both;
+}
+
+:root[data-gc-vt="home-to-console"]::view-transition-old(gc-home-page) {
+  animation: gc-vt-home-out calc(var(--vt-home-to-console-ms) * 0.38) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="home-to-console"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: center;
+  animation: gc-vt-fade-out calc(var(--vt-home-to-console-ms) * 0.22) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="home-to-console"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  animation: gc-vt-main-in var(--vt-console-panel-ms) var(--vt-ease-fluid) var(--vt-console-main-delay) both;
+}
+
+:root[data-gc-vt="home-to-console"]::view-transition-new(gc-console-page) {
+  animation: gc-vt-fade-in calc(var(--vt-home-to-console-ms) * 0.6) var(--vt-ease-enter) var(--vt-console-sidebar-delay) both;
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-group(gc-stage-card),
+:root[data-gc-vt="console-to-home"]::view-transition-group(gc-shell-bar),
+:root[data-gc-vt="console-to-home"]::view-transition-group(gc-brand-logo) {
+  animation-duration: var(--vt-console-to-home-ms);
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-old(gc-console-sidebar) {
+  animation: gc-vt-sidebar-out calc(var(--vt-console-to-home-ms) * 0.52) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-old(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  animation: gc-vt-fade-out calc(var(--vt-console-to-home-ms) * 0.34) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-new(gc-stage-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: center;
+  animation: gc-vt-fade-in calc(var(--vt-console-to-home-ms) * 0.58) var(--vt-ease-enter) calc(var(--vt-console-to-home-ms) * 0.22) both;
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-old(gc-console-page) {
+  animation: gc-vt-fade-out calc(var(--vt-console-to-home-ms) * 0.36) var(--vt-ease-exit) both;
+}
+
+:root[data-gc-vt="console-to-home"]::view-transition-new(gc-home-page) {
+  animation: gc-vt-home-in calc(var(--vt-console-to-home-ms) * 0.85) var(--vt-ease-fluid) calc(var(--vt-console-to-home-ms) * 0.1) both;
+}
+
+/* ============ 关键帧（只动 transform 与 opacity，避免重排） ============ */
+@keyframes gc-vt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes gc-vt-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes gc-vt-home-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, var(--vt-home-exit-shift), 0); }
+}
+
+@keyframes gc-vt-home-in {
+  from { opacity: 0; transform: translate3d(0, var(--vt-home-enter-shift), 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes gc-vt-sidebar-in {
+  from { opacity: 0; transform: translate3d(var(--vt-console-sidebar-shift), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes gc-vt-sidebar-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(var(--vt-console-sidebar-shift), 0, 0); }
+}
+
+@keyframes gc-vt-main-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--vt-console-main-shift), 0) scale(var(--vt-console-main-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gc-vt-switch-out-left {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(calc(var(--vt-auth-switch-shift) * -1), 0, 0); }
+}
+
+@keyframes gc-vt-switch-in-right {
+  from { opacity: 0; transform: translate3d(var(--vt-auth-switch-shift), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes gc-vt-switch-out-right {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(var(--vt-auth-switch-shift), 0, 0); }
+}
+
+@keyframes gc-vt-switch-in-left {
+  from { opacity: 0; transform: translate3d(calc(var(--vt-auth-switch-shift) * -1), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ============ 不支持 View Transitions 时的柔和淡入淡出降级 ============ */
+.gc-scene-fade-enter-active {
+  transition: opacity var(--vt-fade-fallback-ms) var(--vt-ease-enter);
+}
+
+.gc-scene-fade-leave-active {
+  transition: opacity calc(var(--vt-fade-fallback-ms) * 0.7) var(--vt-ease-exit);
+}
+
+.gc-scene-fade-enter-from,
+.gc-scene-fade-leave-to {
+  opacity: 0;
+}
+
+/* ============ 减少动态效果：直接切换，关闭位移与扫光 ============ */
+@media (prefers-reduced-motion: reduce) {
+  .gc-brand-btn::after {
+    display: none;
+  }
+  .gc-brand-btn,
+  .gc-home-card,
+  .gc-home-stat,
+  .gc-scene-fade-enter-active,
+  .gc-scene-fade-leave-active {
+    transition-duration: 0ms !important;
+  }
+  .gc-home-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .gc-brand-btn:hover,
+  .gc-brand-btn:active,
+  .gc-scene-root .btn:active,
+  .gc-scene-root .gc-bar-link:active,
+  .gc-scene-root .header-nav-link:active,
+  .gc-home-stat:hover,
+  .gc-home-card-lift:hover {
+    transform: none !important;
+  }
+}

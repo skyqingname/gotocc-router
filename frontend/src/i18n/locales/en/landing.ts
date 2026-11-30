@@ -17,7 +17,8 @@ export default {
     },
     // User-focused value proposition
     heroBadge: 'Native APIs, smart routing, usage-based billing',
-    heroTitle: 'Native AI APIs, direct and reliable',
+    heroTitlePrefix: 'One key to',
+    heroTitle: 'One key to every AI model',
     heroSubtitle: 'One Key, All AI Models',
     heroDescription: 'Operated at fair cost with transparent, community-minded pricing.',
     tags: {
@@ -54,13 +55,13 @@ export default {
     },
     features: {
       unifiedGateway: 'Unified model access',
-      unifiedGatewayDesc: 'Use one API key for Claude, GPT, Gemini, Grok, and every model available on the platform.',
+      unifiedGatewayDesc: 'Use one API key for Claude, GPT, Gemini, Grok, and more without managing separate accounts.',
       multiAccount: 'Automatic account routing',
-      multiAccountDesc: 'Smart account rotation and automatic failover keep Claude Code and Codex workflows running.',
+      multiAccountDesc: 'Smart pool routing and instant rate-limit failover keep Claude Code and Codex running smoothly.',
       balanceQuota: 'Pay as you go',
-      balanceQuotaDesc: 'Recharge what you need, inspect every usage record, and avoid idle monthly subscriptions.',
+      balanceQuotaDesc: 'Pay strictly for actual usage with live token logs and billing, zero idle monthly subscriptions.',
       dataPolicies: 'Native protocol support',
-      dataPoliciesDesc: 'Anthropic, OpenAI Compatible, and Responses protocols work by changing only the endpoint and key.',
+      dataPoliciesDesc: 'Native Anthropic, OpenAI, and Gemini protocol support. Swap only your base URL and key.',
       browseAll: 'Browse all',
       learnMore: 'Learn more',
       viewUsage: 'View usage',
@@ -113,6 +114,7 @@ export default {
       antigravity: 'Antigravity',
       more: 'More',
       empty: 'No models to display yet',
+      signInToView: 'Sign in to see every connected model',
       unavailable: 'Model data is temporarily unavailable',
     },
     stats: {
@@ -144,9 +146,16 @@ export default {
       description: 'Create one API key and connect your everyday AI tools to a single reliable endpoint.',
       button: 'Sign up and try it'
     },
+    ribbon: {
+      label: 'Connected models: ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen, GLM'
+    },
     footer: {
       allRightsReserved: 'All rights reserved.',
-      quickLinks: 'Quick links'
+      quickLinks: 'Quick links',
+      product: 'Product',
+      resources: 'Resources',
+      friends: 'Friends',
+      canvasSite: 'GoToCC Canvas'
     }
   },
 

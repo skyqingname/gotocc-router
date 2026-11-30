@@ -17,7 +17,8 @@
 
     <!-- 用户菜单：账户卡、导航、管理员入口、联系方式、退出和主题按分区排列，结构参照 TokenRouter。 -->
     <Transition name="dropdown-fade">
-      <div v-if="open" class="dropdown right-0 mt-2 w-72 origin-top-right py-0">
+      <!-- 菜单不超出窗口：账户卡和底部退出、主题固定，中间的入口过长时在菜单内滚动。 -->
+      <div v-if="open" class="dropdown user-menu right-0 mt-2 flex w-72 origin-top-right flex-col py-0">
         <div class="menu-section">
           <!-- 账户卡同时是个人资料入口，右侧齿轮提示可进入设置。 -->
           <RouterLink :to="personalPath('/profile')" class="flex items-center gap-3 rounded-lg bg-gray-50 px-2.5 py-2 transition-colors hover:bg-gray-100 dark:bg-dark-900 dark:hover:bg-dark-700" @click="open = false">
@@ -44,6 +45,7 @@
           </div>
         </div>
 
+        <div class="user-menu-scroll">
         <div v-if="authStore.isAdmin && !authStore.isSimpleMode" class="menu-section">
           <button v-if="isAdminPortal" type="button" class="menu-item" @click="switchToUserPortal">
             <Icon name="home" size="md" class="shrink-0" />
@@ -55,12 +57,12 @@
           </button>
         </div>
 
-        <!-- 导航分组的显示条件与侧栏一致：功能开关、简易模式、管理员只读协助的路径映射。 -->
+        <!-- 导航取自与侧栏共用的页面清单：功能开关、简易模式、站长客户、管理员只读协助的路径映射都一致。 -->
         <template v-if="!isAdminPortal">
           <div v-for="group in navGroups" :key="group.key" class="menu-section">
-            <RouterLink v-for="item in group.items" :key="item.path" :to="item.to" class="menu-item" @click="open = false">
-              <Icon :name="item.icon" size="md" class="shrink-0" />
-              {{ item.label }}
+            <RouterLink v-for="item in group.items" :key="item.key" :to="userNav.to(item.path)" class="menu-item" @click="open = false">
+              <component :is="item.icon" class="h-5 w-5 shrink-0" />
+              {{ item.title }}
             </RouterLink>
           </div>
         </template>
@@ -111,6 +113,8 @@
           </div>
         </div>
 
+        </div>
+
         <div class="menu-section">
           <button type="button" class="menu-item menu-item-danger" @click="logout">
             <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -148,10 +152,9 @@
 
 <script setup lang="ts">
 import { withCreditUnit } from '@/utils/credits'
-import { useResellerCustomer } from '@/composables/useResellerCustomer'
-const resellerCustomer = useResellerCustomer()
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { logoutWithTransition } from '@/components/gotocc/motion/routeTransition'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import { useUserView } from '@/composables/useUserView'
@@ -161,7 +164,7 @@ import { usePortalArea } from '@/composables/usePortalArea'
 import { useOnboardingProgress } from '@/composables/useOnboardingProgress'
 import { ADMIN_PORTAL_HOME, USER_PORTAL_HOME } from '@/utils/portalArea'
 import { supportPathForPersonalPath } from '@/utils/adminSupport'
-import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+import { useUserNav } from '@/components/gotocc/nav/userNav'
 import Icon from '@/components/icons/Icon.vue'
 import { vSegmented } from './vSegmented'
 
@@ -194,50 +197,22 @@ const showGuides = computed(() => !adminSupportContext.value && !isAdminPortal.v
 const onboarding = useOnboardingProgress()
 
 // 管理员只读协助时，个人页面路径映射到协助路由，与侧栏一致。
+const userNav = useUserNav()
 function personalPath(path: string): string {
   const id = adminSupportContext.value?.userId
-  return id ? supportPathForPersonalPath(id, path) || path : path
+  return id ? supportPathForPersonalPath(id, path)! : path
 }
 
-type MenuIcon = 'home' | 'chart' | 'key' | 'users' | 'creditCard' | 'calendar' | 'document' | 'gift' | 'userPlus' | 'sun' | 'moon'
+type MenuIcon = 'sun' | 'moon'
 
-interface NavEntry {
-  path: string
-  label: string
-  icon: MenuIcon
-  visible: boolean
-}
-
-const navGroups = computed(() => {
-  const settings = appStore.cachedPublicSettings
-  const full = !view.isSimpleMode
-  const groups: Array<{ key: string; entries: NavEntry[] }> = [
-    {
-      key: 'workspace',
-      entries: [
-        { path: '/dashboard', label: t('nav.dashboard'), icon: 'home', visible: true },
-        { path: '/usage', label: t('nav.usage'), icon: 'chart', visible: full },
-        { path: '/keys', label: t('nav.apiKeys'), icon: 'key', visible: true },
-        { path: '/team', label: t('nav.team'), icon: 'users', visible: full && settings?.team_enabled !== false },
-      ],
-    },
-    {
-      key: 'billing',
-      entries: [
-        { path: '/wallet', label: t('nav.wallet'), icon: 'creditCard', visible: full },
-        { path: '/credits', label: t('nav.customerCredits'), icon: 'gift', visible: full && resellerCustomer.isCustomer.value },
-        // 代理中心已并入站长中心的「邀请返利」选项卡。
-        { path: '/reseller?tab=affiliate', label: t('nav.affiliate'), icon: 'userPlus', visible: full && isFeatureFlagEnabled(FeatureFlags.affiliate) },
-      ],
-    },
-  ]
-  return groups
-    .map(group => ({
-      key: group.key,
-      items: group.entries.filter(entry => entry.visible && resellerCustomer.canVisit(entry.path)).map(entry => ({ ...entry, to: personalPath(entry.path) })),
-    }))
-    .filter(group => group.items.length > 0)
-})
+// 菜单里的两组页面：工作区和账户；条目和显示条件取自共用页面清单。
+const MENU_GROUPS = [
+  { key: 'workspace', entries: ['dashboard', 'usage', 'keys', 'team'] },
+  { key: 'billing', entries: ['credits', 'wallet', 'reseller', 'affiliate'] },
+]
+const navGroups = computed(() => MENU_GROUPS
+  .map(group => ({ key: group.key, items: group.entries.flatMap(key => userNav.entries.value.get(key) ?? []) }))
+  .filter(group => group.items.length > 0))
 
 const themeOptions = computed<Array<{ mode: ThemeMode; icon: MenuIcon | null; label: string }>>(() => [
   { mode: 'light', icon: 'sun', label: t('nav.lightMode') },
@@ -283,8 +258,7 @@ function openKeysTour() {
 
 async function logout() {
   open.value = false
-  await authStore.logout()
-  await router.push('/login')
+  await logoutWithTransition(router, authStore)
 }
 
 function handleClickOutside(event: MouseEvent) {
@@ -296,6 +270,14 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 </script>
 
 <style scoped>
+/* 顶栏下沿到窗口底部留出页边距，菜单最高到这里。 */
+.user-menu {
+  max-height: calc(100dvh - 5.5rem);
+}
+.user-menu-scroll {
+  @apply min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-gray-100 dark:border-dark-700;
+}
+
 /* 头像底色用 logo 的靛 → 紫渐变。 */
 .gc-avatar {
   @apply flex items-center justify-center overflow-hidden rounded-full bg-gradient-primary font-semibold text-white;

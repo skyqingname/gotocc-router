@@ -3,32 +3,31 @@
 import { computed, type Component, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { logoutWithTransition } from '@/components/gotocc/motion/routeTransition'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import {
-  BellIcon, CalendarCheckIcon, CanvasIcon, ChartIcon, CogIcon, CompassIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon,
-  GlobeIcon, KeyIcon, MCPIcon, ModelPlazaIcon, OrderIcon, PluginIcon, PriceTagIcon, RechargeSubscriptionIcon,
-  ResellerIcon, ServerIcon, ShieldIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserCheckIcon, UserIcon, UsersIcon,
+  BellIcon, CalendarCheckIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, OrderIcon,
+  PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
+import { useUserNav, type UserNavEntry } from '@/components/gotocc/nav/userNav'
 import { vendorLabel } from '@/components/gotocc/plaza/vendors'
 import { useOnboardingProgress } from '@/composables/useOnboardingProgress'
 import { usePortalArea } from '@/composables/usePortalArea'
-import { useResellerAccess } from '@/composables/useResellerAccess'
-import { useResellerCustomer } from '@/composables/useResellerCustomer'
 import { useTheme } from '@/composables/useTheme'
 import { availableLocales, setLocale } from '@/i18n'
 import { resolveRouteMetaKeys } from '@/router/title'
+import { rechargePath } from '@/router/walletRedirect'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import { parseAdminSupportTargetId, supportPathForPersonalPath } from '@/utils/adminSupport'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import { FeatureFlags, isFeatureFlagEnabled, type FeatureFlagDefinition } from '@/utils/featureFlags'
 import { bestMatch, type FieldMatch } from './fuzzyMatch'
 import config from '../../../../../global-search.json'
-import navigationLinks from '../../../../../navigation-links.json'
 
 // 全局搜索能找到的三类条目：模型广场里的模型、当前账号能进的页面、几个现成的操作。
-// 页面目录由路由表的 meta.titleKey 生成标题，哪些页面出现、用哪个图标由下面一份自有规则决定，规则逐条照侧栏 AppSidebar.vue 的显示条件与图标：
-// 功能开关、管理员与个人区、简易模式、站长客户不可见的充值类页面、站长中心、自定义菜单，以及管理员只读协助时的路径映射。
-// 充值与订阅的四个选项卡、站长中心的邀请返利各占一条，原来的独立页面仍能按名字搜到。
+// 用户端页面与侧栏同取共用清单 components/gotocc/nav/userNav.ts（功能开关、简易模式、站长客户、管理员只读协助都在里面判断）；
+// 管理端页面由下面一份自有规则决定，逐条照侧栏 AppSidebar.vue 的管理菜单。
+// 充值与订阅的选项卡各占一条；推广返利分组展开成站长中心、代理返利两条。原来的独立页面仍能按名字搜到。
 // 中英文标题都参与匹配，所以中文界面输入 keys、英文界面输入「密钥」都能找到 API 密钥页。
 
 export type SearchKind = 'model' | 'page' | 'action'
@@ -100,8 +99,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
   const appStore = useAppStore()
   const authStore = useAuthStore()
   const adminSettingsStore = useAdminSettingsStore()
-  const resellerCustomer = useResellerCustomer()
-  const resellerAccess = useResellerAccess()
+  const userNav = useUserNav()
   const { isDark, toggleTheme } = useTheme()
   const onboarding = useOnboardingProgress()
   const routes = new Map(router.getRoutes().map((record) => [record.path, record]))
@@ -115,36 +113,18 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
     return { title, fields: [title, ...availableLocales.map(({ code }) => render(code))] }
   }
 
-  // 同 AppSidebar buildSelfNavSections：用户端主菜单与管理员个人区共用，管理员个人区的仪表盘标为「个人仪表盘」。
-  function selfRules(personal: boolean): PageRule[] {
-    const custom = (appStore.cachedPublicSettings?.custom_menu_items ?? [])
-      .filter((item) => item.visibility === 'user')
-      .sort((a, b) => a.sort_order - b.sort_order)
-    const payment = flag(FeatureFlags.payment)
-    const affiliate = flag(FeatureFlags.affiliate)
-    return [
-      { path: '/dashboard', icon: DashboardIcon, titleKey: personal ? 'nav.personalDashboard' : undefined },
-      { path: '/getting-started', icon: CompassIcon, titleKey: 'nav.guide' },
-      { path: '/checkin', icon: CalendarCheckIcon, titleKey: 'nav.checkin' },
-      { path: '/model-plaza?embedded=1', icon: ModelPlazaIcon, when: flag(FeatureFlags.modelPlaza) },
-      { path: '/keys', icon: KeyIcon },
-      { path: '/usage', icon: ChartIcon, hideInSimpleMode: true },
-      { path: '/tasks', icon: TaskCenterIcon, hideInSimpleMode: true },
-      { path: '/monitor', icon: SignalIcon, titleKey: 'nav.serviceStatus' },
-      { path: navigationLinks.canvas_url, icon: CanvasIcon, titleKey: 'nav.enterCanvas', external: true, hideInSimpleMode: true },
-      { path: '/wallet', icon: RechargeSubscriptionIcon, hideInSimpleMode: true },
-      { path: '/wallet?tab=recharge', icon: RechargeSubscriptionIcon, titleKey: 'nav.recharge', hideInSimpleMode: true, when: payment },
-      { path: '/wallet?tab=subscription', icon: RechargeSubscriptionIcon, titleKey: 'nav.mySubscriptions', hideInSimpleMode: true, when: flag(FeatureFlags.subscription) },
-      { path: '/wallet?tab=orders', icon: RechargeSubscriptionIcon, titleKey: 'nav.myOrders', hideInSimpleMode: true, when: payment },
-      { path: '/wallet?tab=redeem', icon: GiftIcon, titleKey: 'nav.redeem', hideInSimpleMode: true },
-      { path: '/credits', icon: GiftIcon, hideInSimpleMode: true, when: () => resellerCustomer.isCustomer.value },
-      { path: '/reseller', icon: ResellerIcon, hideInSimpleMode: true, when: () => resellerAccess.enabled.value || affiliate() },
-      { path: '/reseller?tab=affiliate', icon: ResellerIcon, titleKey: 'nav.affiliate', hideInSimpleMode: true, when: affiliate },
-      { path: '/team', icon: TeamIcon, hideInSimpleMode: true, when: teamEnabled },
-      { path: '/profile', icon: UserIcon },
-      { path: '/settings/mcp', icon: MCPIcon, when: flag(FeatureFlags.mcp) },
-      ...custom.map((item) => ({ path: `/custom/${item.id}`, label: item.label, iconSvg: item.icon_svg })),
-    ]
+  // 用户端页面取自共用清单（components/gotocc/nav/userNav.ts，显示条件已在里面判断），分组展开成子项，
+  // 页内选项卡各占一条；管理员个人区的仪表盘标为「个人仪表盘」。
+  function selfPages(personal: boolean): PageRule[] {
+    const rule = (entry: UserNavEntry): PageRule => ({
+      path: entry.path,
+      icon: entry.icon,
+      iconSvg: entry.iconSvg,
+      external: entry.external,
+      titleKey: personal && entry.key === 'dashboard' ? 'nav.personalDashboard' : entry.titleKey,
+      label: entry.title,
+    })
+    return [...userNav.entries.value.values()].flatMap((entry) => [rule(entry), ...(entry.tabs ?? []).map(rule)])
   }
 
   // 同 AppSidebar adminNavItems。
@@ -174,6 +154,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
       },
       { path: '/admin/redeem', icon: TicketIcon, hideInSimpleMode: true },
       { path: '/admin/promo-codes', icon: GiftIcon, hideInSimpleMode: true },
+      { path: '/admin/checkin', icon: CalendarCheckIcon },
       { path: '/admin/reusable-invitation-codes', icon: TicketIcon, hideInSimpleMode: true },
       {
         path: '/admin/affiliates',
@@ -195,10 +176,6 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
   // 同侧栏 applyFeatureFlags：条件不满足的入口连同子项一起隐藏，分组展开成子项。
   const flatten = (rules: PageRule[]): PageRule[] =>
     rules.flatMap((rule) => (rule.when && !rule.when() ? [] : rule.children ? flatten(rule.children) : [rule]))
-
-  // 同侧栏 finalizeNav：站长客户不能进的页面、简易模式隐藏的入口先去掉，再按条件展开。
-  const selfPages = (personal: boolean) =>
-    flatten(selfRules(personal).filter((rule) => resellerCustomer.canVisit(rule.path) && !(authStore.isSimpleMode && rule.hideInSimpleMode)))
 
   // 简易模式下管理员菜单去掉标记的入口，补上 API 密钥与 MCP；系统设置和管理员自定义菜单排在最后。
   function adminPages(): PageRule[] {
@@ -229,7 +206,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
   const pages = computed<SearchItem[]>(() => {
     const supportUser = adminSupportContext.value?.userId
     return visibleRules.value.map((rule): SearchItem => {
-      const to = rule.external || !supportUser ? rule.path : supportPathForPersonalPath(supportUser, rule.path) || rule.path
+      const to = rule.external || !supportUser ? rule.path : supportPathForPersonalPath(supportUser, rule.path)!
       const record = routes.get(rule.path.split('?')[0])
       const titleKey = rule.titleKey ?? (record && resolveRouteMetaKeys(record).titleKey)
       const { title, fields } = titleKey ? texts((code) => t(titleKey, {}, { locale: code })) : { title: rule.label!, fields: [rule.label!] }
@@ -271,8 +248,9 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
           ]
         : []),
       ...(visible.has('/keys') ? [action('create-key', texts((code) => t('dashboard.createApiKey', {}, { locale: code })), 'key', () => router.push('/keys'))] : []),
+      // 前往充值：与余额提醒、仪表盘一样落到「去充值」的选项卡（充值与订阅排第一的那个）。
       ...(visible.has('/wallet')
-        ? [action('wallet', texts((code) => t('gotocc.search.actions.goTo', { page: t('nav.wallet', {}, { locale: code }) }, { locale: code })), 'creditCard', () => router.push('/wallet'))]
+        ? [action('wallet', texts((code) => t('gotocc.search.actions.goTo', { page: t('nav.wallet', {}, { locale: code }) }, { locale: code })), 'creditCard', () => router.push(userNav.to(rechargePath(appStore.cachedPublicSettings))))]
         : []),
       action(
         'theme',
@@ -287,8 +265,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
           return action(`locale-${option.code}`, { ...text, fields: [...text.fields, option.code] }, 'globe', () => setLocale(option.code))
         }),
       action('logout', texts((code) => t('nav.logout', {}, { locale: code })), 'login', async () => {
-        await authStore.logout()
-        await router.push('/login')
+        await logoutWithTransition(router, authStore)
       }),
     ]
   })

@@ -1068,6 +1068,10 @@ func buildOpsErrorLogsWhere(filter *service.OpsErrorLogFilter) (string, []any) {
 		args = append(args, crid)
 		clauses = append(clauses, "COALESCE(e.client_request_id,'') = $"+itoa(len(args)))
 	}
+	if anyID := strings.TrimSpace(filter.AnyRequestID); anyID != "" {
+		args = append(args, anyID)
+		clauses = append(clauses, "(COALESCE(e.client_request_id,'') = $"+itoa(len(args))+" OR COALESCE(e.request_id,'') = $"+itoa(len(args))+")")
+	}
 
 	if q := strings.TrimSpace(filter.Query); q != "" {
 		like := "%" + q + "%"

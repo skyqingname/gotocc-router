@@ -210,14 +210,6 @@
             <div v-if="checkout.help_text" class="markdown-body w-full overflow-x-auto break-words" v-html="renderedHelpText"></div>
           </div>
         </div>
-        <div v-if="checkout.redeem_purchase_enabled && checkout.redeem_purchase_url && paymentPhase === 'select' && !selectedPlan" class="card workspace-shell flex items-center justify-between gap-4 p-5">
-          <div class="min-w-0 flex-1">
-            <h2 class="text-lg font-semibold">{{ t('featureExtensions.purchaseTitle') }}</h2>
-            <p class="mt-2 text-sm surface-muted">{{ t('featureExtensions.purchaseDescription') }}</p>
-          </div>
-          <RouterLink v-if="checkout.redeem_purchase_mode === 'iframe'" to="/purchase/redeem-shop" class="btn btn-primary shrink-0 whitespace-nowrap">{{ t('featureExtensions.purchaseButton') }}</RouterLink>
-          <a v-else :href="checkout.redeem_purchase_url" target="_blank" rel="noopener noreferrer" class="btn btn-primary shrink-0 whitespace-nowrap">{{ t('featureExtensions.purchaseButton') }}</a>
-        </div>
         </div>
         <div
           v-if="paymentPhase === 'select' && tabs.length > 0 && activeTab === 'recharge' && enabledMethods.length > 0"
@@ -244,7 +236,7 @@
             </span>
             <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
           </button>
-          <button class="btn btn-secondary w-full" @click="selectedPlan = null">{{ t('common.cancel') }}</button>
+          <button class="btn btn-secondary w-full" @click="cancelPlan">{{ t('common.cancel') }}</button>
         </div>
       </template>
     </div>
@@ -285,7 +277,7 @@ import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import '@/styles/announcement-markdown.css'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserView as useAuthStore } from '@/composables/useUserView'
 import { usePaymentStore } from '@/stores/payment'
 import { useQuoteRefresh } from '@/composables/useQuoteRefresh'
@@ -323,6 +315,7 @@ import { planValiditySuffix as validitySuffixOf } from '@/components/payment/val
 import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSelector.vue'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
+import { walletPathForOrder } from '@/router/walletRedirect'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -470,7 +463,7 @@ function buildWechatOAuthAuthorizeUrl(
 
   try {
     const targetUrl = new URL(normalizedUrl, window.location.origin)
-    const redirectPath = targetUrl.searchParams.get('redirect') || '/purchase'
+    const redirectPath = targetUrl.searchParams.get('redirect') || walletPathForOrder(context.orderType)
     const redirectUrl = new URL(redirectPath, window.location.origin)
     const paymentType = normalizeVisibleMethod(context.paymentType) || context.paymentType.trim() || 'wxpay'
 
@@ -499,7 +492,7 @@ function buildWechatOAuthAuthorizeUrl(
 function onPaymentDone() {
   const wasSubscription = paymentState.value.orderType === 'subscription'
   resetPayment()
-  selectedPlan.value = null
+  cancelPlan()
   emit('update:tab', wasSubscription || checkout.value.balance_disabled ? 'subscription' : 'recharge')
   if (wasSubscription) {
     subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
@@ -790,6 +783,18 @@ function selectPlanFromModal(plan: SubscriptionPlan) {
 function closeRenewalModal() {
   showRenewalModal.value = false
   renewGroupId.value = null
+  clearRenewalQuery()
+}
+
+// 续费由地址里的 ?group= 打开；取消或付完后去掉它，再点同一个分组的「立即续费」才会重新打开。
+function clearRenewalQuery() {
+  const { group: _group, ...query } = route.query
+  void router.replace({ path: route.path, query, hash: route.hash })
+}
+
+function cancelPlan() {
+  selectedPlan.value = null
+  clearRenewalQuery()
 }
 
 async function handleSubmitRecharge() {

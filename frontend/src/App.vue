@@ -14,6 +14,7 @@ import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { useConsoleAppearance } from '@/composables/useConsoleAppearance'
 import { useStaticTableHeaders } from '@/composables/useStaticTableHeaders'
 import { useTransparentTableClipping } from '@/composables/useTransparentTableClipping'
+import { registerIdentityCommitter, useSceneFallbackTransition } from '@/components/gotocc/motion/routeTransition'
 
 // One document-wide owner also covers standalone routes and teleported dialogs.
 const tableRoot = ref<HTMLElement | null>(null)
@@ -25,6 +26,20 @@ const route = useRoute()
 const appStore = useAppStore()
 useConsoleAppearance(() => appStore.consoleAppearancePreview ?? appStore.consoleAppearance)
 const authStore = useAuthStore()
+const currentIdentity = () => `${authStore.user?.id ?? 'anonymous'}:${authStore.user?.role ?? ''}`
+const committedIdentity = ref(currentIdentity())
+const sceneFallbackTransition = useSceneFallbackTransition()
+const unregisterIdentityCommitter = registerIdentityCommitter(() => {
+  committedIdentity.value = currentIdentity()
+})
+watch(
+  () => [authStore.user?.id, authStore.user?.role] as const,
+  ([nextId, nextRole], [prevId, prevRole]) => {
+    if (prevId != null && nextId != null && (prevId !== nextId || prevRole !== nextRole)) {
+      committedIdentity.value = currentIdentity()
+    }
+  }
+)
 const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
@@ -142,6 +157,7 @@ router.afterEach(() => {
 })
 
 onBeforeUnmount(() => {
+  unregisterIdentityCommitter()
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
 })
@@ -171,7 +187,12 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView :key="`${authStore.user?.id ?? 'anonymous'}:${authStore.user?.role ?? ''}`" />
+  <RouterView v-slot="{ Component }">
+    <Transition v-if="sceneFallbackTransition" :name="sceneFallbackTransition" mode="out-in">
+      <component v-if="Component" :is="Component" :key="`${committedIdentity}:${route.path}`" />
+    </Transition>
+    <component v-else-if="Component" :is="Component" :key="committedIdentity" />
+  </RouterView>
   <Toast />
   <TitleTooltip :key="route.fullPath" />
   <AnnouncementPopup />

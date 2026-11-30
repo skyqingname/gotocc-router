@@ -287,7 +287,6 @@ import TeamMemberUsageCharts from '@/components/charts/TeamMemberUsageCharts.vue
 import Icon from '@/components/icons/Icon.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
-import consoleGuide from '../../../../console-guide.json'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
@@ -523,14 +522,10 @@ const normalizedFilters = computed<UsageQueryParams>(() => {
 })
 
 const historySnapshot = useUsageSnapshot()
-// 使用记录里的请求号存为 "client:<请求号>"；输入不带前缀时按客户端请求号补上，
-// 「错误」标签页复制来的请求号同样能查到。
-const usageRequestIdQuery = (value: string): string => {
-  const trimmed = value.trim()
-  return trimmed.includes(':') ? trimmed : consoleGuide.request_id.usage_client_prefix + trimmed
-}
+// 请求号原样发给后端：后端同时匹配原号、"client:" 和 "local:" 前缀，
+// 表里复制的上游号和「错误」标签页复制来的请求号都能查到。
 const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams => usageRequestId.value.trim()
-  ? { page, page_size: pageSize, request_id: usageRequestIdQuery(usageRequestId.value) }
+  ? { page, page_size: pageSize, request_id: usageRequestId.value.trim() }
   : {
       page,
       page_size: pageSize,

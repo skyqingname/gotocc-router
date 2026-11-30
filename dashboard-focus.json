@@ -1,0 +1,8 @@
+{
+  "refresh_seconds": 60,
+  "runway_window_days": 7,
+  "runway_bad_days": 3,
+  "runway_warn_days": 7,
+  "recent_days": 7,
+  "recent_count": 6
+}

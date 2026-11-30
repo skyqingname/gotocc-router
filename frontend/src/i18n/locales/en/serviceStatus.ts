@@ -2,12 +2,12 @@ export default {
   serviceStatus: {
     title: 'Service status',
     navDescription: 'See at a glance whether each group works right now',
-    lead: 'Real user requests only, no probes: the last {n} requests decide the current state and each bar below is one hour. Failures caused by the request itself (parameters, balance, disconnects) are not counted.',
+    lead: 'Real user requests only, no probes: the last {n} requests within {hours} hours decide the current state, or No requests when there were none; each bar below is one hour. Failures caused by the request itself (parameters, balance, disconnects) are not counted.',
     updatedAt: 'Updated {time}',
     refresh: 'Refresh',
     summary: {
       allNormal: 'All systems normal',
-      idle: 'No requests in the last 24 hours',
+      idle: 'No requests in the last {hours} hours',
       degraded: '{n} degraded',
       outage: '{n} down',
       separator: ', ',
@@ -41,8 +41,8 @@ export default {
     },
     tips: {
       rate: 'Billed at {rate}× the official price',
-      statusCounts: '{success} of the last {total} requests succeeded',
-      statusIdle: 'No requests in the last 24 hours',
+      statusCounts: '{success} of the last {total} requests in {hours} hours succeeded',
+      statusIdle: 'No requests in the last {hours} hours',
       daySuccess: '{success} of {total} requests succeeded in the last 24 hours',
       dayIdle: 'No requests in the last 24 hours',
       ttft: 'Median time to the first token of successful requests, last 24 hours',

@@ -39,6 +39,8 @@ export const resellerAPI = {
   deleteCustomerKey: async (id: number, keyID: number) => (await apiClient.delete(`/reseller/customers/${id}/keys/${keyID}`)).data,
   customerUsage: async (id: number, page = 1) => (await apiClient.get<ResellerPage<UsageLog>>(`/reseller/customers/${id}/usage`, { params: { page } })).data,
   access: async () => (await apiClient.get<{enabled: boolean; customer: ResellerCustomerAccount | null}>('/reseller/access')).data,
+  // 管理员代看时读被代看用户的站长资格（协助路由，只读）。
+  supportAccess: async (userId: number) => (await apiClient.get<{enabled: boolean; customer: ResellerCustomerAccount | null}>(`/admin/support/users/${userId}/reseller/access`)).data,
   overview: async () => (await apiClient.get<ResellerOverview>('/reseller')).data,
   customers: async (page = 1, search = '') => (await apiClient.get<ResellerPage<ResellerCustomer>>('/reseller/customers', { params: { page, search } })).data,
   notes: async (id: number, notes: string) => (await apiClient.put(`/reseller/customers/${id}/notes`, { notes })).data,

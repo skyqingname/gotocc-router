@@ -55,11 +55,13 @@ func registerUserTaskCenterRoutes(authenticated *gin.RouterGroup, h *handler.Han
 	}
 }
 
-// registerUserCheckinRoutes mounts the check-in center and the passive,
-// per-group service status that replaced the v1/v2/v3 monitor pages.
+// registerUserCheckinRoutes mounts the check-in center, the console easter egg
+// and the passive, per-group service status that replaced the v1/v2/v3 monitor pages.
 func registerUserCheckinRoutes(authenticated *gin.RouterGroup, h *handler.Handlers, panelRateLimiter *middleware.PanelRateLimiter) {
 	authenticated.GET("/checkin", h.Checkin.Overview)
 	authenticated.POST("/checkin", h.Checkin.CheckIn)
+	authenticated.GET("/easter-egg", h.Checkin.EasterEggStatus)
+	authenticated.POST("/easter-egg", h.Checkin.ClaimEasterEgg)
 	status := authenticated.Group("/service-status")
 	status.Use(panelRateLimiter.Heavy())
 	{

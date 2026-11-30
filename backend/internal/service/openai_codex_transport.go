@@ -111,13 +111,21 @@ func (s *OpenAIGatewayService) codexHTTPWSDecision(ctx context.Context, c *gin.C
 	return s.getOpenAIWSProtocolResolver().Resolve(account)
 }
 
-// tryCodexHTTPWebSocket attempts exactly one WS generation. Only failures
-// before submitting a request may fall back. A silent or broken connection
-// after a write is ambiguous even when no text has reached the client.
-func (s *OpenAIGatewayService) tryCodexHTTPWebSocket(ctx context.Context, c *gin.Context, account *Account, body []byte, token, originalModel, model, cacheKey string, start time.Time) (*OpenAIForwardResult, bool, error) {
+// tryCodexHTTPWebSocket attempts exactly one WS generation and returns the
+// context for the HTTP request when it is not handled. Failures before
+// submitting a request may fall back, and so may the upstream's explicit
+// "no serving account" rejection (close 1013, handshake 5xx) while the client
+// has received nothing: that HTTP attempt carries the availability marker so
+// its failure cools and switches the account. Any other silent or broken
+// connection after a write is ambiguous even when no text has reached the
+// client.
+func (s *OpenAIGatewayService) tryCodexHTTPWebSocket(ctx context.Context, c *gin.Context, account *Account, body []byte, token, originalModel, model, cacheKey string, start time.Time) (context.Context, *OpenAIForwardResult, bool, error) {
 	decision := s.codexHTTPWSDecision(ctx, c, account, body)
 	if decision.Transport != OpenAIUpstreamTransportResponsesWebsocketV2 {
-		return nil, false, nil
+		if decision.Reason == "ws_cooling" && s.openAIWSFallbackCoolingReason(account.ID) == openAIWSAvailabilityFallbackReason {
+			ctx = WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID)
+		}
+		return ctx, nil, false, nil
 	}
 	c.Set("openai_ws_transport_decision", string(decision.Transport))
 	c.Set("openai_ws_transport_reason", "http_ws_preferred")
@@ -125,7 +133,7 @@ func (s *OpenAIGatewayService) tryCodexHTTPWebSocket(ctx context.Context, c *gin
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	if err := decoder.Decode(&payload); err != nil {
-		return nil, true, err
+		return ctx, nil, true, err
 	}
 	// Official client.rs::build_ws_client_metadata carries the HTTP Lite
 	// declaration in response.create, not in the WebSocket handshake.
@@ -144,19 +152,25 @@ func (s *OpenAIGatewayService) tryCodexHTTPWebSocket(ctx context.Context, c *gin
 	recovered := false
 	result, err := s.forwardOpenAIWSV2(ctx, c, account, payload, cacheKey, executionScope, token, decision, false, true, originalModel, model, start, 1, "", &recovered)
 	if err == nil {
-		return result, true, nil
+		return ctx, result, true, nil
 	}
 	var failure *openAIWSFallbackError
-	if ctx.Err() == nil && !c.Writer.Written() && errors.As(err, &failure) && !failure.RequestSubmitted {
+	if ctx.Err() == nil && !c.Writer.Written() && errors.As(err, &failure) {
+		if IsOpenAIWSAvailabilityFallback(err) {
+			c.Set("openai_ws_transport_decision", string(OpenAIUpstreamTransportHTTPSSE))
+			c.Set("openai_ws_transport_reason", "http_ws_availability_fallback")
+			logOpenAIWSModeInfo("http_ws_fallback account_id=%d reason=%s request_submitted=%v", account.ID, normalizeOpenAIWSLogValue(failure.Reason), failure.RequestSubmitted)
+			return WithOpenAIWSAvailabilityHTTPFallback(ctx, account.ID), nil, false, nil
+		}
 		var dialError *openAIWSDialError
-		if errors.As(err, &dialError) || errors.Is(err, errCodexUpstreamWSDisabled) {
+		if !failure.RequestSubmitted && (errors.As(err, &dialError) || errors.Is(err, errCodexUpstreamWSDisabled)) {
 			s.markOpenAIWSFallbackCooling(account.ID, failure.Reason)
 			c.Set("openai_ws_transport_decision", string(OpenAIUpstreamTransportHTTPSSE))
 			c.Set("openai_ws_transport_reason", "http_ws_pre_send_fallback")
 			logOpenAIWSModeInfo("http_ws_fallback account_id=%d reason=%s", account.ID, normalizeOpenAIWSLogValue(failure.Reason))
-			return nil, false, nil
+			return ctx, nil, false, nil
 		}
 	}
 	s.writeOpenAIWSFallbackErrorResponse(c, account, err)
-	return result, true, err
+	return ctx, result, true, err
 }

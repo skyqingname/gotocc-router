@@ -149,6 +149,8 @@ type OpsErrorLogFilter struct {
 	// Optional correlation keys for exact matching.
 	RequestID       string
 	ClientRequestID string
+	// AnyRequestID matches either the gateway request ID or the client request ID (user error search).
+	AnyRequestID string
 
 	// User-scoped filters (used by the user-facing error requests endpoint and
 	// by admin drill-down from the usage page).

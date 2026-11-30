@@ -327,9 +327,11 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 	}
 
 	filter.Model = strings.TrimSpace(c.Query("model"))
-	// The request number users see is the client request ID (X-Client-Request-ID);
-	// usage rows store it as "client:<id>", so a value copied from there also matches.
-	filter.ClientRequestID = strings.TrimPrefix(strings.TrimSpace(c.Query("request_id")), "client:")
+	// The request number users see is the client request ID (X-Client-Request-ID) or the gateway
+	// request ID; usage rows store them as "client:<id>" / "local:<id>", so values copied from there also match.
+	requestID := strings.TrimSpace(c.Query("request_id"))
+	requestID = strings.TrimPrefix(strings.TrimPrefix(requestID, "client:"), "local:")
+	filter.AnyRequestID = requestID
 
 	if k := strings.TrimSpace(c.Query("api_key_id")); k != "" {
 		n, err := strconv.ParseInt(k, 10, 64)

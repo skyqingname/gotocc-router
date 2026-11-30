@@ -29,6 +29,11 @@
       "limit": {
         "context": 1048576,
         "output": 65536
+      },
+      "cost": {
+        "input": 4,
+        "output": 20,
+        "cache_read": 0.2
       }
     },
     "openai/gpt-image-2": {
@@ -66,9 +71,9 @@
   },
   "model_override_sources": {
     "google/gemini-4-carbon": {
-      "source": "https://aistudio.google.com/docs/models/gemini-4-carbon",
-      "verified_on": "2026-11-11",
-      "note": "Default synchronous output is 65,536; optional long decode up to 1M is not advertised as the default."
+      "source": "https://aistudio.google.com/docs/pricing#gemini-4-carbon",
+      "verified_on": "2026-11-30",
+      "note": "Default synchronous output is 65,536; optional long decode up to 1M is not advertised as the default. Cost: Google's Standard rates per 1M tokens starting 2026-12-01 are input $4, output $20, cached input $0.20; models.dev still lists the promotional $2/$10/$0.10."
     },
     "openai/gpt-image-2": {
       "source": "https://developers.openai.com/api/docs/pricing",

@@ -8,12 +8,12 @@
           </h2>
           <p class="start-lead">{{ progress.allDone.value ? t('consoleGuide.start.doneLead') : t('consoleGuide.start.lead') }}</p>
         </div>
-        <div class="start-progress" :aria-label="t('consoleGuide.start.progress', { done: progress.doneCount.value, total: 3 })" :data-tip="t('consoleTips.start.progress', { done: progress.doneCount.value, total: 3 })">
+        <div class="start-progress" :aria-label="t('consoleGuide.start.progress', { done: progress.doneCount.value, total: progress.steps.value.length })" :data-tip="t('consoleTips.start.progress', { done: progress.doneCount.value, total: progress.steps.value.length })">
           <span v-if="progress.loaded.value" :key="progress.doneCount.value" class="start-progress-text gc-num gc-reveal">
-            {{ t('consoleGuide.start.progress', { done: progress.doneCount.value, total: 3 }) }}
+            {{ t('consoleGuide.start.progress', { done: progress.doneCount.value, total: progress.steps.value.length }) }}
           </span>
           <span v-else class="gc-skeleton inline-block h-4 w-16"></span>
-          <span class="start-progress-track"><i :style="{ width: `${(progress.doneCount.value / 3) * 100}%` }"></i></span>
+          <span class="start-progress-track"><i :style="{ width: `${(progress.doneCount.value / progress.steps.value.length) * 100}%` }"></i></span>
         </div>
       </section>
 
@@ -22,7 +22,7 @@
         <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="load">{{ t('consoleGuide.start.retry') }}</button>
       </div>
       <div v-else-if="!progress.loaded.value" class="flex flex-col gap-3">
-        <div v-for="index in 3" :key="index" class="gc-skeleton h-[74px] w-full"></div>
+        <div v-for="index in 4" :key="index" class="gc-skeleton h-[74px] w-full"></div>
       </div>
       <OnboardingSteps v-else :steps="progress.steps.value" :has-key="progress.hasKey.value" @go="go" />
 
@@ -56,14 +56,14 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CelebrationBurst from '@/components/gotocc/onboarding/CelebrationBurst.vue'
 import OnboardingSteps from '@/components/gotocc/onboarding/OnboardingSteps.vue'
-import { ONBOARDING_STEP_ROUTES, useOnboardingProgress, type OnboardingStepId } from '@/composables/useOnboardingProgress'
+import { useOnboardingProgress, type OnboardingStepId } from '@/composables/useOnboardingProgress'
 
 const { t } = useI18n()
 const router = useRouter()
 const progress = useOnboardingProgress()
 
 function go(id: OnboardingStepId) {
-  void router.push(ONBOARDING_STEP_ROUTES[id])
+  void router.push(progress.stepRoute(id))
 }
 
 // 进度来自统计接口；失败时就地提示并可重试。

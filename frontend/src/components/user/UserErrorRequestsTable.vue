@@ -174,6 +174,7 @@ import {
 } from '@/utils/errorBadges'
 import type { UserErrorRequest } from '@/types'
 import type { Column } from '@/components/common/types'
+import consoleGuide from '../../../../console-guide.json'
 
 const props = defineProps<{
   rows: UserErrorRequest[]
@@ -259,7 +260,7 @@ async function copyRequestId(id: string) {
   if (!(await copyToClipboard(id, t('keyConsole.copied')))) return
   copiedRequestId.value = id
   window.clearTimeout(copiedTimer)
-  copiedTimer = window.setTimeout(() => { copiedRequestId.value = '' }, 1600)
+  copiedTimer = window.setTimeout(() => { copiedRequestId.value = '' }, consoleGuide.tooltip.copied_ms)
 }
 </script>
 

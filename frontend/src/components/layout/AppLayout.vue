@@ -1,7 +1,7 @@
 <template>
   <div v-glow class="app-layout" :class="{ 'sidebar-is-collapsed': sidebarCollapsed, 'app-layout-workspace': workspace, 'app-layout-user': appearance === 'user', 'app-layout-admin': appearance === 'admin' }">
-    <!-- 流动背景：四团光各自漂移，鼠标移动时整体朝指针轻移（styles/console-glass.css）。 -->
-    <div class="console-aurora" aria-hidden="true" :data-paused="pageHidden || undefined" :style="{ '--aurora-clock': auroraClock }">
+    <!-- 流动背景：四团光像云一样从左往右飘、各自漂移，鼠标移动时整体朝指针轻移（styles/console-glass.css）。 -->
+    <div class="console-aurora" aria-hidden="true" :data-paused="pageHidden || undefined" :style="{ ...auroraVars, '--aurora-clock': auroraClock }">
       <div ref="auroraDriftRef" class="console-aurora-drift">
         <i class="aurora-indigo"></i><i class="aurora-violet"></i><i class="aurora-sky"></i><i class="aurora-amber"></i>
       </div>
@@ -26,6 +26,9 @@
         </div>
       </main>
     </div>
+
+    <!-- 彩蛋：像素小家伙偶尔从面板边缘探出来，只在用户端控制台（不含管理员代看）。 -->
+    <EasterEggMascot v-if="portalArea !== 'admin' && !supportUser && authStore.user" />
 
     <!-- Covers teleported dialogs until the selected account is resolved. -->
     <div
@@ -52,12 +55,14 @@ import { useOnboardingTour } from '@/composables/useOnboardingTour'
 import { useOnboardingStore } from '@/stores/onboarding'
 import AdminSupportBanner from '@/components/admin/support/AdminSupportBanner.vue'
 import BalanceReminderBar from '@/components/gotocc/BalanceReminderBar.vue'
+import EasterEggMascot from '@/components/gotocc/easter-egg/EasterEggMascot.vue'
 import { useUserView } from '@/composables/useUserView'
 import { usePortalArea } from '@/composables/usePortalArea'
 import { adminSupportContext, supportTransitioning } from '@/utils/adminSupportContext'
 import { useProductAppearance } from '@/composables/useProductAppearance'
 import { USER_TABLE_LAYOUT_KEY } from '@/composables/useUserTableLayout'
-import { useConsoleAurora } from '@/composables/useConsoleAurora'
+import { auroraVars, useConsoleAurora } from '@/composables/useConsoleAurora'
+import { consumeSeamlessConsoleEntry } from '@/components/gotocc/motion/routeTransition'
 import { vGlow } from '@/components/gotocc/vGlow'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
@@ -69,7 +74,7 @@ const props = withDefaults(defineProps<{ workspace?: boolean; appearance?: 'user
 useProductAppearance()
 provide(USER_TABLE_LAYOUT_KEY, computed(() => props.appearance === 'user'))
 
-const playFlow = ref(!flowPlayed)
+const playFlow = ref(!flowPlayed && !consumeSeamlessConsoleEntry())
 flowPlayed = true
 
 const auroraDriftRef = ref<HTMLElement | null>(null)

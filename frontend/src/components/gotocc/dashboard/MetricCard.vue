@@ -19,7 +19,7 @@
     <span v-else class="min-w-0 truncate text-2xl font-semibold tracking-tight tabular-nums text-gray-900 dark:text-white">
       <template v-if="typeof value === 'number'">
         <!-- 滚动中的数字只做视觉展示，读屏读取最终值 -->
-        <span aria-hidden="true">{{ format(animated) }}</span>
+        <span aria-hidden="true"><span hidden></span>{{ format(animated) }}</span>
         <span class="sr-only">{{ format(value) }}</span>
       </template>
       <template v-else>{{ value }}</template>

@@ -72,6 +72,7 @@ import { vSegmented } from '@/components/gotocc/vSegmented'
 import { useClipboard } from '@/composables/useClipboard'
 import { envClientsFor, envSnippet, type EnvClient, type EnvShell } from '@/utils/keyEnvSnippets'
 import type { ApiKey } from '@/types'
+import consoleGuide from '../../../../console-guide.json'
 
 const props = defineProps<{ apiKey: ApiKey; baseUrl: string }>()
 
@@ -93,7 +94,7 @@ async function copy(text: string, what: 'key' | 'base' | 'snippet') {
   if (!(await copyToClipboard(text, t('keyConsole.copied')))) return
   copied.value = what
   window.clearTimeout(copiedTimer)
-  copiedTimer = window.setTimeout(() => { copied.value = '' }, 1600)
+  copiedTimer = window.setTimeout(() => { copied.value = '' }, consoleGuide.tooltip.copied_ms)
 }
 </script>
 

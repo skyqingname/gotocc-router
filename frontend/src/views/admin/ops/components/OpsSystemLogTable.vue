@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -40,6 +41,8 @@ const health = ref<OpsSystemLogSinkHealth>({
 
 const runtimeLoading = ref(false)
 const runtimeSaving = ref(false)
+const showRuntimeConfigDialog = ref(false)
+const showAdvancedFilters = ref(false)
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   level: 'info',
   persist_access_logs: false,
@@ -103,7 +106,7 @@ const levelBadgeClass = (level: string) => {
   const v = String(level || '').toLowerCase()
   if (v === 'error' || v === 'fatal') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
   if (v === 'warn' || v === 'warning') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  if (v === 'debug') return 'surface-inset text-slate-700 dark:surface-inset dark:text-slate-300'
+  if (v === 'debug') return 'border border-[var(--surface-edge)] text-slate-700 dark:text-slate-300'
   return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
 }
 
@@ -376,6 +379,22 @@ const applyFilters = () => {
 
 const hasData = computed(() => logs.value.length > 0)
 
+const activeAdvancedFilterCount = computed(() => {
+  const keys = [
+    filters.start_time,
+    filters.end_time,
+    filters.host,
+    filters.platform,
+    filters.model,
+    filters.request_id,
+    filters.client_request_id,
+    filters.user_id,
+    filters.api_key_id,
+    filters.account_id
+  ]
+  return keys.filter((value) => String(value ?? '').trim() !== '').length
+})
+
 onMounted(async () => {
   if (props.platformFilter) {
     filters.platform = props.platformFilter
@@ -386,153 +405,133 @@ onMounted(async () => {
 
 <template>
   <section class="glass-surface border p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>
         <p class="mt-1 text-xs surface-muted">{{ t('admin.ops.systemLogs.description') }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-md surface-inset px-2 py-1 surface-muted">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
-        <span class="rounded-md surface-inset px-2 py-1 surface-muted">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
+      <div class="flex flex-wrap items-center justify-end gap-2 text-xs tabular-nums">
+        <span class="rounded-md border border-[var(--surface-edge)] px-2 py-1 surface-muted">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
+        <span class="rounded-md border border-[var(--surface-edge)] px-2 py-1 surface-muted">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
         <span class="rounded-md bg-amber-100/[0.15] px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
         <span class="rounded-md bg-red-100/[0.15] px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
       </div>
     </div>
 
-    <div class="mb-4 rounded-xl border border-gray-200 surface-inset p-3 dark:border-dark-700">
-      <div class="mb-2 flex items-center justify-between">
-        <div class="text-xs font-semibold surface-muted">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
-        <span v-if="runtimeLoading" class="text-xs surface-muted">{{ t('common.loading') }}</span>
-      </div>
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <label class="text-xs surface-muted">
-          {{ t('admin.ops.systemLogs.level') }}
-          <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
-        </label>
-        <label class="text-xs surface-muted">
-          {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
-          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
-        </label>
-        <label class="text-xs surface-muted">
-          {{ t('admin.ops.systemLogs.samplingInitial') }}
-          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs surface-muted">
-          {{ t('admin.ops.systemLogs.samplingThereafter') }}
-          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs surface-muted">
-          {{ t('admin.ops.systemLogs.retentionDays') }}
-          <input v-model.number="runtimeConfig.retention_days" type="number" min="1" max="3650" class="input mt-1" />
-          <span class="mt-1 block text-[11px] surface-muted">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
-        </label>
-        <div class="md:col-span-2 xl:col-span-6">
-          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label class="inline-flex items-center gap-2 text-xs surface-muted">
-                <input v-model="runtimeConfig.caller" type="checkbox" />
-                {{ t('admin.ops.systemLogs.caller') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs surface-muted">
-                <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
-                {{ t('admin.ops.systemLogs.sampling') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs surface-muted">
-                <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
-                {{ t('admin.ops.systemLogs.persistAccessLogs') }}
-              </label>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving" @click="saveRuntimeConfig">
-                {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
-                {{ t('admin.ops.systemLogs.resetDefaults') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="mt-2 text-xs surface-muted">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
-      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
-    </div>
+    <p v-if="health.last_error" class="mb-3 text-xs text-red-600 dark:text-red-400">
+      {{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}
+    </p>
 
-    <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-      <label class="text-xs surface-muted">
+    <div data-testid="ops-system-logs-main-filters" class="mb-3 flex flex-wrap items-end gap-2.5">
+      <label class="w-full text-xs surface-muted sm:w-[110px]">
         {{ t('admin.ops.systemLogs.timeRange') }}
         <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
       </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.startTime') }}
-        <DateTimePicker :aria-label="t('admin.ops.systemLogs.startTime')" v-model="filters.start_time" type="datetime-local" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.endTime') }}
-        <DateTimePicker :aria-label="t('admin.ops.systemLogs.endTime')" v-model="filters.end_time" type="datetime-local" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
+      <label class="w-full text-xs surface-muted sm:w-[116px]">
         {{ t('admin.ops.systemLogs.level') }}
         <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
       </label>
-      <label class="text-xs surface-muted">
+      <label class="w-full text-xs surface-muted sm:w-[152px]">
         {{ t('admin.ops.systemLogs.component') }}
         <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" />
       </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.host') }}
-        <input v-model="filters.host" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        request_id
-        <input v-model="filters.request_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        client_request_id
-        <input v-model="filters.client_request_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        user_id
-        <input v-model="filters.user_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.keyId') }}
-        <input v-model="filters.api_key_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        account_id
-        <input v-model="filters.account_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.platform') }}
-        <input v-model="filters.platform" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
-        {{ t('admin.ops.systemLogs.model') }}
-        <input v-model="filters.model" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs surface-muted">
+      <label class="w-full text-xs surface-muted sm:w-[180px]">
         {{ t('admin.ops.systemLogs.keyword') }}
         <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
       </label>
+
+      <button
+        type="button"
+        data-testid="ops-system-logs-advanced-toggle"
+        class="btn btn-secondary btn-sm inline-flex items-center gap-1.5"
+        :aria-expanded="showAdvancedFilters"
+        @click="showAdvancedFilters = !showAdvancedFilters"
+      >
+        <span>{{ t('admin.ops.systemLogs.advancedFilters') }}</span>
+        <span
+          v-if="activeAdvancedFilterCount > 0"
+          data-testid="ops-system-logs-advanced-count"
+          class="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blue-600 dark:text-blue-300"
+        >
+          {{ activeAdvancedFilterCount }}
+        </span>
+      </button>
+
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
+        <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
+        <button
+          type="button"
+          data-testid="ops-system-logs-runtime-config-btn"
+          class="btn btn-secondary btn-sm"
+          @click="showRuntimeConfigDialog = true"
+        >
+          {{ t('admin.ops.systemLogs.runtimeConfigBtn') }}
+        </button>
+      </div>
     </div>
 
-    <div class="mb-3 flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
-      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
+    <div
+      v-show="showAdvancedFilters"
+      data-testid="ops-system-logs-advanced-panel"
+      class="surface-subcard mb-4 p-3"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.startTime') }}
+          <DateTimePicker :aria-label="t('admin.ops.systemLogs.startTime')" v-model="filters.start_time" type="datetime-local" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.endTime') }}
+          <DateTimePicker :aria-label="t('admin.ops.systemLogs.endTime')" v-model="filters.end_time" type="datetime-local" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.host') }}
+          <input v-model="filters.host" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.platform') }}
+          <input v-model="filters.platform" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.model') }}
+          <input v-model="filters.model" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          request_id
+          <input v-model="filters.request_id" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          client_request_id
+          <input v-model="filters.client_request_id" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          user_id
+          <input v-model="filters.user_id" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          {{ t('admin.ops.systemLogs.keyId') }}
+          <input v-model="filters.api_key_id" type="text" class="input mt-1" />
+        </label>
+        <label class="text-xs surface-muted">
+          account_id
+          <input v-model="filters.account_id" type="text" class="input mt-1" />
+        </label>
+      </div>
     </div>
 
-    <div class="workspace-shell overflow-hidden rounded-xl">
+    <div class="workspace-shell overflow-hidden rounded-lg border border-[var(--surface-edge)]">
       <div v-if="loading" class="px-4 py-8 text-center text-sm surface-muted">{{ t('common.loading') }}</div>
       <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm surface-muted">{{ t('admin.ops.systemLogs.empty') }}</div>
-      <div v-else-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
+      <div v-else-if="!isDesktopViewport" class="divide-y divide-[var(--surface-edge)]">
         <div v-for="row in logs" :key="row.id" class="space-y-1.5 p-3">
           <div class="flex items-center justify-between gap-2">
             <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold" :class="levelBadgeClass(row.level)">
               {{ row.level }}
             </span>
-            <span class="text-xs surface-muted">{{ formatTime(row.created_at) }}</span>
+            <span class="text-xs tabular-nums surface-muted">{{ formatTime(row.created_at) }}</span>
           </div>
           <div v-if="row.host" class="truncate text-xs surface-muted" :title="row.host">
             {{ row.host }}
@@ -543,8 +542,8 @@ onMounted(async () => {
         </div>
       </div>
       <div v-else class="record-table-scroll table-container overflow-auto">
-        <table class="record-table min-w-full table-fixed divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 z-10 surface-inset">
+        <table class="record-table min-w-full table-fixed divide-y divide-[var(--surface-edge)]">
+          <thead class="sticky top-0 z-10">
             <tr>
               <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold surface-muted">{{ t('admin.ops.systemLogs.time') }}</th>
               <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold surface-muted">{{ t('admin.ops.systemLogs.host') }}</th>
@@ -552,7 +551,7 @@ onMounted(async () => {
               <th class="px-3 py-2 text-left text-[11px] font-semibold surface-muted">{{ t('admin.ops.systemLogs.logDetails') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-dark-800">
+          <tbody class="divide-y divide-[var(--surface-edge)]">
             <tr v-for="row in logs" :key="row.id" class="align-top">
               <td class="px-3 py-2 text-xs surface-muted">{{ formatTime(row.created_at) }}</td>
               <td class="px-3 py-2 text-xs surface-muted">
@@ -578,5 +577,70 @@ onMounted(async () => {
         @update:page-size="onPageSizeChange"
       />
     </div>
+
+    <BaseDialog
+      :show="showRuntimeConfigDialog"
+      :title="t('admin.ops.systemLogs.runtimeConfig')"
+      width="wide"
+      @close="showRuntimeConfigDialog = false"
+    >
+      <div data-testid="ops-system-logs-runtime-config-form" class="space-y-4">
+        <div v-if="runtimeLoading" class="text-xs surface-muted">{{ t('common.loading') }}</div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label class="text-xs surface-muted">
+            {{ t('admin.ops.systemLogs.level') }}
+            <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
+          </label>
+          <label class="text-xs surface-muted">
+            {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
+            <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
+          </label>
+          <label class="text-xs surface-muted">
+            {{ t('admin.ops.systemLogs.samplingInitial') }}
+            <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
+          </label>
+          <label class="text-xs surface-muted">
+            {{ t('admin.ops.systemLogs.samplingThereafter') }}
+            <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
+          </label>
+          <label class="text-xs surface-muted sm:col-span-2">
+            {{ t('admin.ops.systemLogs.retentionDays') }}
+            <input v-model.number="runtimeConfig.retention_days" type="number" min="1" max="3650" class="input mt-1" />
+            <span class="mt-1 block text-[11px] surface-muted">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--surface-edge)] pt-3">
+          <label class="inline-flex items-center gap-2 text-xs surface-muted">
+            <input v-model="runtimeConfig.caller" type="checkbox" />
+            {{ t('admin.ops.systemLogs.caller') }}
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs surface-muted">
+            <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
+            {{ t('admin.ops.systemLogs.sampling') }}
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs surface-muted">
+            <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
+            {{ t('admin.ops.systemLogs.persistAccessLogs') }}
+          </label>
+        </div>
+
+        <p class="text-xs surface-muted">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
+        <p v-if="health.last_error" class="text-xs text-red-600 dark:text-red-400">
+          {{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}
+        </p>
+      </div>
+
+      <template #footer>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
+            {{ t('admin.ops.systemLogs.resetDefaults') }}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving" @click="saveRuntimeConfig">
+            {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
+          </button>
+        </div>
+      </template>
+    </BaseDialog>
   </section>
 </template>

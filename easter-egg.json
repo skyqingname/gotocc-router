@@ -1,0 +1,13 @@
+{
+  "note": "initial_rules 只在系统设置里还没有彩蛋规则时（首次启动）写入一次，之后在管理端「签到中心」修改，以系统设置为准，改这里不影响已写入的规则。cadence 是用户端控制台里像素小家伙出现的节奏，前端直接读取：打开控制台 first_delay_seconds 秒后，每 roll_interval_seconds 秒抽一次（页面在后台时不抽），抽中概率 appear_chance，抽中且这个人今天还能领才出现，停留 stay_seconds 秒没人点就缩回去。",
+  "initial_rules": {
+    "daily_limit": 10,
+    "reward": 1
+  },
+  "cadence": {
+    "first_delay_seconds": 120,
+    "roll_interval_seconds": 60,
+    "appear_chance": 0.06,
+    "stay_seconds": 12
+  }
+}

@@ -18,7 +18,6 @@ CHANNEL_TEXT_FILES = (
     ROOT / "README.md",
     ROOT / "README_CN.md",
     ROOT / "README_JA.md",
-    ROOT / "deploy/APPLE_CONTAINER.md",
     ROOT / "deploy/CLOUDFLARE_IP_ACCESS_CONTROL_CN.md",
     ROOT / "deploy/DOCKER.md",
     ROOT / "deploy/Dockerfile",
@@ -39,7 +38,6 @@ CHANNEL_IMAGE_FILES = (
     ROOT / "deploy/docker-compose.yml",
     ROOT / "deploy/docker-compose.local.yml",
     ROOT / "deploy/docker-compose.standalone.yml",
-    ROOT / "deploy/apple-container.sh",
 )
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 VERSION_RE = re.compile(r"^v\d+\.\d+\.\d+\+custom\.\d{3}$")

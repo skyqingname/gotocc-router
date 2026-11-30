@@ -779,7 +779,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 	firstTurnSettled := false
 	defer func() {
-		if firstTurnSettled || IsOpenAIWSAvailabilityFallback(returnErr) || hooks == nil || hooks.AfterTurn == nil {
+		if firstTurnSettled || isOpenAIWSIngressHTTPBridgeFallback(returnErr) || hooks == nil || hooks.AfterTurn == nil {
 			return
 		}
 		hooks.AfterTurn(1, nil, wrapOpenAIWSIngressTurnError("write_upstream", errors.New("first websocket turn did not reach upstream"), false))
@@ -997,6 +997,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			truncateOpenAIWSLogValue(err.Error(), openAIWSLogValueMaxLen),
 		)
 		if fallback := s.openAIUpstreamUnavailableWSFallback(c, account, handshakeHeaders, dialErr, true); fallback != nil {
+			return fallback
+		}
+		if fallback := s.openAIWSIngressTransportUnsupportedFallback(c, account, dialErr, true); fallback != nil {
 			return fallback
 		}
 		if failure := s.openAIWSDialFailover(ctx, c, account, dialErr, true); failure != nil {
@@ -1298,6 +1301,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if err := s.requireCodexUpstreamWS(frameCtx, account); err != nil {
 					return payload, nil, err
 				}
+				out = s.applyPluginResponsesWSInstructions(ctx, account, out)
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				_, actualModel := usageMeta.turnModels(requestModelForThisFrame)
 				SetOpsUpstreamModel(c, actualModel)
@@ -1326,6 +1330,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if err := s.requireCodexUpstreamWS(ctx, account); err != nil {
 		return err
 	}
+	firstClientMessage = s.applyPluginResponsesWSInstructions(ctx, account, firstClientMessage)
 	firstWriteCtx, cancelFirstWrite := context.WithTimeout(ctx, s.openAIWSWriteTimeout())
 	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, coderws.MessageText, firstClientMessage)
 	cancelFirstWrite()
@@ -1775,7 +1780,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		if hooks.TurnStarted != nil {
 			hooks.TurnStarted(turnCount+1, time.Now().Add(-result.Duration))
 		}
-		if IsOpenAISessionRouteError(turnErr) {
+		if IsOpenAISessionRouteError(turnErr) || (ctx.Err() != nil && errors.Is(turnErr, ctx.Err())) {
 			result.Usage = migrationUsage
 			hooks.AfterTurn(turnCount+1, result, turnErr)
 		} else {

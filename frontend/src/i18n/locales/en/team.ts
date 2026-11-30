@@ -8,6 +8,12 @@ export default {
     requestLimitsShared: "Shared by all team keys and managed by the platform administrator. Personal key concurrency and RPM are counted separately.",
     initialLimitsHint: "New teams copy the owner’s concurrency and RPM once at creation. Edit the team to manage them independently.",
 
+    groupRates: {
+      title: 'Group rates for team “{name}”',
+      action: 'Group rates',
+      hint: "Team keys are billed with the group access and custom rates of the team owner {email}; editing them here also applies to the owner's personal keys.",
+    },
+
     wallet: {
       title: 'Team balance',
       editBalance: 'Adjust team balance',

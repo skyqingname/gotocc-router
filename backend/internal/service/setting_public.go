@@ -233,6 +233,9 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyBackendModeEnabled,
 		SettingPaymentEnabled,
 		SettingBalancePayDisabled,
+		SettingPaymentRedeemPurchaseEnabled,
+		SettingPaymentRedeemPurchaseURL,
+		SettingPaymentRedeemPurchaseMode,
 		SettingKeyOIDCConnectEnabled,
 		SettingKeyOIDCConnectProviderName,
 		SettingKeyGitHubOAuthEnabled,
@@ -245,6 +248,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyBalanceLowNotifyThreshold,
 		SettingKeyBalanceLowNotifyRechargeURL,
 		SettingKeyAccountQuotaNotifyEnabled,
+		SettingKeyModelQualityInspectionEnabled,
 		SettingKeyChannelMonitorEnabled,
 		SettingKeyChannelMonitorMode,
 		SettingKeyChannelMonitorDefaultIntervalSeconds,
@@ -257,6 +261,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeySubscriptionEnabled,
 		SettingKeyModelPlazaEnabled,
 		SettingKeyModelPlazaRequireAuth,
+		SettingKeyModelPlazaLayout,
 		SettingKeyPluginManagementEnabled,
 		SettingKeyAffiliateEnabled,
 		SettingKeyRiskControlEnabled,
@@ -319,13 +324,15 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		balanceLowNotifyThreshold = v
 	}
 
+	redeemPurchaseEnabled, redeemPurchaseURL, redeemPurchaseMode := publicRedeemPurchase(settings)
+
 	return applyResellerSitePublicSettings(ctx, &PublicSettings{
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                  emailVerifyEnabled,
 		ForceEmailOnThirdPartySignup:        settings[SettingKeyForceEmailOnThirdPartySignup] == "true",
 		RegistrationEmailSuffixWhitelist:    registrationEmailSuffixWhitelist,
 		RegistrationEmailDomainQuotaEnabled: settings[SettingKeyRegistrationEmailDomainQuotaEnabled] == "true",
-		PromoCodeEnabled:                    settings[SettingKeyPromoCodeEnabled] != "false", // 默认启用
+		PromoCodeEnabled:                    settings[SettingKeyPromoCodeEnabled] == "true",
 		PasswordResetEnabled:                passwordResetEnabled,
 		InvitationCodeEnabled:               settings[SettingKeyInvitationCodeEnabled] == "true",
 		TeamEnabled:                         s.cfg == nil || s.cfg.Team.Enabled,
@@ -381,6 +388,9 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		BalanceLowNotifyThreshold:           balanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings[SettingKeyBalanceLowNotifyRechargeURL],
 
+		// 仅用于管理员端菜单与开关状态渲染；数据接口由 AdminAuth 单独鉴权。
+		ModelQualityInspectionEnabled: settings[SettingKeyModelQualityInspectionEnabled] == "true",
+
 		ChannelMonitorEnabled:                !isFalseSettingValue(settings[SettingKeyChannelMonitorEnabled]),
 		ChannelMonitorMode:                   normalizeChannelMonitorMode(settings[SettingKeyChannelMonitorMode]),
 		ChannelMonitorDefaultIntervalSeconds: parseChannelMonitorInterval(settings[SettingKeyChannelMonitorDefaultIntervalSeconds]),
@@ -390,12 +400,13 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		ChannelMonitorHideUserRanking:        isTrueSettingValue(settings[SettingKeyChannelMonitorHideUserRanking]),
 
 		AvailableChannelsEnabled: settings[SettingKeyAvailableChannelsEnabled] == "true",
-		AvailableChannelsLayout:  normalizeAvailableChannelsLayout(settings[SettingKeyAvailableChannelsLayout]),
+		AvailableChannelsLayout:  normalizeCatalogLayout(settings[SettingKeyAvailableChannelsLayout]),
 
 		SubscriptionEnabled: !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
 
 		ModelPlazaEnabled:       settings[SettingKeyModelPlazaEnabled] == "true",
 		ModelPlazaRequireAuth:   settings[SettingKeyModelPlazaRequireAuth] != "false",
+		ModelPlazaLayout:        normalizeCatalogLayout(settings[SettingKeyModelPlazaLayout]),
 		PluginManagementEnabled: settings[SettingKeyPluginManagementEnabled] == "true",
 
 		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
@@ -405,6 +416,10 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		GlobalIPAccessControlEnabled: settings[SettingKeyGlobalIPAccessControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+
+		PaymentRedeemPurchaseEnabled: redeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     redeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    redeemPurchaseMode,
 	})
 }
 
@@ -461,6 +476,7 @@ type ChannelMonitorRuntime struct {
 	Enabled                bool
 	Mode                   string // ChannelMonitorModeV1, ChannelMonitorModeV2 or ChannelMonitorModeV3
 	DefaultIntervalSeconds int
+	probeTimeouts          channelMonitorProbeTimeouts
 	// HideThroughput: when true, user-facing V2 APIs omit RPM/TPM scale signals.
 	HideThroughput bool
 	// ShowQuota: when true, user-facing monitor views keep the quota/balance
@@ -498,6 +514,8 @@ func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMo
 		SettingKeyChannelMonitorEnabled,
 		SettingKeyChannelMonitorMode,
 		SettingKeyChannelMonitorDefaultIntervalSeconds,
+		SettingKeyChannelMonitorProbeResponseHeaderTimeoutSeconds,
+		SettingKeyChannelMonitorProbeTotalTimeoutSeconds,
 		SettingKeyChannelMonitorHideThroughput,
 		SettingKeyChannelMonitorV1Enabled,
 		SettingKeyChannelMonitorShowQuota,
@@ -515,6 +533,7 @@ func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMo
 		Enabled:                !isFalseSettingValue(vals[SettingKeyChannelMonitorEnabled]),
 		Mode:                   normalizeChannelMonitorMode(vals[SettingKeyChannelMonitorMode]),
 		DefaultIntervalSeconds: parseChannelMonitorInterval(vals[SettingKeyChannelMonitorDefaultIntervalSeconds]),
+		probeTimeouts:          readChannelMonitorProbeTimeouts(vals),
 		HideThroughput:         !isFalseSettingValue(vals[SettingKeyChannelMonitorHideThroughput]),
 		ShowQuota:              vals[SettingKeyChannelMonitorShowQuota] == "true",
 		V1Enabled:              vals[SettingKeyChannelMonitorV1Enabled] == "true",
@@ -522,11 +541,13 @@ func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMo
 	}
 }
 
-func normalizeAvailableChannelsLayout(raw string) string {
-	if raw == AvailableChannelsLayoutList {
-		return AvailableChannelsLayoutList
+func normalizeCatalogLayout(raw string) string {
+	switch raw {
+	case CatalogLayoutList, CatalogLayoutBoth:
+		return raw
+	default:
+		return CatalogLayoutCard
 	}
-	return AvailableChannelsLayoutCard
 }
 
 // AvailableChannelsRuntime is the lightweight view of the available-channels feature
@@ -670,6 +691,7 @@ type PublicSettingsInjectionPayload struct {
 	// Feature flags — MUST match the opt-in/opt-out registry in
 	// frontend/src/utils/featureFlags.ts. Missing a field here is the bug
 	// that hid the "可用渠道" menu on page refresh.
+	ModelQualityInspectionEnabled        bool   `json:"model_quality_inspection_enabled"`
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
 	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
 	ChannelMonitorDefaultIntervalSeconds int    `json:"channel_monitor_default_interval_seconds"`
@@ -688,11 +710,17 @@ type PublicSettingsInjectionPayload struct {
 	SubscriptionEnabled           bool   `json:"subscription_enabled"`
 	ModelPlazaEnabled             bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth         bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout              string `json:"model_plaza_layout"`
 	PluginManagementEnabled       bool   `json:"plugin_management_enabled"`
 	AffiliateEnabled              bool   `json:"affiliate_enabled"`
 	RiskControlEnabled            bool   `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool   `json:"allow_user_view_error_requests"`
 	GlobalIPAccessControlEnabled  bool   `json:"global_ip_access_control_enabled"`
+
+	// 兑换码购买：充值与订阅的「小铺充值」选项卡，只看它自己的开关，与在线支付开关无关
+	PaymentRedeemPurchaseEnabled bool   `json:"payment_redeem_purchase_enabled"`
+	PaymentRedeemPurchaseURL     string `json:"payment_redeem_purchase_url"`
+	PaymentRedeemPurchaseMode    string `json:"payment_redeem_purchase_mode"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -769,6 +797,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		BalanceLowNotifyRechargeURL:         settings.BalanceLowNotifyRechargeURL,
 
 		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
+		ModelQualityInspectionEnabled:        settings.ModelQualityInspectionEnabled,
 		ChannelMonitorMode:                   settings.ChannelMonitorMode,
 		ChannelMonitorDefaultIntervalSeconds: settings.ChannelMonitorDefaultIntervalSeconds,
 		ChannelMonitorHideThroughput:         settings.ChannelMonitorHideThroughput,
@@ -780,11 +809,16 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		SubscriptionEnabled:                  settings.SubscriptionEnabled,
 		ModelPlazaEnabled:                    settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:                settings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:                     settings.ModelPlazaLayout,
 		PluginManagementEnabled:              settings.PluginManagementEnabled,
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		GlobalIPAccessControlEnabled:         settings.GlobalIPAccessControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+
+		PaymentRedeemPurchaseEnabled: settings.PaymentRedeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     settings.PaymentRedeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    settings.PaymentRedeemPurchaseMode,
 	}, nil
 }
 
@@ -864,12 +898,13 @@ func (s *SettingService) GetFrameSrcOrigins(ctx context.Context) ([]string, erro
 		addOrigin(settings.PurchaseSubscriptionURL)
 	}
 
-	vals, err := s.settingRepo.GetMultiple(ctx, []string{SettingPaymentEnabled, SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode})
+	// 兑换码购买内嵌时放行小铺地址，与在线支付开关无关。
+	vals, err := s.settingRepo.GetMultiple(ctx, []string{SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode})
 	if err != nil {
 		return nil, err
 	}
-	if vals[SettingPaymentEnabled] == "true" && vals[SettingPaymentRedeemPurchaseEnabled] == "true" && vals[SettingPaymentRedeemPurchaseMode] == "iframe" && ValidateRedeemPurchase(true, vals[SettingPaymentRedeemPurchaseURL], "iframe") == nil {
-		addOrigin(vals[SettingPaymentRedeemPurchaseURL])
+	if enabled, rawURL, mode := publicRedeemPurchase(vals); enabled && mode == "iframe" {
+		addOrigin(rawURL)
 	}
 
 	// all custom menu items (including admin-only, since CSP must allow all iframes)

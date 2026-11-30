@@ -142,19 +142,20 @@ const others = computed(() => {
 </script>
 
 <style scoped>
-/* 占比条从 0 伸展到目标宽度，前一行先动；行 key 变化时重新播放。 */
+/* 占比条从左向右展开到目标宽度，前一行先动；行 key 变化时重新播放。 */
 .top-model-bar {
   width: var(--bar-w);
   background-image: linear-gradient(90deg, theme('colors.primary.500'), theme('colors.accent.500'));
   animation: top-model-bar var(--dash-top-model-bar-ms) var(--motion-ease) var(--bar-delay) both;
 }
 
+/* 从左向右展开：裁剪只重画这一条，不像逐帧改宽度那样带动整页重排。 */
 @keyframes top-model-bar {
   from {
-    width: 0;
+    clip-path: inset(0 100% 0 0 round 9999px);
   }
   to {
-    width: var(--bar-w);
+    clip-path: inset(0 0 0 0 round 9999px);
   }
 }
 

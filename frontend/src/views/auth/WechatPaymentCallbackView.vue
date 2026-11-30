@@ -44,6 +44,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
+import { walletPathForOrder } from '@/router/walletRedirect'
 
 useProductAppearance()
 
@@ -78,12 +79,13 @@ function parseFragmentParams(): URLSearchParams {
   return new URLSearchParams(hash)
 }
 
-function normalizeRedirectPath(path: string | null | undefined): string {
+// 默认回「充值与订阅」：订阅订单回订阅选项卡，其余回充值选项卡；旧的 /payment?… 交给 /purchase 的重定向按查询参数选选项卡。
+function normalizeRedirectPath(path: string | null | undefined, orderType: string): string {
   const value = (path || '').trim()
-  if (!value) return '/purchase'
-  if (!value.startsWith('/')) return '/purchase'
-  if (value.startsWith('//') || value.includes('://')) return '/purchase'
-  if (value === '/payment') return '/purchase'
+  if (!value) return walletPathForOrder(orderType)
+  if (!value.startsWith('/')) return walletPathForOrder(orderType)
+  if (value.startsWith('//') || value.includes('://')) return walletPathForOrder(orderType)
+  if (value === '/payment') return walletPathForOrder(orderType)
   if (value.startsWith('/payment?')) return '/purchase' + value.slice('/payment'.length)
   return value
 }
@@ -95,7 +97,7 @@ function appendQueryParam(query: Record<string, string>, key: string, value: str
 }
 
 function goBackToPayment() {
-  void router.replace('/purchase')
+  void router.replace(walletPathForOrder(readQueryString('order_type')))
 }
 
 onMounted(async () => {
@@ -119,7 +121,7 @@ onMounted(async () => {
   const orderType = readParam('order_type')
   const planId = readParam('plan_id')
   const redirectURL = new URL(
-    normalizeRedirectPath(readParam('redirect')),
+    normalizeRedirectPath(readParam('redirect'), orderType),
     window.location.origin,
   )
 

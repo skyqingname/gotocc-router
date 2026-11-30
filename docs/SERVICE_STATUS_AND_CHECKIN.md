@@ -6,16 +6,41 @@
 
 开启条件：本自然月内有过任意金额的入账，来源是 `redeem_codes` 中 `type` 在参数列表里且 `value > 0` 的单次兑换与管理员加余额（记在 `used_by`/`used_at`）、共享兑换码的兑换记录（`redeem_code_usages`），以及状态在参数列表里的支付订单（`payment_orders.completed_at`）。站长客户的额度由站长管理，接口返回 `CHECKIN_UNAVAILABLE`，前端路由在 `reseller-defaults.json` 的 `customer_hidden_routes` 里。
 
-规则全部在根目录 `daily-checkin.json`：`daily_reward`、`milestones[]`（`days`、`reward`）、`unlock.redeem_code_types`、`unlock.payment_order_statuses`。修改后执行 `python3 tools/generate_daily_checkin.py`，生成 `backend/internal/service/daily_checkin_config_gotocc.go`。
+每日奖励和月累计里程碑在管理端「签到中心」（`/admin/checkin`）设置，存在系统设置 `gotocc_daily_checkin_rules`（`daily_reward`、`milestones[]` 的 `days`、`reward`），签到时读取，读不到就报错。首次启动时这个键不存在，按根目录 `daily-checkin.json` 的 `initial_rules` 写入一次，之后以系统设置为准，重启不覆盖。保存只影响之后的签到，`daily_checkins` 每条记着当时的金额。天数是 1–31 的整数且不重复（`CHECKIN_MILESTONE_DAYS_INVALID`、`CHECKIN_MILESTONE_DAYS_DUPLICATE`），金额不小于 0（`CHECKIN_REWARD_NEGATIVE`），里程碑按天数排好保存。
+
+开启条件只在参数文件：`unlock.redeem_code_types`、`unlock.payment_order_statuses`。修改 `daily-checkin.json` 后执行 `python3 tools/generate_daily_checkin.py`，生成 `backend/internal/service/daily_checkin_config_gotocc.go`。
 
 | 方法与路径 | 行为 |
 | --- | --- |
 | `GET /api/v1/checkin?month=YYYY-MM` | 本月是否开启（`unlocked`、`lock_reason`）、今天是否已签、今天签到能拿多少；`month`（默认本月，不能晚于本月）每天的签到与金额、该月天数与所得、累计所得、三个里程碑的达成、还差几天和本月是否还来得及 |
 | `POST /api/v1/checkin` | 签今天；返回本次奖励、触发的里程碑、本月第几天、新余额。未充值 `CHECKIN_RECHARGE_REQUIRED`（403），今天已签 `CHECKIN_ALREADY_DONE`（409） |
+| `GET /api/v1/admin/checkin` | 管理员：当前规则（`rules`）和全站统计（`stats`）：领取人数（去重用户）、签到次数、合计送出与其中每日奖励、里程碑奖励，各档 `milestone_days` 的领取次数（含规则里已删掉的档） |
+| `PUT /api/v1/admin/checkin` | 管理员：保存 `daily_reward` 和 `milestones`，返回与读取相同的内容 |
 
 一次签到在同一事务里写 `daily_checkins` 并加余额，提交后失效该用户的认证缓存与余额缓存。`(user_id, checkin_date)` 唯一，同一天的并发请求只有一次写入，其余返回 409。
 
 迁移 `346_daily_checkins.sql` 新建 `daily_checkins` 表（只新增，不改旧表）。
+
+## 控制台彩蛋
+
+用户端控制台里的橙色像素小家伙偶尔从一块面板的边缘探出来：大屏（与控制台三块浮板同一断点，1024 像素起）先随机挑侧栏、顶栏、正文纸面，再挑边，侧栏是右边，顶栏是下边（倒挂探头，脸保持正着），正文是底边和左右两边；窄屏只从正文区的边出来。它走出来一点朝用户招手，停留一段时间没人点就缩回去。点中后笑（眼睛变成 ^ ^）、招手；领到额度时弹出一个裂开冒彩纸的像素彩蛋，提示「恭喜你发现彩蛋！额度 +金额，祝你每天都有好心情」，余额立即加上、页眉同步刷新；名额刚被别人领完时提示「今天的彩蛋刚被别人领走了，明天再来碰碰运气」，不发额度。系统开启「减少动态效果」时不滑动、不换帧。
+
+只挂在用户端控制台：管理端页面、管理员代看用户、登录注册等公开页都不挂。站长客户的额度由站长管理，接口对他们返回不能出现，领取返回 `EASTER_EGG_UNAVAILABLE`（403）。
+
+出现的节奏在根目录 `easter-egg.json` 的 `cadence`，前端直接读取：打开控制台 `first_delay_seconds`（120）秒后，每 `roll_interval_seconds`（60）秒抽一次，抽中概率 `appear_chance`（0.06），页面在后台、小家伙正在场上时不抽；抽中后先问后端这个人现在能不能领，能领才出来，停留 `stay_seconds`（12）秒。按这组值，在前台开着控制台平均约 18 分钟碰到一次（等满 120 秒后，平均第 17 次左右抽中），10 分钟内碰到的机会约四成，30 分钟内约八成。整个应用一个计时器，换页不重来。
+
+规则在管理端「签到中心」的「彩蛋」一块设置，存在系统设置 `gotocc_easter_egg_rules`（`daily_limit` 每天全站最多被发现几次，0 即关闭；`reward` 每次送多少额度），领取时在事务里读取，读不到就报错。首次启动时这个键不存在，按 `easter-egg.json` 的 `initial_rules`（每天 10 次、每次 1）写入一次，之后以系统设置为准，重启不覆盖。次数是不小于 0 的整数（`EASTER_EGG_LIMIT_INVALID`），金额不小于 0（`EASTER_EGG_REWARD_NEGATIVE`），金额按余额精度取整。修改初始值后执行 `python3 tools/generate_easter_egg.py`，生成 `backend/internal/service/easter_egg_config_gotocc.go`。日期按站点时区，与签到同一套日历。
+
+| 方法与路径 | 行为 |
+| --- | --- |
+| `GET /api/v1/easter-egg` | `available`：不是站长客户、今天全站还有名额、这个人今天还没领过 |
+| `POST /api/v1/easter-egg` | 领今天的彩蛋：`found` 为真时返回本次额度和新余额；今天名额刚被领完时 `found` 为假、不发额度；今天已领过 `EASTER_EGG_ALREADY_FOUND`（409） |
+| `GET /api/v1/admin/checkin/easter-egg` | 管理员：当前规则（`rules`）和统计（`stats`）：今天（站点时区）已被发现几次、累计发现次数、累计送出 |
+| `PUT /api/v1/admin/checkin/easter-egg` | 管理员：保存 `daily_limit` 和 `reward`，返回与读取相同的内容 |
+
+一次领取在同一事务里先锁住系统设置里的彩蛋规则行（全站的领取在这一行上排队），确认这个人今天没领过、今天全站的发现次数还没到上限，写一条 `easter_egg_finds` 并把额度加到余额（`users.balance`，不计入累计充值），提交后失效该用户的认证缓存与余额缓存。两个人同时抢最后一个名额只有一个写入；`(user_id, found_date)` 唯一，同一人同一天只有一条。管理员看用户余额记录时，彩蛋按每次发现一行列出（类型 `easter_egg`，来源「彩蛋」）。
+
+迁移 `349_easter_egg_finds.sql` 新建 `easter_egg_finds` 表（只新增，不改旧表）。
 
 ## 服务状态 `/monitor`
 

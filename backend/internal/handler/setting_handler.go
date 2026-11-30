@@ -109,6 +109,8 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		BalanceLowNotifyThreshold:           settings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings.BalanceLowNotifyRechargeURL,
 
+		ModelQualityInspectionEnabled: settings.ModelQualityInspectionEnabled,
+
 		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
 		ChannelMonitorMode:                   settings.ChannelMonitorMode,
 		ChannelMonitorDefaultIntervalSeconds: settings.ChannelMonitorDefaultIntervalSeconds,
@@ -123,6 +125,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 
 		ModelPlazaEnabled:       settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:        settings.ModelPlazaLayout,
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 
 		AffiliateEnabled: settings.AffiliateEnabled,
@@ -132,6 +135,10 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		GlobalIPAccessControlEnabled: settings.GlobalIPAccessControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+
+		PaymentRedeemPurchaseEnabled: settings.PaymentRedeemPurchaseEnabled,
+		PaymentRedeemPurchaseURL:     settings.PaymentRedeemPurchaseURL,
+		PaymentRedeemPurchaseMode:    settings.PaymentRedeemPurchaseMode,
 	})
 }
 

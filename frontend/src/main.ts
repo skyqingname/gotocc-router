@@ -10,6 +10,9 @@ import './style.css'
 import './styles/gotocc.css'
 import './styles/console-glass.css'
 import './styles/console-hover.css'
+import './styles/home-login-motion.css'
+import { installHomeLoginMotionVars } from '@/components/gotocc/motion/homeMotion'
+import { installSceneTransitions } from '@/components/gotocc/motion/routeTransition'
 
 function initIOSViewportZoomFix() {
   // iOS Safari 在输入框字号小于 16px 时聚焦会自动放大页面，且失焦后不会恢复。
@@ -37,6 +40,7 @@ async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
   initThemeClass()
   initIOSViewportZoomFix()
+  installHomeLoginMotionVars()
 
   const app = createApp(App)
   const pinia = createPinia()
@@ -55,6 +59,7 @@ async function bootstrap() {
 
   await initI18n()
 
+  installSceneTransitions(router)
   app.use(router)
   app.use(i18n)
 

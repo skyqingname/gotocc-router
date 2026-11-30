@@ -5,7 +5,11 @@
       <h2 class="recent-title"><Icon name="clock" size="sm" class="text-primary-600 dark:text-primary-400" />{{ t('dashboardFocus.recent.title') }}</h2>
       <RouterLink to="/usage" class="text-link inline-flex items-center gap-1 text-xs font-medium">{{ t('gotocc.dashboard.topModels.viewAll') }}<Icon name="chevronRight" size="xs" class="row-arrow" /></RouterLink>
     </header>
-    <div v-if="loading && !rows.length" class="space-y-2 p-4"><div v-for="index in 4" :key="index" class="gc-skeleton h-11 w-full"></div></div>
+    <div v-if="loadFailed && !rows.length" class="recent-empty" role="alert" data-test="recent-load-failed">
+      <p class="text-sm font-medium">{{ t('dashboardFocus.loadFailed') }}</p>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="load">{{ t('dashboardFocus.retry') }}</button>
+    </div>
+    <div v-else-if="loading && !rows.length" class="space-y-2 p-4"><div v-for="index in 4" :key="index" class="gc-skeleton h-11 w-full"></div></div>
     <div v-else-if="!rows.length" class="recent-empty">
       <Icon name="chart" size="lg" class="text-gray-300 dark:text-dark-600" />
       <p class="text-sm font-medium">{{ t('dashboard.noUsageRecords') }}</p>
@@ -48,14 +52,16 @@ import { exactCredit, timeTip } from '@/utils/consoleTips'
 import { formatDateLocalInput, formatRelativeTime } from '@/utils/format'
 import { usageMoney } from '@/utils/usageInspection'
 import type { UsageLog, UserErrorRequest } from '@/types'
+import focusConfig from '../../../../../dashboard-focus.json'
 
-// 最近请求固定看近 7 天，列出最新 RECENT_COUNT 条。
-const RECENT_DAYS = 7
-const RECENT_COUNT = 6
+// 最近请求看近 recent_days 天，列出最新 recent_count 条（根目录 dashboard-focus.json）。
+const RECENT_DAYS = focusConfig.recent_days
+const RECENT_COUNT = focusConfig.recent_count
 
 const { t } = useI18n()
 const appStore = useAppStore()
 const loading = ref(false)
+const loadFailed = ref(false)
 const usage = ref<UsageLog[]>([])
 const errors = ref<UserErrorRequest[]>([])
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
@@ -87,20 +93,27 @@ const rows = computed(() => [
   })),
 ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, RECENT_COUNT))
 
+// 日期按浏览器本地日历取，请求统一带浏览器时区（api/client.ts），与上方「今天」同一时区。
+// 加载失败就地提示，可点重试；保留上一次的数据，不往外抛。
 const load = async () => {
   loading.value = true
   const start = new Date()
   start.setDate(start.getDate() - (RECENT_DAYS - 1))
   const startDate = formatDateLocalInput(start)
   const endDate = formatDateLocalInput(new Date())
-  const [usageResult, errorResult] = await Promise.all([
-    usageAPI.getByDateRange(startDate, endDate),
-    errorViewEnabled.value ? listMyErrorRequests({ page: 1, page_size: RECENT_COUNT, start_date: startDate, end_date: endDate }) : null,
-  ]).finally(() => {
+  try {
+    const [usageResult, errorResult] = await Promise.all([
+      usageAPI.getByDateRange(startDate, endDate),
+      errorViewEnabled.value ? listMyErrorRequests({ page: 1, page_size: RECENT_COUNT, start_date: startDate, end_date: endDate }) : null,
+    ])
+    usage.value = usageResult.items.slice(0, RECENT_COUNT)
+    errors.value = errorResult?.items ?? []
+    loadFailed.value = false
+  } catch {
+    loadFailed.value = true
+  } finally {
     loading.value = false
-  })
-  usage.value = usageResult.items.slice(0, RECENT_COUNT)
-  errors.value = errorResult?.items ?? []
+  }
 }
 
 onMounted(() => { void load() })

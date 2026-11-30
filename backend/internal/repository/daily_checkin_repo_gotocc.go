@@ -73,6 +73,21 @@ func (r *dailyCheckinRepository) HasRecharge(ctx context.Context, userID int64, 
 	return found, err
 }
 
+func (r *dailyCheckinRepository) LockUser(ctx context.Context, userID int64) error {
+	var id int64
+	return scanSingleRow(ctx, clientFromContext(ctx, r.client), `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, []any{userID}, &id)
+}
+
+func (r *dailyCheckinRepository) Credit(ctx context.Context, userID int64, amount float64) (service.BalanceChange, error) {
+	var change service.BalanceChange
+	err := scanSingleRow(ctx, clientFromContext(ctx, r.client), `
+		UPDATE users SET balance = balance + $1, updated_at = NOW()
+		WHERE id = $2 AND deleted_at IS NULL
+		RETURNING balance - $1, balance`,
+		[]any{amount, userID}, &change.Old, &change.New)
+	return change, err
+}
+
 func (r *dailyCheckinRepository) Insert(ctx context.Context, userID int64, record service.DailyCheckinRecord) (bool, error) {
 	result, err := clientFromContext(ctx, r.client).ExecContext(ctx, `
 		INSERT INTO daily_checkins (user_id, checkin_date, daily_reward, milestone_days, milestone_reward)
@@ -84,4 +99,31 @@ func (r *dailyCheckinRepository) Insert(ctx context.Context, userID int64, recor
 	}
 	affected, err := result.RowsAffected()
 	return affected == 1, err
+}
+
+// Stats 汇总全站签到记录：领过的人数、签到次数、每日奖励和里程碑奖励的合计，以及每档里程碑领过的次数。
+func (r *dailyCheckinRepository) Stats(ctx context.Context) (*service.DailyCheckinStats, error) {
+	client := clientFromContext(ctx, r.client)
+	stats := &service.DailyCheckinStats{Milestones: []service.DailyCheckinMilestoneStat{}}
+	if err := scanSingleRow(ctx, client, `
+		SELECT COUNT(DISTINCT user_id), COUNT(*), COALESCE(SUM(daily_reward), 0)::float8, COALESCE(SUM(milestone_reward), 0)::float8
+		FROM daily_checkins`, nil, &stats.Users, &stats.Checkins, &stats.DailyReward, &stats.MilestoneReward); err != nil {
+		return nil, err
+	}
+	stats.TotalReward = service.QuantizeUsageBillingAmount(stats.DailyReward + stats.MilestoneReward)
+	rows, err := client.QueryContext(ctx, `
+		SELECT milestone_days, COUNT(*) FROM daily_checkins
+		WHERE milestone_days > 0 GROUP BY milestone_days ORDER BY milestone_days`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var item service.DailyCheckinMilestoneStat
+		if err := rows.Scan(&item.Days, &item.Count); err != nil {
+			return nil, err
+		}
+		stats.Milestones = append(stats.Milestones, item)
+	}
+	return stats, rows.Err()
 }

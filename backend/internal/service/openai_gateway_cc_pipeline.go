@@ -144,7 +144,7 @@ func (s *OpenAIGatewayService) failoverOpenAIUpstreamHTTPError(
 			Message:            OpenAIProxyRetryBufferLimitClientMessage,
 			Detail:             upstreamDetail,
 		})
-		return newOpenAIUpstreamFailoverError(resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
+		return newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
 	}
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),
@@ -265,7 +265,7 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	if account != nil && account.Platform == PlatformGrok {
 		// Grok negotiates request compression below. Instructions must run on
 		// the final plain JSON before that encoding step.
-		body = s.applyPluginInstructionsToBody(body, account, APIProtocolChatCompletions)
+		body = s.applyPluginInstructionsToBody(ctx, body, account, APIProtocolChatCompletions)
 	}
 	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	if account != nil && account.Platform == PlatformGrok {

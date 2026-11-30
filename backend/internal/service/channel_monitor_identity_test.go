@@ -78,7 +78,7 @@ func TestChannelMonitorIdentitySnapshotAcrossPingAndModels(t *testing.T) {
 				BodyOverrideMode: MonitorBodyOverrideModeReplace, BodyOverride: map[string]any{"messages": []any{map[string]any{"role": "user", "content": "hello"}}},
 			}
 			for _, version := range []string{"3.9.1", "3.9.2"} {
-				results := (&ChannelMonitorService{}).runChecksConcurrent(ctx, monitor)
+				results := (&ChannelMonitorService{}).runChecksConcurrent(ctx, monitor, readChannelMonitorProbeTimeouts(nil))
 				require.NoError(t, <-updateErrors)
 				require.Len(t, results, 2)
 				for _, result := range results {
@@ -204,7 +204,7 @@ func TestChannelMonitorStreamingIdentityProtected(t *testing.T) {
 		headers := <-captured
 		require.Equal(t, builtInOutboundIdentity("codex").UserAgent, headers.Get("User-Agent"))
 		require.Equal(t, "codex_cli_rs", headers.Get("Originator"))
-		require.Equal(t, "0.170.0", headers.Get("Version"))
+		require.Equal(t, "0.172.0", headers.Get("Version"))
 		if mode == MonitorAPIModeResponses {
 			require.Equal(t, "remote_compaction_v2", headers.Get("x-codex-beta-features"))
 		} else {

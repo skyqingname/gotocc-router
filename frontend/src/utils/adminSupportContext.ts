@@ -50,11 +50,8 @@ const personalReads = [
   /^\/subscriptions(?:\/(active|progress|summary))?$/,
   /^\/redeem\/(history|activity)$/,
   /^\/announcements$/,
-  /^\/channel-monitors(?:\/\d+\/status)?$/,
-  /^\/channel-monitor-v2\/(dimensions|snapshot|models|matrix|errors|users)$/,
-  /^\/channel-monitor-v3\/snapshot$/,
   /^\/service-status(?:\/groups\/\d+\/models)?$/,
-  /^\/image-tasks(?:\/(?:modes|filters|[^/]+(?:\/download|\/images\/\d+)?))?$/,
+  /^\/reseller(?:\/(customers(?:\/\d+(?:\/(credit-entries|keys|usage))?)?|prices|earnings|announcements|main-announcements))?$/,
   /^\/payment\/(config|checkout-info|plans|limits|orders\/(my|\d+|refund-eligible-providers))$/,
 ]
 

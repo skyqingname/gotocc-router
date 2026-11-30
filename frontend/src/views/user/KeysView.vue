@@ -933,7 +933,7 @@
     <KeyTestModal
       :show="showTestModal"
       :api-key="selectedTestKey"
-      :base-url="publicSettings?.api_base_url || ''"
+      :base-url="endpointBaseUrl"
       @close="closeTestModal"
     />
 
@@ -978,6 +978,7 @@ import KeyDetailDialog from '@/components/keys/KeyDetailDialog.vue'
 import KeyCreatedPanel from '@/components/keys/KeyCreatedPanel.vue'
 import CcSwitchImportDialog from '@/components/keys/CcSwitchImportDialog.vue'
 import SpotlightTour, { type TourStep } from '@/components/gotocc/onboarding/SpotlightTour.vue'
+import { ccSwitchApp, ccSwitchProtocolIssue, defaultCcSwitchAppId } from '@/utils/ccswitchImport'
 import { useAuthStore } from '@/stores/auth'
 import consoleGuide from '../../../../console-guide.json'
 import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -1866,9 +1867,24 @@ const tourSteps = computed<TourStep[]>(() => {
   ]
 })
 
+// 导入 CC Switch 这一步：取第一把启用中、分组能给客户端用的密钥（视频、TypeSafe 分组不行）；
+// 有密钥但都不能导入（停用、视频分组、团队密钥等）时，提示先建一把能用的并打开新建弹窗。
+const importableKey = (key: ApiKey) => {
+  const platform = key.group?.platform ?? null
+  return key.status === 'active'
+    && !ccSwitchProtocolIssue(ccSwitchApp(defaultCcSwitchAppId(platform)).api_format, platform, key.group?.allow_messages_dispatch ?? false)
+}
 const runOnboardingIntent = (intent: string) => {
   if (intent === 'create') showCreateModal.value = true
-  if (intent === 'ccswitch') openCcSwitch(clientConfigKeys.value[0])
+  if (intent === 'ccswitch') {
+    const first = clientConfigKeys.value.find(importableKey)
+    if (first) {
+      openCcSwitch(first)
+    } else {
+      appStore.showInfo(t('consoleGuide.start.needClientKey'))
+      showCreateModal.value = true
+    }
+  }
 }
 
 const onTourFinish = () => {

@@ -12,22 +12,28 @@ import (
 
 // 每日签到：每天一次，奖励立即加到个人余额；本自然月累计签满里程碑天数的那一次签到
 // 额外再得里程碑奖励。本月有过任意金额充值才开启，站长客户的额度由站长管理，不能签到。
-// 规则来自根目录 daily-checkin.json（tools/generate_daily_checkin.py 生成
-// daily_checkin_config_gotocc.go），日期与月份边界按站点时区。
+// 每日奖励和里程碑存在系统设置里，由管理端「签到中心」修改（daily_checkin_rules_gotocc.go）；
+// 开启签到认可的充值来源来自根目录 daily-checkin.json（tools/generate_daily_checkin.py 生成
+// daily_checkin_config_gotocc.go）。日期与月份边界按站点时区。
 
 const dailyCheckinDateLayout = "2006-01-02"
 const dailyCheckinMonthLayout = "2006-01"
 
 type DailyCheckinMilestone struct {
-	Days   int
-	Reward float64
+	Days   int     `json:"days"`
+	Reward float64 `json:"reward"`
 }
 
-type DailyCheckinConfig struct {
-	DailyReward           float64
-	Milestones            []DailyCheckinMilestone
-	UnlockRedeemTypes     []string
-	UnlockPaymentStatuses []string
+// DailyCheckinRules 是每天签到的奖励，以及本月累计签满 Days 天的那次签到额外得的奖励。
+type DailyCheckinRules struct {
+	DailyReward float64                 `json:"daily_reward"`
+	Milestones  []DailyCheckinMilestone `json:"milestones"`
+}
+
+// DailyCheckinUnlock 是开启签到认可的充值来源，只在根参数文件里设置。
+type DailyCheckinUnlock struct {
+	RedeemTypes     []string
+	PaymentStatuses []string
 }
 
 var (
@@ -49,8 +55,14 @@ type DailyCheckinRepository interface {
 	TotalReward(ctx context.Context, userID int64) (float64, error)
 	HasRecharge(ctx context.Context, userID int64, since, until time.Time, redeemTypes, paymentStatuses []string) (bool, error)
 	CountRange(ctx context.Context, userID int64, from, until string) (int, error)
+	// LockUser 在事务里锁住该用户行，同一用户的签到串行计数与入账。
+	LockUser(ctx context.Context, userID int64) error
 	// Insert 在同一用户同一天已有记录时不写入，返回 false。
 	Insert(ctx context.Context, userID int64, record DailyCheckinRecord) (bool, error)
+	// Credit 把签到奖励加到余额上；只加不减，余额为负的用户也能签到。
+	Credit(ctx context.Context, userID int64, amount float64) (BalanceChange, error)
+	// Stats 是全站的签到发放统计，按记录里当时的金额和里程碑汇总。
+	Stats(ctx context.Context) (*DailyCheckinStats, error)
 }
 
 type DailyCheckinDay struct {
@@ -98,15 +110,19 @@ type DailyCheckinResult struct {
 
 type DailyCheckinService struct {
 	repo         DailyCheckinRepository
-	users        UserRepository
 	resellers    ResellerRepository
+	settings     SettingRepository
 	entClient    *dbent.Client
 	billingCache *BillingCacheService
 	authCache    APIKeyAuthCacheInvalidator
 }
 
-func NewDailyCheckinService(repo DailyCheckinRepository, users UserRepository, resellers ResellerRepository, entClient *dbent.Client, billingCache *BillingCacheService, authCache APIKeyAuthCacheInvalidator) *DailyCheckinService {
-	return &DailyCheckinService{repo: repo, users: users, resellers: resellers, entClient: entClient, billingCache: billingCache, authCache: authCache}
+// NewDailyCheckinService 在启动时确认系统设置里有签到规则：首次启动没有就写入根参数文件的初始值，之后不再覆盖。
+func NewDailyCheckinService(repo DailyCheckinRepository, resellers ResellerRepository, settings SettingRepository, entClient *dbent.Client, billingCache *BillingCacheService, authCache APIKeyAuthCacheInvalidator) (*DailyCheckinService, error) {
+	if err := ensureDailyCheckinRules(context.Background(), settings); err != nil {
+		return nil, err
+	}
+	return &DailyCheckinService{repo: repo, resellers: resellers, settings: settings, entClient: entClient, billingCache: billingCache, authCache: authCache}, nil
 }
 
 // dailyCheckinCalendar 是站点时区里的今天和本月起止。
@@ -135,12 +151,12 @@ func (s *DailyCheckinService) ensureEligible(ctx context.Context, userID int64) 
 }
 
 func (s *DailyCheckinService) unlocked(ctx context.Context, userID int64, cal dailyCheckinCalendar) (bool, error) {
-	return s.repo.HasRecharge(ctx, userID, cal.month, cal.nextMonth, dailyCheckinConfig.UnlockRedeemTypes, dailyCheckinConfig.UnlockPaymentStatuses)
+	return s.repo.HasRecharge(ctx, userID, cal.month, cal.nextMonth, dailyCheckinUnlock.RedeemTypes, dailyCheckinUnlock.PaymentStatuses)
 }
 
-// milestoneAt 返回本月第 days 次签到触发的里程碑。
-func dailyCheckinMilestoneAt(days int) DailyCheckinMilestone {
-	for _, milestone := range dailyCheckinConfig.Milestones {
+// dailyCheckinMilestoneAt 返回本月第 days 次签到触发的里程碑。
+func dailyCheckinMilestoneAt(rules DailyCheckinRules, days int) DailyCheckinMilestone {
+	for _, milestone := range rules.Milestones {
 		if milestone.Days == days {
 			return milestone
 		}
@@ -162,6 +178,10 @@ func dailyCheckinDays(records []DailyCheckinRecord) ([]DailyCheckinDay, float64)
 // Overview 返回 month（YYYY-MM，空为本月）的签到日历，以及本月是否开启、今天是否已签。
 func (s *DailyCheckinService) Overview(ctx context.Context, userID int64, month string) (*DailyCheckinOverview, error) {
 	if err := s.ensureEligible(ctx, userID); err != nil {
+		return nil, err
+	}
+	rules, err := s.rules(ctx)
+	if err != nil {
 		return nil, err
 	}
 	cal := newDailyCheckinCalendar()
@@ -202,16 +222,16 @@ func (s *DailyCheckinService) Overview(ctx context.Context, userID int64, month 
 	out := &DailyCheckinOverview{
 		Timezone: timezone.Name(), Today: todayKey,
 		CurrentMonth: cal.month.Format(dailyCheckinMonthLayout), Month: viewed.Format(dailyCheckinMonthLayout),
-		Unlocked: unlocked, CheckedInToday: checkedToday, DailyReward: dailyCheckinConfig.DailyReward,
+		Unlocked: unlocked, CheckedInToday: checkedToday, DailyReward: rules.DailyReward,
 		Days: days, MonthDays: len(days), MonthReward: monthReward, TotalReward: total,
-		Milestones: make([]DailyCheckinMilestoneView, 0, len(dailyCheckinConfig.Milestones)),
+		Milestones: make([]DailyCheckinMilestoneView, 0, len(rules.Milestones)),
 	}
 	if !unlocked {
 		out.LockReason = "recharge_required"
 	}
 	if !checkedToday {
-		next := dailyCheckinMilestoneAt(len(currentRecords) + 1)
-		out.TodayReward = QuantizeUsageBillingAmount(dailyCheckinConfig.DailyReward + next.Reward)
+		next := dailyCheckinMilestoneAt(rules, len(currentRecords)+1)
+		out.TodayReward = QuantizeUsageBillingAmount(rules.DailyReward + next.Reward)
 		out.TodayMilestoneDays = next.Days
 	}
 	// 本月剩下还能签的天数：从今天（今天已签则从明天）到月底。
@@ -219,10 +239,15 @@ func (s *DailyCheckinService) Overview(ctx context.Context, userID int64, month 
 	if checkedToday {
 		daysLeft--
 	}
-	for _, milestone := range dailyCheckinConfig.Milestones {
-		view := DailyCheckinMilestoneView{Days: milestone.Days, Reward: milestone.Reward, Reached: out.MonthDays >= milestone.Days}
+	// 已达成看这个月实际发过的里程碑；里程碑只在第 N 次签到那一次发，月中新加的、天数已经签过去的档本月领不到。
+	awarded := make(map[int]bool, len(viewedRecords))
+	for _, record := range viewedRecords {
+		awarded[record.MilestoneDays] = true
+	}
+	for _, milestone := range rules.Milestones {
+		view := DailyCheckinMilestoneView{Days: milestone.Days, Reward: milestone.Reward, Reached: awarded[milestone.Days]}
 		view.Remaining = max(milestone.Days-out.MonthDays, 0)
-		view.Reachable = view.Reached || (viewed.Equal(cal.month) && out.MonthDays+daysLeft >= milestone.Days)
+		view.Reachable = view.Reached || (viewed.Equal(cal.month) && out.MonthDays < milestone.Days && out.MonthDays+daysLeft >= milestone.Days)
 		out.Milestones = append(out.Milestones, view)
 	}
 	return out, nil
@@ -241,6 +266,11 @@ func (s *DailyCheckinService) CheckIn(ctx context.Context, userID int64) (*Daily
 	if !unlocked {
 		return nil, ErrDailyCheckinRechargeRequired
 	}
+	// 按签到这一刻的规则发放，记录里存下当时的金额；之后改规则不影响已发的记录。
+	rules, err := s.rules(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
@@ -249,13 +279,17 @@ func (s *DailyCheckinService) CheckIn(ctx context.Context, userID int64) (*Daily
 	defer func() { _ = tx.Rollback() }()
 	txCtx := dbent.NewTxContext(ctx, tx)
 
-	// 同一天的并发签到在唯一键上排队，后到的那次不写入；不同日期不会并发，先数后写即可。
+	// 先锁住用户行再数本月天数：同一用户的签到（含跨零点的两天）串行执行，里程碑不会多发或漏发；
+	// 同一天的第二次在唯一键上不写入。
+	if err := s.repo.LockUser(txCtx, userID); err != nil {
+		return nil, err
+	}
 	signed, err := s.repo.CountRange(txCtx, userID, cal.month.Format(dailyCheckinDateLayout), cal.nextMonth.Format(dailyCheckinDateLayout))
 	if err != nil {
 		return nil, err
 	}
-	milestone := dailyCheckinMilestoneAt(signed + 1)
-	record := DailyCheckinRecord{Date: cal.today.Format(dailyCheckinDateLayout), DailyReward: dailyCheckinConfig.DailyReward, MilestoneDays: milestone.Days, MilestoneReward: milestone.Reward}
+	milestone := dailyCheckinMilestoneAt(rules, signed+1)
+	record := DailyCheckinRecord{Date: cal.today.Format(dailyCheckinDateLayout), DailyReward: rules.DailyReward, MilestoneDays: milestone.Days, MilestoneReward: milestone.Reward}
 	inserted, err := s.repo.Insert(txCtx, userID, record)
 	if err != nil {
 		return nil, err
@@ -264,7 +298,7 @@ func (s *DailyCheckinService) CheckIn(ctx context.Context, userID int64) (*Daily
 		return nil, ErrDailyCheckinAlreadyDone
 	}
 	total := QuantizeUsageBillingAmount(record.DailyReward + record.MilestoneReward)
-	change, err := s.users.AdjustBalance(txCtx, userID, total)
+	change, err := s.repo.Credit(txCtx, userID, total)
 	if err != nil {
 		return nil, err
 	}

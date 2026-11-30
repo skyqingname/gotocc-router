@@ -107,8 +107,7 @@ import TaskFilterBar from '@/components/gotocc/tasks/TaskFilterBar.vue'
 import VideoPreviewDialog from '@/components/gotocc/tasks/VideoPreviewDialog.vue'
 import VideoTaskList from '@/components/gotocc/tasks/VideoTaskList.vue'
 import { dayRangeToUnix, defaultDayRange } from '@/components/gotocc/tasks/taskFormat'
-import type { AsyncImageTask } from '@/api/asyncImage'
-import { getUserImageTaskFilters, listUserImageTasks } from '@/api/imageTasks'
+import { getUserImageTaskFilters, listUserImageTasks, type ConsoleImageTask } from '@/api/imageTasks'
 import {
   getImageTaskSummary,
   getVideoTaskModels,
@@ -151,7 +150,7 @@ const summary = ref<TaskSummary | ImageTaskSummary | null>(null)
 const summaryLoading = ref(false)
 const summaryError = ref('')
 const videoTasks = ref<VideoTask[]>([])
-const imageTasks = ref<AsyncImageTask[]>([])
+const imageTasks = ref<ConsoleImageTask[]>([])
 const offset = ref(0)
 const hasMore = ref(false)
 const listLoading = ref(false)

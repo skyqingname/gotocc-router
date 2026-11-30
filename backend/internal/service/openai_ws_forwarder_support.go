@@ -143,7 +143,7 @@ func (s *OpenAIGatewayService) performOpenAIWSGeneratePrewarm(
 		if eventType == "error" {
 			if status, ok := openAIRequestTerminalEventStatus(message); ok {
 				lease.MarkBroken()
-				return &UpstreamFailoverError{StatusCode: status, ResponseBody: message, Scope: GatewayFailureScopeRequest, NextAccountAction: NextAccountStop}
+				return &UpstreamFailoverError{openAIRejectionMessage: openAIClientRejectionText(account, status, message), StatusCode: status, ResponseBody: message, Scope: GatewayFailureScopeRequest, NextAccountAction: NextAccountStop}
 			}
 			errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(message)
 			prewarmModel, _ := reqBody["model"].(string)
@@ -175,7 +175,7 @@ func (s *OpenAIGatewayService) performOpenAIWSGeneratePrewarm(
 		if isOpenAIWSTerminalEvent(eventType) {
 			if status, ok := openAIRequestTerminalEventStatus(message); ok {
 				lease.MarkBroken()
-				return &UpstreamFailoverError{StatusCode: status, ResponseBody: message, Scope: GatewayFailureScopeRequest, NextAccountAction: NextAccountStop}
+				return &UpstreamFailoverError{openAIRejectionMessage: openAIClientRejectionText(account, status, message), StatusCode: status, ResponseBody: message, Scope: GatewayFailureScopeRequest, NextAccountAction: NextAccountStop}
 			}
 			prewarmTerminalCount++
 			break

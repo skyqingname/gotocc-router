@@ -117,7 +117,8 @@ func (r *usageLogRepository) ListWithFilters(ctx context.Context, params paginat
 		args = append(args, filters.GroupID)
 	}
 	if requestID := strings.TrimSpace(filters.RequestID); requestID != "" {
-		conditions = append(conditions, fmt.Sprintf("request_id = $%d", len(args)+1))
+		// 用量表的请求号可能是上游原号，也可能是 "client:" + 客户端请求号或 "local:" + 网关请求号。
+		conditions = append(conditions, fmt.Sprintf("request_id IN ($%d::text, 'client:' || $%d::text, 'local:' || $%d::text)", len(args)+1, len(args)+1, len(args)+1))
 		args = append(args, requestID)
 	}
 	conditions, args = appendUsageLogModelWhereCondition(conditions, args, filters.Model, filters.ModelFilterSource)

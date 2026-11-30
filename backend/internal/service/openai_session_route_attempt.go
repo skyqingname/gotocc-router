@@ -95,6 +95,9 @@ func openAISessionRouteForwardError(ctx context.Context, account *Account, err e
 			}
 			return a.renewErr
 		}
+		if IsOpenAISessionRouteError(err) {
+			err = openAISessionRouteStoreError(ctx, err)
+		}
 		logOpenAISessionRouteFailure(ctx, err, "forward", a.route, a.accountID)
 
 	}
@@ -123,6 +126,31 @@ func openAISessionRouteForwardError(ctx context.Context, account *Account, err e
 
 func IsOpenAISessionRouteError(err error) bool {
 	return errors.Is(err, ErrOpenAISessionRouteStoreUnavailable) || errors.Is(err, ErrOpenAISessionRouteLeaseLost) || errors.Is(err, ErrOpenAISessionRouteNotAccepted)
+}
+
+// A forward context can also be canceled by the lease renewer. Its cause
+// carries the routing failure so the child context's Canceled does not hide it.
+func openAISessionRouteContextError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		if cause := context.Cause(ctx); IsOpenAISessionRouteError(cause) {
+			return cause
+		}
+		return err
+	}
+	return nil
+}
+
+func openAISessionRouteStoreError(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	if contextErr := openAISessionRouteContextError(ctx); contextErr != nil {
+		return contextErr
+	}
+	if IsOpenAISessionRouteError(err) || errors.Is(err, ErrOpenAISessionRouteNotFound) {
+		return err
+	}
+	return ErrOpenAISessionRouteStoreUnavailable
 }
 
 func openAISessionTakeoverPending(ctx context.Context) bool {
@@ -165,12 +193,13 @@ func openAIRouteAttempt(ctx context.Context) *openAISessionRouteAttempt {
 }
 
 func (a *openAISessionRouteAttempt) current(ctx context.Context) (OpenAISessionRoute, error) {
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return OpenAISessionRoute{}, err
+	}
 	route, err := a.store.Get(ctx, a.route.AuthzDomain, a.route.SessionDigest)
+	err = openAISessionRouteStoreError(ctx, err)
 	if errors.Is(err, ErrOpenAISessionRouteNotFound) {
 		return route, ErrOpenAISessionRouteLeaseLost
-	}
-	if err != nil && !IsOpenAISessionRouteError(err) {
-		return route, fmt.Errorf("%w: read: %w", ErrOpenAISessionRouteStoreUnavailable, err)
 	}
 	return route, err
 }
@@ -179,6 +208,9 @@ func (a *openAISessionRouteAttempt) admit(ctx context.Context, accountID int64) 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	defer func() { logOpenAISessionRouteFailure(ctx, admissionErr, "admission", a.route, accountID) }()
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return err
+	}
 	if (a.closed && !a.committed) || a.accountID != accountID {
 		return ErrOpenAISessionRouteLeaseLost
 	}
@@ -207,8 +239,13 @@ func (a *openAISessionRouteAttempt) admit(ctx context.Context, accountID int64) 
 	}
 	a.leaseID = openAISessionRouteLeaseID()
 	route, err := a.store.BeginMigration(ctx, a.route.AuthzDomain, a.route.SessionDigest, a.route.Generation, accountID, a.leaseID, a.reason, time.Minute)
+	err = openAISessionRouteStoreError(ctx, err)
 	if err != nil {
-		a.leaseID = ""
+		// A canceled SQL write may have won the CAS. Retain the lease ID so
+		// normal attempt cleanup can abandon that exact lease.
+		if ctx.Err() == nil {
+			a.leaseID = ""
+		}
 		return err
 	}
 	a.route = route
@@ -228,6 +265,9 @@ func (a *openAISessionRouteAttempt) commit(ctx context.Context) error {
 	if a.committed {
 		return nil
 	}
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return err
+	}
 	if a.preserveOwner || a.route.OwnerAccountID == a.accountID {
 		current, err := a.current(ctx)
 		if err != nil {
@@ -246,7 +286,7 @@ func (a *openAISessionRouteAttempt) commit(ctx context.Context) error {
 		return ErrOpenAISessionRouteLeaseLost
 	}
 	route, err := a.store.CommitOwner(ctx, a.route.AuthzDomain, a.route.SessionDigest, a.leaseID, a.accountID)
-	if err != nil {
+	if err := openAISessionRouteStoreError(ctx, err); err != nil {
 		return err
 	}
 	a.committed = true
@@ -487,7 +527,9 @@ func beginOpenAISessionRouteForward(ctx context.Context, account *Account, timeo
 			case <-a.accepted:
 				return
 			case <-renewCtx.Done():
-				if ctx.Err() != nil {
+				if err := ctx.Err(); err != nil {
+					fail(err)
+				} else if errors.Is(renewCtx.Err(), context.DeadlineExceeded) {
 					fail(ErrOpenAISessionRouteLeaseLost)
 				}
 				return
@@ -515,13 +557,17 @@ func beginOpenAISessionRouteForward(ctx context.Context, account *Account, timeo
 				release()
 				a.mu.Unlock()
 				if err != nil {
+					if ctx.Err() != nil {
+						fail(ctx.Err())
+						return
+					}
 					if renewCtx.Err() != nil {
 						return
 					}
 					if delay, reason := progress.next(); delay <= 0 {
 						fail(reason)
 					} else {
-						fail(err)
+						fail(openAISessionRouteStoreError(ctx, err))
 					}
 					return
 				}
@@ -666,6 +712,9 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 		}
 		return selectCandidate(ctx, req.SessionHash, req.ExcludedIDs)
 	}
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return nil, OpenAIAccountScheduleDecision{}, err
+	}
 	// Affinity cannot bypass the request's public-model authorization merely
 	// because this owner has an allowed mapped upstream model.
 	if s.checkChannelPricingRestriction(ctx, req.GroupID, req.RequestedModel) {
@@ -678,10 +727,19 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 	}
 	ctx = context.WithValue(ctx, openAISessionRouteSelectionKey{}, true)
 	domain, digest := openAISessionRouteDomain(derefGroupID(req.GroupID)), OpenAISessionRouteDigest(req.SessionHash)
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return nil, OpenAIAccountScheduleDecision{}, err
+	}
 	route, err := store.Get(ctx, domain, digest)
-	defer func() { logOpenAISessionRouteFailure(ctx, selectionErr, "selection", route, route.CandidateAccountID) }()
+	defer func() {
+		if IsOpenAISessionRouteError(selectionErr) {
+			selectionErr = openAISessionRouteStoreError(ctx, selectionErr)
+		}
+		logOpenAISessionRouteFailure(ctx, selectionErr, "selection", route, route.CandidateAccountID)
+	}()
+	err = openAISessionRouteStoreError(ctx, err)
 	if err != nil && !errors.Is(err, ErrOpenAISessionRouteNotFound) {
-		return nil, OpenAIAccountScheduleDecision{}, fmt.Errorf("%w: read: %w", ErrOpenAISessionRouteStoreUnavailable, err)
+		return nil, OpenAIAccountScheduleDecision{}, err
 	}
 	exists := err == nil
 	if !exists {
@@ -737,7 +795,13 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 			}
 			decision.Layer, decision.StickySessionHit = openAIAccountScheduleLayerSessionSticky, true
 		} else {
+			if err := openAISessionRouteContextError(ctx); err != nil {
+				return nil, decision, err
+			}
 			owner, ownerErr := s.getSchedulableAccount(ctx, route.OwnerAccountID)
+			if err := openAISessionRouteContextError(ctx); err != nil {
+				return nil, decision, err
+			}
 			if ownerErr != nil && !errors.Is(ownerErr, ErrAccountNotFound) {
 				return nil, decision, fmt.Errorf("%w: owner lookup: %w", ErrOpenAISessionRouteStoreUnavailable, ownerErr)
 			}
@@ -817,7 +881,11 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 		}
 	}
 	if !exists {
-		route, err = store.CreateIfAbsent(ctx, OpenAISessionRoute{AuthzDomain: domain, SessionDigest: digest, OwnerAccountID: selection.Account.ID})
+		err = openAISessionRouteContextError(ctx)
+		if err == nil {
+			route, err = store.CreateIfAbsent(ctx, OpenAISessionRoute{AuthzDomain: domain, SessionDigest: digest, OwnerAccountID: selection.Account.ID})
+			err = openAISessionRouteStoreError(ctx, err)
+		}
 		if err != nil {
 			if selection.ReleaseFunc != nil {
 				selection.ReleaseFunc()

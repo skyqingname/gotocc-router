@@ -68,11 +68,12 @@ func RegisterUserRoutes(
 			}
 			user.PUT("/password", h.User.ChangePassword)
 			user.PUT("", h.User.UpdateProfile)
-			user.GET("/aff", h.User.GetAffiliate)
-			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
+			// 返利和代理都进平台余额，站长客户不能用（LC-028 客户的钱只经过站长）。
+			user.GET("/aff", h.Reseller.PlatformFunding, h.User.GetAffiliate)
+			user.POST("/aff/transfer", h.Reseller.PlatformFunding, h.User.TransferAffiliateQuota)
 			// LC-024 代理中心：自助申请，无需请求体；通过后不提供退出入口
-			user.GET("/agent", h.Agent.Overview)
-			user.POST("/agent/apply", h.Agent.Apply)
+			user.GET("/agent", h.Reseller.PlatformFunding, h.Agent.Overview)
+			user.POST("/agent/apply", h.Reseller.PlatformFunding, h.Agent.Apply)
 			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
 			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
 			user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
@@ -219,7 +220,6 @@ func RegisterUserRoutes(
 			imageTasks.GET("/filters", h.ImageTasks.Filters)
 			imageTasks.GET("", h.ImageTasks.List)
 			imageTasks.GET("/:task_id", h.ImageTasks.Get)
-			imageTasks.GET("/:task_id/images/:index", panelRateLimiter.Heavy(), h.ImageTasks.Image)
 			imageTasks.GET("/:task_id/download", panelRateLimiter.Heavy(), h.ImageTasks.Download)
 			imageTasks.DELETE("/:task_id", h.ImageTasks.Delete)
 		}

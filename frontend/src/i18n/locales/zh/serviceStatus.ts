@@ -2,12 +2,12 @@ export default {
   serviceStatus: {
     title: '服务状态',
     navDescription: '每个分组最近能不能用，一眼看清',
-    lead: '只看真实用户请求，不主动探测：最近 {n} 次请求决定当前状态，下面每一格是一小时。你自己的原因（参数、余额、断开等）不计入。',
+    lead: '只看真实用户请求，不主动探测：近 {hours} 小时内最近 {n} 次请求决定当前状态，这段时间没有请求就显示「暂无请求」；下面每一格是一小时。你自己的原因（参数、余额、断开等）不计入。',
     updatedAt: '更新于 {time}',
     refresh: '刷新',
     summary: {
       allNormal: '全部正常',
-      idle: '近 24 小时暂无请求',
+      idle: '近 {hours} 小时暂无请求',
       degraded: '{n} 个分组波动',
       outage: '{n} 个分组异常',
       separator: '，',
@@ -41,8 +41,8 @@ export default {
     },
     tips: {
       rate: '按官方价的 {rate} 倍计费',
-      statusCounts: '最近 {total} 次请求成功 {success} 次',
-      statusIdle: '近 24 小时没有请求',
+      statusCounts: '近 {hours} 小时最近 {total} 次请求成功 {success} 次',
+      statusIdle: '近 {hours} 小时没有请求',
       daySuccess: '近 24 小时 {total} 次请求里成功 {success} 次',
       dayIdle: '近 24 小时没有请求',
       ttft: '近 24 小时成功请求从发出到收到第一个字的中间值',

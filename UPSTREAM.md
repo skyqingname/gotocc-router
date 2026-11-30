@@ -6,6 +6,68 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `skyqingname/gotocc-router@v0.2.27` starts from owned main
+`64847ad83` (`v0.2.25+custom.001` plus the unreleased `0.2.25+custom.007` work)
+and the `0.2.25+custom.008` candidate `323200729a80da75de080c50a2aa305bb5fdd3d6`.
+Publication was authorized on 2026-11-30; the owned GitHub Release is the
+authority for completed publication. It incorporates the complete
+`LuckyKuang/sub2api-plus@v0.2.26+custom.002` release, peeled commit
+`98903da82afdb748bc108cb34475a67e7082e92b` (official baseline `Wei-Shaw/sub2api@v0.2.26` /
+`9494105c7e350937a61bd78b3f913a5a10867f58`, including `v0.2.26+custom.001` /
+`8a5e517cbba920ff1db5ef8debfb06bed763c00b`).
+Plus migrations 318 and 319 are imported as **347** (`347_quality_inspection.sql`)
+and **348** (`348_async_image_task_thumbnails.sql`); existing SQL files through 346
+stay byte-for-byte unchanged. The backend takes the release in full: the Codex
+0.172.0 identity and runtime pin, OpenAI session-route cancellation handling and
+named additional context, Responses tool-argument and streaming tool-call
+fixes, Anthropic URL images, cross-platform and group-scoped plugin role
+prompts without a per-instruction size limit, admin model quality inspection,
+stored console image thumbnails, StepFun usage, opt-in promo codes, configurable
+V1 channel-monitor probe timeouts and the catalog layout settings. GoToCC keeps
+its OpenAI upstream WebSocket fallback, session overflow/takeover routing,
+account fingerprint probes on the new prompt-aware account tests, editable
+Antigravity mixed scheduling and its administrator settings response builder.
+The user console, public pages, global styles and shared console components stay
+on GoToCC's design; the upstream density, sidebar and card-hierarchy redesign is
+not applied there, while upstream administrator pages are imported (the
+administrator dashboard and usage records keep GoToCC's layout). The task center
+reads the new console thumbnails, the key test supports image-only models, and
+the Model Plaza remains GoToCC's own card view, so `model_plaza_layout` has no
+console control. macOS deployment documentation follows the upstream move from
+Apple Container to Colima.
+
+The `0.2.25+custom.008` candidate, released as `0.2.27`, sits on top of owned main
+`64847ad83` (which carries `0.2.25+custom.007`). It applies the 2026-11-29
+review: one user-console page definition and a single reseller-customer
+boundary shared by the sidebar, search, user menu and dashboard shortcuts,
+with matching backend refusals for affiliate endpoints; built-in payment flow
+fixes; service status and dashboard counting each request once on the same
+definitions; check-in row locking and positive credits; request-ID search
+across stored forms; and the OpenAI upstream WebSocket "no serving account"
+fallback for HTTP requests after submission, with rate limits, unsupported
+transports and capacity shedding kept on their own paths. A second round
+lists check-in on its own, splits the promotion group into the reseller center
+and a standalone agent rebates page, makes the redeem-code shop (no longer tied
+to online payment, exposed in public settings) the first wallet tab, and adds
+an admin check-in center whose rules live in the settings table, seeded once
+from `daily-checkin.json`. A third round makes the console background drift
+across the screen like clouds (the `aurora` section of `console-guide.json`),
+aligns the guest home and auth pages with the console look, joins home, auth and console route changes with view transitions (`home-login-motion.json`),
+reworks the home hero, feature art and stat cards, adds `supported_models` to the public homepage stats, and
+adds a user-console pixel mascot easter egg with a site-wide daily limit and
+one find per person a day, configured in the admin check-in center and seeded
+once from `easter-egg.json`. A fourth round refreshes the models.dev catalog,
+shows plaza descriptions in Chinese (`model-plaza-descriptions.json`), bills
+Gemini 4 Carbon at Google's rates from 2026-12-01 and adds a team group-rates
+entry that edits the team owner's group configuration. A fifth round keeps
+the ribbon inside the page, shows the stat cards as rolling digits
+(`stat_roll`) and removes per-element main-thread animations (dashboard
+heatmap cells, bar widths, reveal blur, skeleton shimmer, off-screen plaza
+cards). Root parameters
+`dashboard-focus.json`, `easter-egg.json`, `home-login-motion.json` and
+`model-plaza-descriptions.json` are new. Upstream-owned frontend files removed are listed in
+`upstream-removed-paths.json`. Migration 349 adds the `easter_egg_finds` table.
+
 GoToCC `0.2.25+custom.007` is a local candidate on top of owned main
 `598962887` (which carries `0.2.25+custom.004`) and includes the
 `0.2.25+custom.005` and `0.2.25+custom.006` candidates. It regroups the user
@@ -217,9 +279,9 @@ These identifiers describe the current planned source revision. Its tag and
 image are not published; the mapping status below governs publication.
 
 ```text
-Git/GitHub: v0.2.25+custom.001
-Application: 0.2.25+custom.001
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.25-custom.001
+Git/GitHub: v0.2.26+custom.002
+Application: 0.2.26+custom.002
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.002
 ```
 
 ## Release Mapping
@@ -321,6 +383,8 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.25-custom.001
 | `LuckyKuang/sub2api-plus@v0.2.22+custom.001` | `v0.2.22` | `b0fa9f3e6eeab1968a53e1289b69daa4bb40ca2b` | upstream published; adopted by GoToCC 0.2.22+custom.001 |
 | `LuckyKuang/sub2api-plus@v0.2.23+custom.001` | `v0.2.23` | `5af9afb588c4b014b3df9db7d4073af1f8ae01b6` | upstream published; included in 2026-11-25 candidate |
 | `LuckyKuang/sub2api-plus@v0.2.24+custom.001` | `v0.2.24` | `5c2982a81b46e2142d0143d2f83c1ce9c4da1d24` | upstream published; adopted by 2026-11-25 candidate |
+| `LuckyKuang/sub2api-plus@v0.2.26+custom.001` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | upstream published; included in 2026-11-30 candidate |
+| `LuckyKuang/sub2api-plus@v0.2.26+custom.002` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | upstream published; adopted by 2026-11-30 candidate (`98903da82`) |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

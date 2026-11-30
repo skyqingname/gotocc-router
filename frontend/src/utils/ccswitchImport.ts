@@ -37,10 +37,16 @@ export function defaultCcSwitchAppId(platform: GroupPlatform | null | undefined)
   return (platform && byPlatform[platform]) || ccswitch.default_app
 }
 
-/** Model preselected for an app when the key's model list contains it (client-access-defaults.json). */
+type ClientModelField = keyof typeof clientAccessDefaults
+
+/**
+ * Default model for an app: by its protocol (key-console.json default_model_by_format), unless the app has its own
+ * (default_model_by_app, e.g. Grok Build). The values live in client-access-defaults.json.
+ */
 export function defaultCcSwitchModel(appId: string): string {
-  const field = (ccswitch.default_model_by_app as Record<string, keyof typeof clientAccessDefaults>)[appId]
-  return field ? clientAccessDefaults[field] : ''
+  const byApp = ccswitch.default_model_by_app as Record<string, ClientModelField>
+  const byFormat = ccswitch.default_model_by_format as Record<CcSwitchApiFormat, ClientModelField>
+  return clientAccessDefaults[byApp[appId] ?? byFormat[ccSwitchApp(appId).api_format]]
 }
 
 /**

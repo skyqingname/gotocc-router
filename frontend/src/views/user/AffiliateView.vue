@@ -1,6 +1,6 @@
 <template>
-  <!-- 邀请返利：站长中心的一个选项卡；管理员协助模式下单独打开（套控制台外框）。 -->
-  <EmbeddableLayout :embedded="embedded" appearance="user">
+  <!-- 代理返利：推广返利分组下的独立页面；管理员协助模式下读被代看用户的数据。 -->
+  <AppLayout appearance="user">
     <div class="affiliate-workspace">
       <div v-if="loading" class="flex justify-center py-12">
         <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
@@ -167,14 +167,14 @@
         />
       </template>
     </div>
-  </EmbeddableLayout>
+  </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import { computed, onMounted, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import EmbeddableLayout from '@/components/layout/EmbeddableLayout.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import userAPI from '@/api/user'
@@ -185,10 +185,8 @@ import { useClipboard } from '@/composables/useClipboard'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { exactCredit } from '@/utils/consoleTips'
+import { mainSiteOrigin } from '@/utils/mainSiteOrigin'
 
-defineProps<{ embedded?: boolean }>()
-// 开通代理、转入余额之后通知站长中心刷新概览里的返利数字。
-const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -216,7 +214,6 @@ async function submitAgentApplication(): Promise<void> {
   try {
     agentProfile.value = await userAPI.applyForAgent()
     await loadAffiliateDetail(true)
-    emit('changed')
     appStore.showSuccess(t('affiliate.agent.applied'))
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('affiliate.agent.applyFailed')))
@@ -258,7 +255,7 @@ watch(inviteePageCount, count => {
 const inviteLink = computed(() => {
   if (!detail.value) return ''
   if (typeof window === 'undefined') return `/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
-  return `${window.location.origin}/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
+  return `${mainSiteOrigin()}/register?invitation_code=${encodeURIComponent(detail.value.aff_code)}`
 })
 
 const formattedRebateRates = computed(() =>
@@ -310,7 +307,6 @@ async function transferQuota(): Promise<void> {
       loadAffiliateDetail(true),
       authStore.refreshUser().catch(() => undefined),
     ])
-    emit('changed')
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('affiliate.transferFailed')))
   } finally {

@@ -1,5 +1,43 @@
 # Seven-provider business regression matrix
 
+Current macOS validation and deployment use Colima Docker under
+[validation operations](VALIDATION_OPERATIONS.md#macos-colima). Dated Apple
+Containers results below describe their historical runs and are not current
+runtime instructions or proof for a changed source tree.
+
+## v0.2.26 import requirements
+
+- OpenAI. `TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire`
+  verifies the compiled default and explicit account/global pins on HTTP/WS for
+  OAuth/API Key. The pinned CLI archive manifest and runtime upgrade tests
+  require explicit installation. Run the official CLI wire gate in
+  [Codex CLI verification](CODEX_CLI.md#verification-scope).
+  `TestUpstream026ResponsesToolCapabilityFailover` covers Sol and Terra,
+  capability switching before the supplier send, local exhaustion, SSE
+  termination and invalid reasoning effort.
+- Shared bridges and audit. `TestResponsesObjectArgumentsAndAssistantToolCommentary`
+  verifies object and string arguments and pending-call history.
+  `TestStreamIndexlessCallsUseMatchingIDAndFinalizeSparseSlots` verifies mixed
+  explicit and omitted indices, interleaved IDs and terminal call arguments.
+  `TestAnthropicRequestBridges_ImageSources` verifies URL and base64 on both
+  converted protocols. `TestUpstream026AnthropicURLImageAuditsBeforeBridgeSideEffects`
+  and `TestUpstream026ResponsesObjectArgumentsKeepCurrentUserAuditable` run both
+  audit engines with OAuth and API Key candidates. The Responses fixtures cover
+  HTTP and WS. Unknown-only content reaches ordinary admission.
+- Kimi. `TestUpstream026KimiK31ProRoutingAndReasoning` checks bare and qualified
+  Pro/Highspeed IDs, compatible Responses placeholder handling and unrelated
+  IDs. `TestUpstream026KimiK31ProPreservesExplicitPrices` checks positive and
+  explicit-zero cards.
+- Zhipu. `TestUpstream026ZhipuOverloadUsesShortCredentialCooldown` separates
+  structured overload from quota resets for OAuth and API Key.
+  The PostgreSQL suite case `TestUpstream026ZhipuOverloadPreservesNewerCredentialState`
+  verifies a replaced grant and a longer existing cooldown.
+- xAI, DeepSeek, MiniMax and StepFun. Run the current identity, proxy, failover,
+  streaming and settlement matrices. `TestGatewayMessagesStickyWritebackAfterForward`,
+  `TestGatewayProfitControlAfterAdmissionBindSemantics` and the Redis
+  `TestRefreshOrBindSessionAccountID` case verify that the shared sticky update
+  preserves a different account and its TTL.
+
 ## v0.2.25 import requirements
 
 - OpenAI. `TestAnthropicUpstreamBuildersReportIdentity` drives the production
@@ -554,7 +592,8 @@ recorded under [capability-completion verification](#capability-completion-verif
 | Step official Chat execution and both HTTP bridges | OAuth Plan/API Key PayG/API Key Plan × CN/global × Chat/Responses/Messages × stream/nonstream: 36 ordinary responses and 36 parallel-tool/second-turn flows. Literal endpoints, Bearer, trusted Step identity, reasoning/text, independent tool IDs/arguments, protocol termination and client-facing usage; independently priced cache/output usage | `service/TestStepFunCapabilityBasicMatrix`, `TestStepFunCapabilityParallelToolsAndResults`; `pkg/apicompat/TestStepFunParallelChatToolsKeepIndependentAnthropicBlockLifecycles` |
 | Step provider errors, truncation and completion | Each of six profiles and three ingress protocols: 401/403/429/503/HTTP-200 error envelopes; empty/truncated/read-failed/error/cancelled/deadline/missing-usage/missing-DONE streams. Delivered semantic output forbids replay. Raw Chat retains its documented completion indicators; each bridge requires its upstream DONE before synthesizing a success terminal. A completed response without provider metering retains zero observed tokens/cost with unknown usage source; it does not claim exact zero metering | `service/TestStepFunCapabilityFailuresNeverBecomeSuccess`, `TestStepFunCapabilityStreamFailureAndTerminationContract`, `TestStepFunCapabilityCompletedWithoutUsageKeepsUnknownBillingSource` |
 | Step old-owner error isolation | Six profiles × three protocols × unchanged/replaced credentials/rebound proxy/same-ID endpoint edit/region edit: actual transmitted credential and route retained; a late 401 quarantines only the unchanged owner | `service/TestStepFunCapabilityLate401CannotQuarantineReplacementOwner` |
-| Step prices, cached input and unsupported units | Independent USD cards for five models, explicit cache creation/read/output prices, catalog/channel overrides and manual pricing for unknown/router IDs. Twelve existing cached-usage protocol/type/stream cases supplement the 36-cell independent account/profile billing matrix. Token-plan credits, nonempty credit buckets and CNY/USD wallets cannot become percentage-window observations or refresh their persisted freshness; this is explicit unsupported-observation evidence, not new currency support | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`, `TestStepFunPricingCatalogAndChannelOverrides`, `TestStepFunOfficialCachedUsageAcrossProtocols`, `TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
+| Step prices, cached input and unsupported units | Independent USD cards for five models, explicit cache creation/read/output prices, catalog/channel overrides and manual pricing for unknown/router IDs. Twelve existing cached-usage protocol/type/stream cases supplement the 36-cell independent account/profile billing matrix. Credit buckets stay separate from window percentages and currency accounting. Malformed Plan and CNY/USD wallet responses preserve the prior snapshot. | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`, `TestStepFunPricingCatalogAndChannelOverrides`, `TestStepFunOfficialCachedUsageAcrossProtocols`, `TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
+| Step Plan usage | Coding windows distinguish limited and unlimited. A Token Plan snapshot replaces old windows and displays bucket-level Credit percentages, reset and expiry. Partial, empty and no-Plan snapshots have explicit states. A late response cannot attach a Credit snapshot to a replacement login. | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`, `TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`, `TestStepPlanUsageAvailabilityAndSchema`, `TestStepTokenPlanRejectsLateOwnerResponse`; `CNProviderQuotaCell.spec.ts`, `AccountUsageCell.spec.ts` |
 | Step production proxy failures | Six profiles × three protocols × timeout/refused/407: production HTTPUpstream and OAuth preparer; zero direct destination connection attempts, no credential leakage or model Authorization in CONNECT | `repository/TestStepFunProductionProxyFailureAcrossProfilesAndBridges`: 54 required children. Positive authenticated TLS/proxy flows are exercised by the separate business matrix |
 | Step persistent business flow | Six profiles × three protocols × stream/nonstream × A=503/429: 72 cases. Production auth/handler/scheduler, verified TLS, saved authenticated CONNECT proxies, real PostgreSQL/Redis; A→B, recovered A cannot steal B, new gateway retains B, actual credentials/identity/proxy, exact SQL debits/usage/dedup and released slots | `integration/TestStepFunBusinessMatrix`. Outer JSON children verify every exact subprocess PASS, so removal/skip of a CA subprocess row fails the gate |
 | Files wire, ACL and lifecycle | DeepSeek Anthropic image upload for API Key/OAuth and MiniMax global API Key Chat video upload; actual inference ID rewrite and owner restriction, isolated idempotency, unknown local ID never becomes native, expiry/revocation, upload uncertainty, known-ID compensation, credential replacement and safe delete retry | `service/TestProviderFilesUploadWireAndIdempotentReuse`, `TestProviderFilesUncertainAndCompensation`, `TestProviderFilesDeepSeekUploadInferenceReuse`, `TestProviderFilesMiniMaxUploadActualChatInference`, `TestProviderFilesDeleteFailureRecoveryDoesNotRepeat`, `TestProviderFilesRejectCredentialReplacementAtActualSend`, `TestProviderFilesRewriteAndACL`, `TestProviderFilesUnknownLocalIDNeverBecomesNative` |
@@ -645,6 +684,14 @@ inside the pinned platform validation container. Full backend unit tests include
 the network fixtures; PostgreSQL/Redis cases require the integration environment.
 Frontend changes require lint, typecheck, relevant Vitest and locale checks.
 Identity changes also retain the complete existing Codex identity regressions.
+
+The critical Go gate uses five-minute unit and ten-minute integration package
+deadlines. The integration deadline matches the ordinary Go suite and leaves
+room for the StepFun business matrix's eight-minute trusted-CA subprocess.
+Storage checks use the same integration deadline. Every required parent and
+child must still execute and pass; missing, skipped, failed and unfinished cases
+reject the gate. A Go package timeout reports a stable diagnostic without
+printing captured test payloads or credentials.
 
 ### Post-commit branch verification
 

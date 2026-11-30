@@ -8,13 +8,13 @@
             <p class="setup-lead">{{ t('consoleGuide.setup.lead') }}</p>
           </div>
           <div class="setup-side">
-            <span :key="progress.doneCount.value" class="setup-count gc-num gc-reveal">{{ t('consoleGuide.start.progress', { done: progress.doneCount.value, total: 3 }) }}</span>
+            <span :key="progress.doneCount.value" class="setup-count gc-num gc-reveal">{{ t('consoleGuide.start.progress', { done: progress.doneCount.value, total: progress.steps.value.length }) }}</span>
             <button type="button" class="setup-collapse" :aria-label="t('consoleGuide.setup.collapse')" :title="t('consoleGuide.setup.collapse')" data-test="setup-guide-collapse" @click="progress.dismiss()">
               <Icon name="chevronUp" size="sm" />
             </button>
           </div>
         </header>
-        <span class="setup-track"><i :style="{ width: `${(progress.doneCount.value / 3) * 100}%` }"></i></span>
+        <span class="setup-track"><i :style="{ width: `${(progress.doneCount.value / progress.steps.value.length) * 100}%` }"></i></span>
         <OnboardingSteps :steps="progress.steps.value" :has-key="progress.hasKey.value" compact @go="go" />
         <RouterLink to="/getting-started" class="setup-more">{{ t('consoleGuide.setup.openPage') }}<Icon name="arrowRight" size="xs" /></RouterLink>
       </section>
@@ -28,13 +28,15 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
 import OnboardingSteps from '@/components/gotocc/onboarding/OnboardingSteps.vue'
-import { ONBOARDING_STEP_ROUTES, useOnboardingProgress, type OnboardingStepId } from '@/composables/useOnboardingProgress'
+import { useOnboardingProgress, type OnboardingStepId } from '@/composables/useOnboardingProgress'
+import { adminSupportContext } from '@/utils/adminSupportContext'
 
-// 仪表盘顶部的设置引导：三步没做完且没收起时出现；收起后从头像菜单「新手导览」或 ⌘K 搜「导览」重新打开。
+// 仪表盘顶部的设置引导：四步没做完且没收起时出现；收起后从头像菜单「新手导览」或 ⌘K 搜「导览」重新打开。
+// 管理员代看用户时不出现（这是给用户本人的引导）。
 const { t } = useI18n()
 const router = useRouter()
 const progress = useOnboardingProgress()
-const visible = computed(() => progress.loaded.value && !progress.allDone.value && !progress.dismissed.value)
+const visible = computed(() => !adminSupportContext.value && progress.loaded.value && !progress.allDone.value && !progress.dismissed.value)
 
 // 收起时先播完高度动画再移除，免得在仪表盘顶部留下一段空白间距。
 const rendered = ref(false)
@@ -44,10 +46,10 @@ function onCollapsed(event: TransitionEvent) {
 }
 
 function go(id: OnboardingStepId) {
-  void router.push(ONBOARDING_STEP_ROUTES[id])
+  void router.push(progress.stepRoute(id))
 }
 
-onMounted(() => { void progress.refresh() })
+onMounted(() => { if (!adminSupportContext.value) void progress.refresh().catch(() => undefined) })
 </script>
 
 <style scoped>

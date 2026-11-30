@@ -62,7 +62,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { usageAPI, type PlatformDashboardStats, type UserDashboardStats } from '@/api/usage'
+import type { PlatformDashboardStats, UserDashboardStats } from '@/api/usage'
+import { loadDashboardStats } from '@/composables/useDashboardStats'
 import { getMyPlatformQuotas } from '@/api/user'
 import type { PlatformQuotaItem } from '@/types'
 import { formatNumberLocaleString as formatNumber, formatTokensK } from '@/utils/format'
@@ -156,7 +157,8 @@ const quotaBarClass = (percent: number) => (percent >= 95 ? 'bg-red-500' : perce
 const formatResetTime = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
 const load = async () => {
-  const [statsResult, quotaResult] = await Promise.all([usageAPI.getDashboardStats(), getMyPlatformQuotas()])
+  // 统计与重点卡、新手指引共用一次请求（composables/useDashboardStats）。
+  const [statsResult, quotaResult] = await Promise.all([loadDashboardStats(), getMyPlatformQuotas()])
   stats.value = statsResult
   quotas.value = quotaResult.platform_quotas ?? []
 }
@@ -172,12 +174,13 @@ defineExpose({ reload: load })
   animation: quota-bar var(--dash-top-model-bar-ms) var(--motion-ease) both;
 }
 
+/* 从左向右展开：裁剪只重画这一条，不像逐帧改宽度那样带动整页重排。 */
 @keyframes quota-bar {
   from {
-    width: 0;
+    clip-path: inset(0 100% 0 0 round 9999px);
   }
   to {
-    width: var(--bar-w);
+    clip-path: inset(0 0 0 0 round 9999px);
   }
 }
 

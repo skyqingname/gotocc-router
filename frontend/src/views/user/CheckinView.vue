@@ -29,7 +29,7 @@
                 <div class="ck-button-wrap">
                   <RouterLink
                     v-if="!current.unlocked"
-                    to="/wallet"
+                    :to="rechargePath(app.cachedPublicSettings)"
                     class="ck-button"
                     data-state="locked"
                     data-test="checkin-locked"
@@ -154,6 +154,7 @@ import CheckinCalendar from '@/components/gotocc/checkin/CheckinCalendar.vue'
 import { useCountUp } from '@/components/gotocc/dashboard/useCountUp'
 import { checkinAPI, type CheckinOverview, type CheckinResult } from '@/api/checkin'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
+import { rechargePath } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/utils/apiError'

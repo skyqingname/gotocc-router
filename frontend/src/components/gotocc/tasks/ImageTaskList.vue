@@ -25,30 +25,33 @@
         <p v-if="task.status === 'failed' && task.error?.message" class="truncate text-xs text-red-600 dark:text-red-400" :title="task.error.message">
           {{ t('gotocc.taskCenter.video.failedReason', { message: task.error.message }) }}
         </p>
-        <!-- 已完成但图片读不到时按上游文案说明原因，不显示破图 -->
-        <p v-if="task.status === 'completed' && task.read_status !== 'readable'" class="text-xs text-amber-600 dark:text-amber-400">
+        <!-- 已完成但原图读不到时按上游文案说明原因；缩略图缺失由下方占位说明 -->
+        <p v-if="task.status === 'completed' && task.read_status && task.read_status !== 'readable' && task.read_status !== 'thumbnail_unavailable'" class="text-xs text-amber-600 dark:text-amber-400">
           {{ t('asyncImage.readStatus.' + task.read_status) }}
         </p>
       </div>
 
-      <div v-if="imageUrls(task).length" class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
-        <div class="flex items-center gap-1.5">
+      <div v-if="task.status === 'completed' && (thumbnails(task).length || task.download_available)" class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+        <div v-if="thumbnails(task).length" class="flex items-center gap-1.5">
           <button
-            v-for="(url, index) in imageUrls(task).slice(0, MAX_THUMBNAILS)"
-            :key="url"
+            v-for="thumb in thumbnails(task).slice(0, MAX_THUMBNAILS)"
+            :key="thumb.url"
             type="button"
             class="task-thumb group"
-            :aria-label="t('gotocc.taskCenter.image.previewImage', { index: index + 1 })"
-            @click="previewUrl = url"
+            :aria-label="t('gotocc.taskCenter.image.previewImage', { index: thumb.index + 1 })"
+            @click="openPreview(task.task_id, thumb.index)"
           >
-            <img :src="url" alt="" class="h-full w-full object-cover" loading="lazy" />
+            <img :src="thumb.url" alt="" class="h-full w-full object-cover" loading="lazy" referrerpolicy="no-referrer" />
             <span class="task-thumb-overlay"><Icon name="eye" size="sm" /></span>
           </button>
-          <span v-if="imageUrls(task).length > MAX_THUMBNAILS" class="text-xs tabular-nums text-gray-500 dark:text-dark-400">
-            +{{ imageUrls(task).length - MAX_THUMBNAILS }}
+          <span v-if="thumbnails(task).length > MAX_THUMBNAILS" class="text-xs tabular-nums text-gray-500 dark:text-dark-400">
+            +{{ thumbnails(task).length - MAX_THUMBNAILS }}
           </span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="downloading.has(task.task_id)" @click="download(task.task_id)">
+        <span v-else class="text-xs text-gray-500 dark:text-dark-400">
+          {{ t(task.thumbnail_pending ? 'asyncImage.detail.thumbnailPending' : 'asyncImage.detail.noImage') }}
+        </span>
+        <button v-if="task.download_available" type="button" class="btn btn-secondary btn-sm" :disabled="downloading.has(task.task_id)" @click="download(task.task_id)">
           <span v-if="downloading.has(task.task_id)" class="h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true"></span>
           <Icon v-else name="download" size="xs" />
           {{ t('gotocc.taskCenter.image.download') }}
@@ -57,19 +60,22 @@
     </li>
   </ul>
 
-  <BaseDialog :show="previewUrl !== ''" :title="t('gotocc.taskCenter.image.previewTitle')" width="wide" @close="previewUrl = ''">
-    <img :src="previewUrl" alt="" class="mx-auto max-h-[70vh] w-auto rounded-lg object-contain" />
+  <BaseDialog :show="preview.open" :title="t('gotocc.taskCenter.image.previewTitle')" width="wide" @close="closePreview">
+    <img v-if="preview.url" :src="preview.url" alt="" class="mx-auto max-h-[70vh] w-auto rounded-lg object-contain" referrerpolicy="no-referrer" />
+    <p v-else-if="!preview.loading" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">
+      {{ t(preview.pending ? 'asyncImage.detail.thumbnailPending' : 'asyncImage.detail.noImage') }}
+    </p>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { AsyncImageDownloadValidationError, saveAsyncImageBlob, type AsyncImageTask } from '@/api/asyncImage'
-import { downloadUserImageTaskZip } from '@/api/imageTasks'
+import { AsyncImageDownloadValidationError, saveAsyncImageBlob } from '@/api/asyncImage'
+import { downloadUserImageTaskZip, getUserImageTask, type ConsoleImageTask } from '@/api/imageTasks'
 import type { TaskCenterStatus } from '@/api/taskCenter'
 import { useAppStore } from '@/stores'
 import TaskStatusBadge from './TaskStatusBadge.vue'
@@ -78,17 +84,37 @@ import { absoluteTime, formatElapsed, relativeTime } from './taskFormat'
 // 每行最多显示的缩略图张数，其余以 +N 表示。
 const MAX_THUMBNAILS = 4
 
-defineProps<{ tasks: AsyncImageTask[] }>()
+defineProps<{ tasks: ConsoleImageTask[] }>()
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const previewUrl = ref('')
+const preview = reactive({ open: false, loading: false, pending: false, url: '' })
+let previewSequence = 0
 const downloading = reactive(new Set<string>())
 
-// 列表返回的签名地址可直接展示；只有已完成且可读取的任务才有图片。
-function imageUrls(task: AsyncImageTask): string[] {
-  if (task.status !== 'completed' || task.read_status !== 'readable') return []
-  return (task.result?.data ?? []).map(item => item.url).filter((url): url is string => Boolean(url))
+// Plus v0.2.26 起控制台列表只返回小缩略图（空串表示该张暂无预览），不再带原图地址。
+function thumbnails(task: ConsoleImageTask): Array<{ url: string; index: number }> {
+  return task.thumbnail_urls.map((url, index) => ({ url, index })).filter(thumb => thumb.url !== '')
+}
+
+// 点开后取详情里的大缩略图；原图仍走 ZIP 下载。
+async function openPreview(taskId: string, index: number) {
+  const sequence = ++previewSequence
+  Object.assign(preview, { open: true, loading: true, pending: false, url: '' })
+  try {
+    const detail = await getUserImageTask(taskId)
+    if (sequence !== previewSequence) return
+    Object.assign(preview, { loading: false, pending: detail.thumbnail_pending === true, url: detail.thumbnail_urls[index] ?? '' })
+  } catch (error) {
+    if (sequence !== previewSequence) return
+    closePreview()
+    appStore.showError((error as { message?: string }).message || t('asyncImage.detail.noImage'))
+  }
+}
+
+function closePreview() {
+  previewSequence++
+  Object.assign(preview, { open: false, loading: false, pending: false, url: '' })
 }
 
 // 下载沿用控制台已有的 ZIP 接口，归档校验不通过时不保存。

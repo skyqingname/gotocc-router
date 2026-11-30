@@ -206,14 +206,23 @@ type SystemSettings struct {
 	OpsQueryModeDefault          string
 	OpsMetricsIntervalSeconds    int
 
+	// Model Quality Inspection feature
+	ModelQualityInspectionEnabled              bool `json:"model_quality_inspection_enabled"`
+	QualityInspectionQuarantineEnabled         bool `json:"quality_inspection_quarantine_enabled"`
+	QualityInspectionQuarantineCooldownMinutes int  `json:"quality_inspection_quarantine_cooldown_minutes"`
+	QualityInspectionMaxRequestsPerRound       int  `json:"quality_inspection_max_requests_per_round"`
+	QualityInspectionStabilityRounds           int  `json:"quality_inspection_stability_rounds"`
+
 	// Channel Monitor feature
-	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
-	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
-	ChannelMonitorDefaultIntervalSeconds int    `json:"channel_monitor_default_interval_seconds"`
-	ChannelMonitorHideThroughput         bool   `json:"channel_monitor_hide_throughput"`
-	ChannelMonitorV1Enabled              bool   `json:"channel_monitor_v1_enabled"`
-	ChannelMonitorShowQuota              bool   `json:"channel_monitor_show_quota"`
-	ChannelMonitorHideUserRanking        bool   `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorEnabled                           bool   `json:"channel_monitor_enabled"`
+	ChannelMonitorMode                              string `json:"channel_monitor_mode"`
+	ChannelMonitorDefaultIntervalSeconds            int    `json:"channel_monitor_default_interval_seconds"`
+	ChannelMonitorProbeResponseHeaderTimeoutSeconds int    `json:"channel_monitor_probe_response_header_timeout_seconds"`
+	ChannelMonitorProbeTotalTimeoutSeconds          int    `json:"channel_monitor_probe_total_timeout_seconds"`
+	ChannelMonitorHideThroughput                    bool   `json:"channel_monitor_hide_throughput"`
+	ChannelMonitorV1Enabled                         bool   `json:"channel_monitor_v1_enabled"`
+	ChannelMonitorShowQuota                         bool   `json:"channel_monitor_show_quota"`
+	ChannelMonitorHideUserRanking                   bool   `json:"channel_monitor_hide_user_ranking"`
 
 	// Grok model mapping policy (admin settings; empty mapping falls back to these).
 	GrokDefaultTextModel           string `json:"grok_default_text_model"`
@@ -233,6 +242,7 @@ type SystemSettings struct {
 	// Model Plaza feature (public group/model pricing showcase)
 	ModelPlazaEnabled       bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth   bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout        string `json:"model_plaza_layout"`
 	ModelPlazaDescription   string `json:"model_plaza_description"`
 	PluginManagementEnabled bool   `json:"plugin_management_enabled"`
 
@@ -413,6 +423,10 @@ type PublicSettings struct {
 	BalanceLowNotifyThreshold   float64
 	BalanceLowNotifyRechargeURL string
 
+	// Model Quality Inspection feature (admin-only surface; flag only drives the
+	// admin sidebar entry, never data authorization).
+	ModelQualityInspectionEnabled bool `json:"model_quality_inspection_enabled"`
+
 	// Channel Monitor feature
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
 	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
@@ -435,9 +449,10 @@ type PublicSettings struct {
 	SubscriptionEnabled bool `json:"subscription_enabled"`
 
 	// Model Plaza feature (public group/model pricing showcase)
-	ModelPlazaEnabled       bool `json:"model_plaza_enabled"`
-	ModelPlazaRequireAuth   bool `json:"model_plaza_require_auth"`
-	PluginManagementEnabled bool `json:"plugin_management_enabled"`
+	ModelPlazaEnabled       bool   `json:"model_plaza_enabled"`
+	ModelPlazaRequireAuth   bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout        string `json:"model_plaza_layout"`
+	PluginManagementEnabled bool   `json:"plugin_management_enabled"`
 
 	// Affiliate (邀请返利) feature toggle
 	AffiliateEnabled bool `json:"affiliate_enabled"`
@@ -450,6 +465,11 @@ type PublicSettings struct {
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// 兑换码购买：充值与订阅的「小铺充值」选项卡，只看它自己的开关，与在线支付开关无关
+	PaymentRedeemPurchaseEnabled bool   `json:"payment_redeem_purchase_enabled"`
+	PaymentRedeemPurchaseURL     string `json:"payment_redeem_purchase_url"`
+	PaymentRedeemPurchaseMode    string `json:"payment_redeem_purchase_mode"`
 }
 
 type LoginAgreementDocument struct {

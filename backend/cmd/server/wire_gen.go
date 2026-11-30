@@ -218,7 +218,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	dashboardAggregationRepository := repository.NewDashboardAggregationRepository(db)
 	dashboardStatsCache := repository.NewDashboardCache(redisClient, configConfig)
 	dashboardService := service.NewDashboardService(usageLogRepository, dashboardAggregationRepository, dashboardStatsCache, configConfig)
-	marketplaceStatsHandler := handler.NewMarketplaceStatsHandler(dashboardService)
+	marketplaceStatsHandler := handler.NewMarketplaceStatsHandler(dashboardService, modelPlazaService, settingService)
 	dashboardAggregationService := service.ProvideDashboardAggregationService(dashboardAggregationRepository, timingWheelService, leaderLockCache, db, configConfig)
 	dashboardHandler := admin.NewDashboardHandler(dashboardService, dashboardAggregationService)
 	adminGroupRepository := repository.NewAdminGroupRepository(client, db)
@@ -346,7 +346,11 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	openCodeGoUsageService := service.ProvideOpenCodeGoUsageService(accountRepository, httpUpstream, settingService, leaderLockCache, db)
 	idempotencyCoordinator := service.ProvideIdempotencyCoordinator(idempotencyRepository, configConfig)
 	claudeResetCreditService := service.ProvideClaudeResetCreditService(accountRepository, claudeTokenProvider, proxyRepository, idempotencyCoordinator, leaderLockCache)
-	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, groupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, zhipuOAuthHandler, cnoAuthHandler, cnoAuthService, cnProviderHandler, proxyHandler, adminRedeemHandler, promoHandler, reusableInvitationCodeHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, auditLogHandler, ipAccessControlHandler, teamHandler, canvasBridgeHandler, imageTaskSettingsHandler, ollamaCloudUsageService, usageAlertService, openCodeGoUsageService, claudeResetCreditService)
+	qualityInspectionRepository := repository.NewQualityInspectionRepository(client, db)
+	groupService := service.NewGroupService(groupRepository, apiKeyAuthCacheInvalidator)
+	qualityInspectionBundle := service.ProvideQualityInspection(qualityInspectionRepository, groupService, accountService, accountTestService, compositeRouteResolver, settingService, imageStorageSettingService)
+	qualityInspectionHandler := handler.ProvideQualityInspectionHandler(qualityInspectionBundle, settingService, configConfig)
+	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, groupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, zhipuOAuthHandler, cnoAuthHandler, cnoAuthService, cnProviderHandler, proxyHandler, adminRedeemHandler, promoHandler, reusableInvitationCodeHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, auditLogHandler, ipAccessControlHandler, teamHandler, canvasBridgeHandler, imageTaskSettingsHandler, ollamaCloudUsageService, usageAlertService, openCodeGoUsageService, claudeResetCreditService, qualityInspectionHandler)
 	autoRouteCatalogRepository := repository.NewAutoRouteCatalogRepository(client)
 	autoGroupRoutingPolicyService := service.NewAutoGroupRoutingPolicyService(settingRepository, groupRepository)
 	autoGroupResolver := service.NewAutoGroupResolver(apiKeyService, autoRouteCatalogRepository, channelService, subscriptionService, autoGroupRoutingPolicyService, configConfig)
@@ -357,7 +361,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	coordinator := securityaudit.NewContentAuditCoordinator(legacyEngine)
 	geminiCachedContentRepository := repository.NewGeminiCachedContentRepository(db)
 	geminiCachedContentService := service.ProvideGeminiCachedContentService(geminiCachedContentRepository, geminiMessagesCompatService, configConfig)
-	gatewayHandler := handler.ProvideGatewayHandler(autoGroupResolver, gatewayService, openAIGatewayService, geminiMessagesCompatService, antigravityGatewayService, userService, concurrencyService, billingCacheService, usageService, apiKeyService, usageRecordWorkerPool, errorPassthroughService, contentModerationService, userMessageQueueService, configConfig, settingService, clientDisconnectRiskService, coordinator, geminiCachedContentService)
+	gatewayHandler := handler.ProvideGatewayHandler(autoGroupResolver, gatewayService, pluginManager, openAIGatewayService, geminiMessagesCompatService, antigravityGatewayService, userService, concurrencyService, billingCacheService, usageService, apiKeyService, usageRecordWorkerPool, errorPassthroughService, contentModerationService, userMessageQueueService, configConfig, settingService, clientDisconnectRiskService, coordinator, geminiCachedContentService)
 	providerFilesRepository := repository.NewProviderFilesRepository(db)
 	providerFilesService := service.ProvideProviderFilesService(providerFilesRepository, openAIGatewayService)
 	gatewayUnfinishedTaskRepository := repository.NewGatewayUnfinishedTaskRepository(db)
@@ -399,8 +403,16 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	videoTaskUserService := service.NewVideoTaskUserService(openAIVideoTaskUserRepository, accountRepository, openAIGatewayService)
 	videoTaskUserHandler := handler.NewVideoTaskUserHandler(videoTaskUserService)
 	dailyCheckinRepository := repository.NewDailyCheckinRepository(client)
-	dailyCheckinService := service.NewDailyCheckinService(dailyCheckinRepository, userRepository, resellerRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
-	checkinHandler := handler.NewCheckinHandler(dailyCheckinService)
+	dailyCheckinService, err := service.NewDailyCheckinService(dailyCheckinRepository, resellerRepository, settingRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
+	if err != nil {
+		return nil, err
+	}
+	easterEggRepository := repository.NewEasterEggRepository(client)
+	easterEggService, err := service.NewEasterEggService(easterEggRepository, resellerRepository, settingRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
+	if err != nil {
+		return nil, err
+	}
+	checkinHandler := handler.NewCheckinHandler(dailyCheckinService, easterEggService)
 	serviceStatusRepository := repository.NewServiceStatusRepository(db)
 	serviceStatusService := service.NewServiceStatusService(serviceStatusRepository, apiKeyService, modelPlazaService)
 	serviceStatusHandler := handler.NewServiceStatusHandler(serviceStatusService)
@@ -441,7 +453,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	userPlatformQuotaUsageFlusher := service.ProvideUserPlatformQuotaUsageFlusher(configConfig, billingCache, serviceUserPlatformQuotaRepository, timingWheelService)
 	openAIGroupQuotaFollowResetRepository := repository.NewOpenAIGroupQuotaFollowResetRepository(client, db)
 	openAIGroupQuotaFollowResetService := service.ProvideOpenAIGroupQuotaFollowResetService(openAIGroupQuotaFollowResetRepository, billingCacheService)
-	v := provideCleanup(channelMonitorV3Service, client, redisClient, opsMetricsCollector, opsAggregationService, opsAlertEvaluatorService, opsCleanupService, opsScheduledReportService, opsSystemLogSink, opsService, settingService, opsIngressRejectAggregator, apiKeyService, authCacheInvalidationWorker, schedulerSnapshotService, tokenRefreshService, accountExpiryService, cnProviderBalanceCheckService, proxyExpiryService, subscriptionExpiryService, usageCleanupService, idempotencyCleanupService, geminiCachedContentService, providerFilesService, batchImageCleanupService, batchImageWorkerRuntime, openAIVideoTaskRuntime, imageTaskHistoryRetryService, pricingService, emailQueueService, billingCacheService, usageRecordWorkerPool, usageBillingLaneCombiner, balanceNotifyService, digestSessionStore, subscriptionService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, zhipuOffPeakTicketManager, openAIGatewayService, scheduledTestRunnerService, backupService, paymentOrderExpiryService, channelMonitorRunner, channelMonitorV2Aggregator, userPlatformQuotaUsageFlusher, ollamaCloudUsageService, usageAlertService, auditLogService, openAIQuotaAutoResetService, openAIGroupQuotaFollowResetService, promptService, pluginManager)
+	v := provideCleanup(channelMonitorV3Service, client, redisClient, opsMetricsCollector, opsAggregationService, opsAlertEvaluatorService, opsCleanupService, opsScheduledReportService, opsSystemLogSink, opsService, settingService, opsIngressRejectAggregator, apiKeyService, authCacheInvalidationWorker, schedulerSnapshotService, tokenRefreshService, accountExpiryService, cnProviderBalanceCheckService, proxyExpiryService, subscriptionExpiryService, usageCleanupService, idempotencyCleanupService, geminiCachedContentService, providerFilesService, batchImageCleanupService, batchImageWorkerRuntime, openAIVideoTaskRuntime, imageTaskHistoryRetryService, imageTaskService, pricingService, emailQueueService, billingCacheService, usageRecordWorkerPool, usageBillingLaneCombiner, balanceNotifyService, digestSessionStore, subscriptionService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, zhipuOffPeakTicketManager, openAIGatewayService, scheduledTestRunnerService, backupService, paymentOrderExpiryService, channelMonitorRunner, channelMonitorV2Aggregator, userPlatformQuotaUsageFlusher, ollamaCloudUsageService, usageAlertService, auditLogService, openAIQuotaAutoResetService, openAIGroupQuotaFollowResetService, promptService, pluginManager)
 	application := &Application{
 		Server:        httpServer,
 		PromptAudit:   promptService,
@@ -507,6 +519,7 @@ func provideCleanup(
 	batchImageWorker *service.BatchImageWorkerRuntime,
 	openAIVideoTaskRuntime *service.OpenAIVideoTaskRuntime,
 	imageHistoryRetry *service.ImageTaskHistoryRetryService,
+	imageTasks *service.ImageTaskService,
 	pricing *service.PricingService,
 	emailQueue *service.EmailQueueService,
 	billingCache *service.BillingCacheService,
@@ -546,6 +559,12 @@ func provideCleanup(
 		}
 
 		parallelSteps := []cleanupStep{
+			{"ImageTaskThumbnails", func() error {
+				if imageTasks != nil {
+					imageTasks.StopThumbnailWorker()
+				}
+				return nil
+			}},
 			{"ImageTaskHistoryRetryService", func() error {
 				imageHistoryRetry.Stop()
 				return nil

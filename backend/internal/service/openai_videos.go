@@ -190,7 +190,8 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 			})
 			s.handleFailoverSideEffects(ctx, response, account, body, input.UpstreamModel)
 			return nil, &UpstreamFailoverError{
-				StatusCode: response.StatusCode, ResponseBody: body,
+				openAIRejectionMessage: openAIClientRejectionText(account, response.StatusCode, body),
+				StatusCode:             response.StatusCode, ResponseBody: body,
 				RetryableOnSameAccount: account.IsPoolMode() && account.IsPoolModeRetryableStatus(response.StatusCode),
 			}
 		}

@@ -287,9 +287,9 @@ The new third-party **redeem-code purchase** card uses independent settings:
 `payment_redeem_purchase_url` (default empty), and
 `payment_redeem_purchase_mode` (`new_tab`, default, or `iframe`). This entry uses
 the saved absolute HTTP(S) URL verbatim and never appends a token, API key, user
-ID or page URL. Its iframe page offers links back to recharge/subscription and
-redemption, plus a new-tab link. It still requires the built-in `payment_enabled`
-entry to be enabled. Buying a code on that page does not credit benefits or
+ID or page URL. It is the first wallet tab, Shop (embedded with a new-window link,
+or a card that opens a new tab), and no longer requires the built-in
+`payment_enabled` entry. Buying a code on that page does not credit benefits or
 create an order; the subsequent redemption performs those actions.
 
 ### 5) Failure handling recommendations

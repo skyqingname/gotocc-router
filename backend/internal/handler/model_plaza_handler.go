@@ -150,7 +150,8 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			response.ErrorFrom(c, err)
 			return
 		}
-		userRates, err = h.apiKeyService.GetUserGroupRates(c.Request.Context(), subject.UserID)
+		// 站长客户按客户价展示，不吃个人倍率（与计费同一规则）。
+		userRates, err = h.apiKeyService.GetUserGroupRatesForScope(c.Request.Context(), subject.UserID, "personal")
 		if err != nil {
 			// 专属倍率仅是展示增强，失败降级为分组默认倍率。
 			slog.Warn("model_plaza_user_rates_failed", "error", err, "user_id", subject.UserID)

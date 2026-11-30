@@ -67,6 +67,7 @@ import { useClipboard } from '@/composables/useClipboard'
 import { useApiEndpoint, type ApiEndpointOption } from '@/composables/useApiEndpoint'
 import { useAppStore } from '@/stores/app'
 import type { PublicSettings } from '@/types'
+import consoleGuide from '../../../../console-guide.json'
 
 const props = defineProps<{ settings: PublicSettings | null }>()
 
@@ -91,7 +92,7 @@ async function copy() {
   if (!(await copyToClipboard(current.value.url, t('keyConsole.copied')))) return
   copied.value = true
   window.clearTimeout(copiedTimer)
-  copiedTimer = window.setTimeout(() => { copied.value = false }, 1600)
+  copiedTimer = window.setTimeout(() => { copied.value = false }, consoleGuide.tooltip.copied_ms)
 }
 
 async function runProbe() {

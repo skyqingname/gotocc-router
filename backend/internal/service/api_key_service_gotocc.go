@@ -66,7 +66,15 @@ func (s *APIKeyService) GetAvailableGroupsForScope(ctx context.Context, userID i
 	return s.GetAvailableGroups(ctx, userID)
 }
 
+// 站长客户按站长给他的客户价计费，不吃个人倍率（同 billing_pricing_snapshot 的 !resellerPricing），这里不返回。
 func (s *APIKeyService) GetUserGroupRatesForScope(ctx context.Context, userID int64, scope string) (map[int64]float64, error) {
+	account, err := s.resellerRepo.CustomerAccount(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if account != nil {
+		return map[int64]float64{}, nil
+	}
 	if !strings.EqualFold(strings.TrimSpace(scope), "team") {
 		return s.GetUserGroupRates(ctx, userID)
 	}

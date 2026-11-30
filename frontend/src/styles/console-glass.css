@@ -18,7 +18,6 @@
   --motion-row-stagger: 22ms;
   --motion-flow: 1600ms;
   --motion-shimmer: 1400ms;
-  --reveal-blur: 2px;
   --reveal-shift: 6px;
   --row-shift: 4px;
   /* 统一缓动：弹层、菜单、分段控件都换成同一条曲线。 */
@@ -39,17 +38,13 @@
   --console-paper-fill: rgb(250 248 245 / 58%);
   --paper-shadow: 0 0 0 1px rgb(79 70 229 / 9%), 0 24px 56px -32px rgb(49 46 129 / 34%);
 
-  /* 流动背景：四团光各自漂移缩放。周期两两互质，四团不会同时回到起点；
-     --aurora-travel 是漂移幅度，--aurora-drift 是鼠标牵引整体的最大位移。 */
+  /* 流动背景：四团光像云一样从左往右飘，同时各自在原地漂移缩放。飘一趟的时长、漂移周期和幅度
+     来自根目录 console-guide.json 的 aurora（AppLayout 设成 .console-aurora 上的变量）；
+     --aurora-drift 是鼠标牵引整体的最大位移。 */
   --aurora-indigo: rgb(99 102 241 / 46%);
   --aurora-violet: rgb(139 92 246 / 40%);
   --aurora-sky: rgb(56 189 248 / 34%);
   --aurora-amber: rgb(251 146 60 / 30%);
-  --aurora-period-indigo: 23s;
-  --aurora-period-violet: 29s;
-  --aurora-period-sky: 19s;
-  --aurora-period-amber: 31s;
-  --aurora-travel: 9vw;
   --aurora-drift: 36px;
   --aurora-drift-duration: 1.4s;
 
@@ -161,6 +156,9 @@
 :root[data-console-background] .console-aurora { display: none; }
 
 .console-aurora {
+  /* 飘出屏幕的余量（屏幕宽度的百分比）：盖过原地漂移、放大和鼠标牵引，光团整团出了屏幕才从另一边进来。 */
+  --aurora-travel: calc(var(--aurora-travel-vw) * 1vw);
+  --aurora-wind-margin: calc(var(--aurora-travel-vw) * 1.4 + 8);
   position: fixed;
   inset: 0;
   z-index: -2;
@@ -175,42 +173,58 @@
   transform: translate3d(calc(var(--drift-x) * var(--aurora-drift)), calc(var(--drift-y) * var(--aurora-drift)), 0);
   transition: transform var(--aurora-drift-duration) var(--motion-ease-fluid);
 }
+/* 每团光两个动画叠在一起：transform 是原地来回漂移缩放；translate 是风，从整团在屏幕左边外面
+   匀速飘到整团在右边外面，再从左边重新进来，换位时整团都在屏幕外，看不到跳动。
+   --blob-x、--blob-w 是光团的左边位置和宽度（屏幕宽度的百分比），--blob-phase 是它在风里的起始位置
+   （0–1），四团错开，任何时候屏幕上都有光。 */
 .console-aurora-drift > i {
   position: absolute;
+  left: calc(var(--blob-x) * 1vw);
+  width: calc(var(--blob-w) * 1vw);
   border-radius: 50%;
-  will-change: transform;
-  animation-name: var(--blob-motion);
-  animation-duration: var(--blob-period);
-  animation-timing-function: ease-in-out;
+  will-change: transform, translate;
+  animation-name: var(--blob-motion), gc-aurora-wind;
+  animation-duration: var(--blob-period), var(--aurora-wind-period);
+  animation-timing-function: ease-in-out, linear;
   animation-iteration-count: infinite;
-  animation-direction: alternate;
+  animation-direction: alternate, normal;
   /* 从打开控制台起算的时间：换页重挂载后光团接着原来的位置走。 */
-  animation-delay: calc(var(--aurora-clock) * -1s);
+  animation-delay:
+    calc(var(--aurora-clock) * -1s),
+    calc(var(--aurora-clock) * -1s - var(--aurora-wind-period) * var(--blob-phase));
 }
 .console-aurora[data-paused] .console-aurora-drift > i { animation-play-state: paused; }
 .console-aurora .aurora-indigo {
   --blob-motion: gc-aurora-indigo;
   --blob-period: var(--aurora-period-indigo);
-  left: -10vw; top: -16vw; width: 54vw; height: 50vw;
+  --blob-x: -10; --blob-w: 54; --blob-phase: .1;
+  top: -16vw; height: 50vw;
   background: radial-gradient(closest-side, var(--aurora-indigo), transparent);
 }
 .console-aurora .aurora-violet {
   --blob-motion: gc-aurora-violet;
   --blob-period: var(--aurora-period-violet);
-  left: -12vw; bottom: -22vw; width: 52vw; height: 50vw;
+  --blob-x: -12; --blob-w: 52; --blob-phase: .6;
+  bottom: -22vw; height: 50vw;
   background: radial-gradient(closest-side, var(--aurora-violet), transparent);
 }
 .console-aurora .aurora-sky {
   --blob-motion: gc-aurora-sky;
   --blob-period: var(--aurora-period-sky);
-  left: 30vw; top: -18vw; width: 56vw; height: 40vw;
+  --blob-x: 30; --blob-w: 56; --blob-phase: .43;
+  top: -18vw; height: 40vw;
   background: radial-gradient(closest-side, var(--aurora-sky), transparent);
 }
 .console-aurora .aurora-amber {
   --blob-motion: gc-aurora-amber;
   --blob-period: var(--aurora-period-amber);
-  right: -14vw; top: -10vw; width: 46vw; height: 44vw;
+  --blob-x: 68; --blob-w: 46; --blob-phase: .76;
+  top: -10vw; height: 44vw;
   background: radial-gradient(closest-side, var(--aurora-amber), transparent);
+}
+@keyframes gc-aurora-wind {
+  from { translate: calc((var(--blob-x) + var(--blob-w) + var(--aurora-wind-margin)) * -1vw) 0; }
+  to { translate: calc((100 + var(--aurora-wind-margin) - var(--blob-x)) * 1vw) 0; }
 }
 @keyframes gc-aurora-indigo {
   0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -318,11 +332,11 @@
   .console-save-bar { right: max(var(--frame-gap), env(safe-area-inset-right)); bottom: max(var(--frame-gap), env(safe-area-inset-bottom)); }
 }
 
-/* ============ 内容切换：模糊上浮 ============
-   以内容为 key 重新挂载即播放：标题、代码块、地址换了都用它。 */
+/* ============ 内容切换：淡入上浮 ============
+   以内容为 key 重新挂载即播放：标题、代码块、地址换了都用它。只动透明度和位移（不加模糊），由合成器播放。 */
 .gc-reveal { animation: gc-reveal var(--motion-reveal) var(--motion-ease-fluid) both; }
 @keyframes gc-reveal {
-  from { opacity: 0; filter: blur(var(--reveal-blur)); transform: translateY(var(--reveal-shift)); }
+  from { opacity: 0; transform: translateY(var(--reveal-shift)); }
 }
 
 /* ============ 高度折叠 ============
@@ -353,16 +367,23 @@
 
 /* ============ 骨架闪光 ============ */
 .gc-skeleton {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--surface-radius-xs);
   background-color: var(--skeleton-base);
+}
+/* 闪光是一条和骨架块等宽的渐变，从左外侧横移到右外侧，只动 transform。 */
+.gc-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(90deg, transparent 0%, var(--skeleton-sheen) 50%, transparent 100%);
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
+  transform: translateX(-100%);
   animation: gc-shimmer var(--motion-shimmer) linear infinite;
 }
 @keyframes gc-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 /* 数字统一等宽，金额与计数对齐不跳动。 */
@@ -384,7 +405,6 @@
     --motion-collapse: 1ms;
     --motion-row: 1ms;
     --motion-row-stagger: 0ms;
-    --reveal-blur: 0px;
     --reveal-shift: 0px;
     --row-shift: 0px;
     --tip-shift: 0px;
@@ -398,7 +418,7 @@
     --row-arrow-nudge: 0px;
   }
   .console-flow { display: none; }
-  .gc-skeleton { animation: none; }
+  .gc-skeleton::after { animation: none; }
   .console-aurora-drift { transition: none; transform: none; }
   .console-aurora-drift > i { animation: none; }
 }

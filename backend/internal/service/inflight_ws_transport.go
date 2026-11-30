@@ -61,6 +61,6 @@ func (s *OpenAIGatewayService) responsesWSForceHTTPBridge(ctx context.Context, a
 func (s *OpenAIGatewayService) responsesWSUncachedForceHTTPBridge(ctx context.Context, account *Account) bool {
 	return s == nil || !s.codexUpstreamWSAllowed(ctx, account) ||
 		(account != nil && (account.Platform == PlatformGrok || isOpenAIWSAvailabilityHTTPFallback(ctx, account) ||
-			s.openAIWSFallbackCoolingReason(account.ID) == openAIWSAvailabilityFallbackReason)) ||
+			s.openAIWSIngressBridgeCooling(account.ID))) ||
 		(s.pluginManager != nil && s.pluginManager.ShouldRouteTransport(account))
 }

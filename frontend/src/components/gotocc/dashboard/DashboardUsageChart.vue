@@ -18,7 +18,7 @@
           <Skeleton v-if="!loaded" :width="96" :height="32" />
           <span v-else class="min-w-0 truncate text-2xl font-semibold tracking-tight tabular-nums text-gray-900 dark:text-white">
             <!-- 滚动中的数字只做视觉展示，读屏读取最终值 -->
-            <span aria-hidden="true">{{ item.animatedValue }}</span>
+            <span aria-hidden="true"><span hidden></span>{{ item.animatedValue }}</span>
             <span class="sr-only">{{ item.value }}</span>
           </span>
           <UsageSparkline
@@ -498,8 +498,14 @@ const playReveal = () => {
     return
   }
   revealProgress = 0
-  const startedAt = performance.now()
+  let startedAt = 0
   const tick = (now: number) => {
+    // 跨场景 View Transition 进行中暂缓描线重绘，待转场落定后再顺滑展开。
+    if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-gc-vt')) {
+      revealFrame = requestAnimationFrame(tick)
+      return
+    }
+    if (!startedAt) startedAt = now
     const progress = Math.min((now - startedAt) / CHART_REVEAL_MS, 1)
     revealProgress = 1 - Math.pow(1 - progress, 3)
     lineRef.value?.chart?.draw()

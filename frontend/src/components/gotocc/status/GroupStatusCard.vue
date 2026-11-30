@@ -58,16 +58,17 @@ import type { GroupStatus } from '@/api/serviceStatus'
 import { platformLabel } from '@/utils/platformColors'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import { getLocale } from '@/i18n'
+import serviceStatusConfig from '../../../../../service-status.json'
 
-// 一个分组一张卡：状态（最近 N 次请求）、三项指标、近 24 小时状态条，底部看模型或直接用它建密钥。
+// 一个分组一张卡：状态（近 recent_window_hours 小时内最近 N 次请求）、三项指标、近 24 小时状态条，底部看模型或直接用它建密钥。
 const props = defineProps<{ group: GroupStatus; timezone: string }>()
 const emit = defineEmits<{ models: [group: GroupStatus]; use: [group: GroupStatus] }>()
 const { t } = useI18n()
 
 const rateText = computed(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 4 }).format(props.group.rate_multiplier))
 const statusTip = computed(() => props.group.recent.total
-  ? t('serviceStatus.tips.statusCounts', { total: props.group.recent.total, success: props.group.recent.success })
-  : t('serviceStatus.tips.statusIdle'))
+  ? t('serviceStatus.tips.statusCounts', { hours: serviceStatusConfig.recent_window_hours, total: props.group.recent.total, success: props.group.recent.success })
+  : t('serviceStatus.tips.statusIdle', { hours: serviceStatusConfig.recent_window_hours }))
 
 function percent(value: number): string {
   return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value)

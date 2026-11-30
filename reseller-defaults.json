@@ -6,10 +6,15 @@
   "customer_hidden_routes": [
     "/wallet",
     "/purchase",
-    "/checkin"
+    "/checkin",
+    "/reseller",
+    "/affiliate"
   ],
   "customer_hidden_route_prefixes": [
     "/custom/"
+  ],
+  "customer_hidden_navigation_links": [
+    "canvas_url"
   ],
   "default_initial_credit": 0,
   "communications": {

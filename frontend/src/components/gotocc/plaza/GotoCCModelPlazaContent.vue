@@ -87,8 +87,8 @@
               <PlazaModelCard
                 v-for="(model, index) in group.models"
                 :key="`${model.platform}:${model.name}`"
-                class="plaza-rise"
-                :style="{ '--i': Math.min(index, 11) }"
+                :class="{ 'plaza-rise': index < 6 }"
+                :style="{ '--i': index }"
                 :group="group"
                 :model="model"
                 @detail="detail = { group, model }"
@@ -289,7 +289,7 @@ const toggle = (id: number) => {
   transform: rotate(180deg);
 }
 
-/* 卡片首次出现时依次上浮淡入，最多错开 12 张。 */
+/* 每组前 6 张卡首次出现时依次上浮淡入；后面的卡在首屏之外，直接显示。 */
 .plaza-rise {
   animation: plaza-rise var(--motion-layout) var(--motion-ease) backwards;
   animation-delay: calc(var(--i) * 30ms);

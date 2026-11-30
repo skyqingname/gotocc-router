@@ -8,6 +8,12 @@ export default {
     requestLimitsShared: "全员团队密钥共享，由平台管理员统一调整；与个人密钥的并发和 RPM 分开计算。",
     initialLimitsHint: "新团队仅在创建时复制负责人的并发和 RPM，之后可在团队编辑中独立调整。",
 
+    groupRates: {
+      title: '团队「{name}」的分组倍率',
+      action: '分组倍率',
+      hint: "团队密钥按团队所有者 {email} 的分组权限和专属倍率计费，这里改的就是这一份；所有者自己的个人密钥也一起生效。",
+    },
+
     wallet: {
       title: '团队余额',
       editBalance: '调整团队余额',
