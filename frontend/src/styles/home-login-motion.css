@@ -94,16 +94,17 @@
     transform var(--vt-home-hover-ms, var(--motion-hover)) var(--vt-ease-fluid);
 }
 
-/* 滚入视口卡片渐进浮现（仅走 transform + opacity，绝不触发布局重排） */
-.gc-reveal {
+/* 滚入视口卡片渐进浮现（仅走 transform + opacity，绝不触发布局重排）。
+   类名与控制台的 .gc-reveal（内容切换动画）分开：本文件全局加载，同名会把控制台弹窗标题等元素压成透明。 */
+.gc-home-reveal {
   opacity: 0;
   transform: translate3d(0, var(--vt-home-enter-shift, 14px), 0);
   transition:
-    opacity var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-reveal-delay, 0ms),
-    transform var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-reveal-delay, 0ms);
+    opacity var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-home-reveal-delay, 0ms),
+    transform var(--vt-home-card-enter-ms, 440ms) var(--vt-ease-fluid) var(--gc-home-reveal-delay, 0ms);
 }
 
-.gc-reveal.gc-reveal-in {
+.gc-home-reveal.gc-home-reveal-in {
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
@@ -839,7 +840,7 @@
   .gc-scene-fade-leave-active {
     transition-duration: 0ms !important;
   }
-  .gc-reveal {
+  .gc-home-reveal {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;

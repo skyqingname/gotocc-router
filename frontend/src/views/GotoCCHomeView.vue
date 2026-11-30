@@ -190,8 +190,8 @@
           <article
             data-glow
             data-reveal
-            :style="{ '--gc-reveal-delay': `${0 * cardStaggerMs}ms` }"
-            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+            :style="{ '--gc-home-reveal-delay': `${0 * cardStaggerMs}ms` }"
+            class="gc-home-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
             @pointerenter="orbitHovered = true"
             @pointerleave="orbitHovered = false"
           >
@@ -215,8 +215,8 @@
           <article
             data-glow
             data-reveal
-            :style="{ '--gc-reveal-delay': `${1 * cardStaggerMs}ms` }"
-            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+            :style="{ '--gc-home-reveal-delay': `${1 * cardStaggerMs}ms` }"
+            class="gc-home-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
           >
             <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
               <FeatureRoutingArt />
@@ -242,8 +242,8 @@
           <article
             data-glow
             data-reveal
-            :style="{ '--gc-reveal-delay': `${2 * cardStaggerMs}ms` }"
-            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+            :style="{ '--gc-home-reveal-delay': `${2 * cardStaggerMs}ms` }"
+            class="gc-home-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
           >
             <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
               <FeatureBillingArt />
@@ -269,8 +269,8 @@
           <article
             data-glow
             data-reveal
-            :style="{ '--gc-reveal-delay': `${3 * cardStaggerMs}ms` }"
-            class="gc-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
+            :style="{ '--gc-home-reveal-delay': `${3 * cardStaggerMs}ms` }"
+            class="gc-home-reveal home-feature-card gc-home-card gc-home-card-lift group relative isolate flex flex-col overflow-hidden"
           >
             <div class="gc-home-inset relative h-44 shrink-0 overflow-hidden border-b">
               <FeatureProtocolArt />
@@ -302,7 +302,7 @@
         </div>
 
         <!-- 底部行动召唤区：不加框，直接放在纸面上 -->
-        <section data-reveal class="gc-reveal mx-auto mt-12 px-2 pb-4 pt-6 text-center sm:mt-14">
+        <section data-reveal class="gc-home-reveal mx-auto mt-12 px-2 pb-4 pt-6 text-center sm:mt-14">
           <h2 class="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">
             {{ t('home.cta.title') }}
           </h2>
@@ -772,7 +772,7 @@ function setupScrollReveal() {
   const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   if (reduceMotion || typeof IntersectionObserver === 'undefined') {
-    targets.forEach((el) => el.classList.add('gc-reveal-in'))
+    targets.forEach((el) => el.classList.add('gc-home-reveal-in'))
     return
   }
 
@@ -780,7 +780,7 @@ function setupScrollReveal() {
     (entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          entry.target.classList.add('gc-reveal-in')
+          entry.target.classList.add('gc-home-reveal-in')
           revealObserver?.unobserve(entry.target)
         }
       }
@@ -791,7 +791,7 @@ function setupScrollReveal() {
   targets.forEach((el) => {
     const rect = el.getBoundingClientRect()
     if (rect.top < window.innerHeight * 0.96) {
-      el.classList.add('gc-reveal-in')
+      el.classList.add('gc-home-reveal-in')
     } else {
       revealObserver?.observe(el)
     }
