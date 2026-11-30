@@ -6,11 +6,14 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-GoToCC `skyqingname/gotocc-router@v0.2.27` starts from owned main
+GoToCC `skyqingname/gotocc-router@v0.2.27+custom.001` starts from owned main
 `64847ad83` (`v0.2.25+custom.001` plus the unreleased `0.2.25+custom.007` work)
 and the `0.2.25+custom.008` candidate `323200729a80da75de080c50a2aa305bb5fdd3d6`.
 Publication was authorized on 2026-11-30; the owned GitHub Release is the
-authority for completed publication. It incorporates the complete
+authority for completed publication. The same work was first published as
+`v0.2.27` (commit `4f7de073c`); the installed updater only accepts owned
+release tags of the form `vX.Y.Z+custom.NNN`, so `v0.2.27+custom.001` is the
+release that online updates install. It incorporates the complete
 `LuckyKuang/sub2api-plus@v0.2.26+custom.002` release, peeled commit
 `98903da82afdb748bc108cb34475a67e7082e92b` (official baseline `Wei-Shaw/sub2api@v0.2.26` /
 `9494105c7e350937a61bd78b3f913a5a10867f58`, including `v0.2.26+custom.001` /
@@ -36,7 +39,7 @@ the Model Plaza remains GoToCC's own card view, so `model_plaza_layout` has no
 console control. macOS deployment documentation follows the upstream move from
 Apple Container to Colima.
 
-The `0.2.25+custom.008` candidate, released as `0.2.27`, sits on top of owned main
+The `0.2.25+custom.008` candidate, released as `0.2.27+custom.001`, sits on top of owned main
 `64847ad83` (which carries `0.2.25+custom.007`). It applies the 2026-11-29
 review: one user-console page definition and a single reseller-customer
 boundary shared by the sidebar, search, user menu and dashboard shortcuts,
