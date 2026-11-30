@@ -45,3 +45,33 @@ func (h *CheckinHandler) CheckIn(c *gin.Context) {
 	}
 	response.Success(c, result)
 }
+
+// AdminOverview GET /api/v1/admin/checkin：签到规则和全站发放统计。
+func (h *CheckinHandler) AdminOverview(c *gin.Context) {
+	result, err := h.checkins.AdminOverview(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+type checkinRulesRequest struct {
+	DailyReward *float64                        `json:"daily_reward" binding:"required"`
+	Milestones  []service.DailyCheckinMilestone `json:"milestones" binding:"required"`
+}
+
+// AdminUpdateRules PUT /api/v1/admin/checkin：保存每日奖励和里程碑，只影响之后的签到。
+func (h *CheckinHandler) AdminUpdateRules(c *gin.Context) {
+	var req checkinRulesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	result, err := h.checkins.UpdateRules(c.Request.Context(), service.DailyCheckinRules{DailyReward: *req.DailyReward, Milestones: req.Milestones})
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}

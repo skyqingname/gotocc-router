@@ -311,7 +311,7 @@ import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useTheme } from '@/composables/useTheme'
 // 侧栏图标用 GoToCC 的 Lucide 图形，悬停时播放动效。
 import {
-  BellIcon, ChannelIcon, ChartIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CogIcon, CreditCardIcon, DashboardIcon,
+  BellIcon, CalendarCheckIcon, ChannelIcon, ChartIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CogIcon, CreditCardIcon, DashboardIcon,
   FolderIcon, GiftIcon, GlobeIcon, MoonIcon, OrderIcon, PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon,
   SunIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
@@ -519,6 +519,7 @@ const adminNavItems = computed((): NavItem[] => {
     },
     { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, tip: t('admin.redeem.description'), hideInSimpleMode: true },
     { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, tip: t('admin.promo.description'), hideInSimpleMode: true },
+    { path: '/admin/checkin', label: t('nav.checkin'), icon: CalendarCheckIcon, tip: t('checkin.admin.description') },
     { path: '/admin/reusable-invitation-codes', label: t('nav.reusableInvitationCodes'), icon: TicketIcon, tip: t('admin.reusableInvitationCodes.description'), hideInSimpleMode: true },
     {
       path: '/admin/affiliates',

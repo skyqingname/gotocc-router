@@ -163,6 +163,7 @@ func RegisterAdminRoutes(
 		// 影策画布桥接（管理员 API Key 调用）
 		registerCanvasBridgeRoutes(admin, h)
 		registerModelPlazaOverrideRoutes(admin, h)
+		registerAdminCheckinRoutes(admin, h)
 	}
 }
 

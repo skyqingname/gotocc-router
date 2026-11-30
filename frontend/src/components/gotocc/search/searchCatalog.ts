@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import {
-  BellIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, OrderIcon,
+  BellIcon, CalendarCheckIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, OrderIcon,
   PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useUserNav, type UserNavEntry } from '@/components/gotocc/nav/userNav'
@@ -153,6 +153,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
       },
       { path: '/admin/redeem', icon: TicketIcon, hideInSimpleMode: true },
       { path: '/admin/promo-codes', icon: GiftIcon, hideInSimpleMode: true },
+      { path: '/admin/checkin', icon: CalendarCheckIcon },
       { path: '/admin/reusable-invitation-codes', icon: TicketIcon, hideInSimpleMode: true },
       {
         path: '/admin/affiliates',

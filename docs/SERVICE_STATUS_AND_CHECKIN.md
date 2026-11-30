@@ -6,12 +6,16 @@
 
 开启条件：本自然月内有过任意金额的入账，来源是 `redeem_codes` 中 `type` 在参数列表里且 `value > 0` 的单次兑换与管理员加余额（记在 `used_by`/`used_at`）、共享兑换码的兑换记录（`redeem_code_usages`），以及状态在参数列表里的支付订单（`payment_orders.completed_at`）。站长客户的额度由站长管理，接口返回 `CHECKIN_UNAVAILABLE`，前端路由在 `reseller-defaults.json` 的 `customer_hidden_routes` 里。
 
-规则全部在根目录 `daily-checkin.json`：`daily_reward`、`milestones[]`（`days`、`reward`）、`unlock.redeem_code_types`、`unlock.payment_order_statuses`。修改后执行 `python3 tools/generate_daily_checkin.py`，生成 `backend/internal/service/daily_checkin_config_gotocc.go`。
+每日奖励和月累计里程碑在管理端「签到中心」（`/admin/checkin`）设置，存在系统设置 `gotocc_daily_checkin_rules`（`daily_reward`、`milestones[]` 的 `days`、`reward`），签到时读取，读不到就报错。首次启动时这个键不存在，按根目录 `daily-checkin.json` 的 `initial_rules` 写入一次，之后以系统设置为准，重启不覆盖。保存只影响之后的签到，`daily_checkins` 每条记着当时的金额。天数是 1–31 的整数且不重复（`CHECKIN_MILESTONE_DAYS_INVALID`、`CHECKIN_MILESTONE_DAYS_DUPLICATE`），金额不小于 0（`CHECKIN_REWARD_NEGATIVE`），里程碑按天数排好保存。
+
+开启条件只在参数文件：`unlock.redeem_code_types`、`unlock.payment_order_statuses`。修改 `daily-checkin.json` 后执行 `python3 tools/generate_daily_checkin.py`，生成 `backend/internal/service/daily_checkin_config_gotocc.go`。
 
 | 方法与路径 | 行为 |
 | --- | --- |
 | `GET /api/v1/checkin?month=YYYY-MM` | 本月是否开启（`unlocked`、`lock_reason`）、今天是否已签、今天签到能拿多少；`month`（默认本月，不能晚于本月）每天的签到与金额、该月天数与所得、累计所得、三个里程碑的达成、还差几天和本月是否还来得及 |
 | `POST /api/v1/checkin` | 签今天；返回本次奖励、触发的里程碑、本月第几天、新余额。未充值 `CHECKIN_RECHARGE_REQUIRED`（403），今天已签 `CHECKIN_ALREADY_DONE`（409） |
+| `GET /api/v1/admin/checkin` | 管理员：当前规则（`rules`）和全站统计（`stats`）：领取人数（去重用户）、签到次数、合计送出与其中每日奖励、里程碑奖励，各档 `milestone_days` 的领取次数（含规则里已删掉的档） |
+| `PUT /api/v1/admin/checkin` | 管理员：保存 `daily_reward` 和 `milestones`，返回与读取相同的内容 |
 
 一次签到在同一事务里写 `daily_checkins` 并加余额，提交后失效该用户的认证缓存与余额缓存。`(user_id, checkin_date)` 唯一，同一天的并发请求只有一次写入，其余返回 409。
 

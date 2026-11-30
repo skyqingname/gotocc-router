@@ -1,10 +1,13 @@
 {
-  "daily_reward": 0.1,
-  "milestones": [
-    { "days": 7, "reward": 1 },
-    { "days": 14, "reward": 3 },
-    { "days": 30, "reward": 5 }
-  ],
+  "note": "initial_rules 只在系统设置里还没有签到规则时（首次启动）写入一次，之后在管理端「签到中心」修改，以系统设置为准，改这里不影响已写入的规则；unlock 只在这里设置。",
+  "initial_rules": {
+    "daily_reward": 0.1,
+    "milestones": [
+      { "days": 7, "reward": 1 },
+      { "days": 14, "reward": 3 },
+      { "days": 30, "reward": 5 }
+    ]
+  },
   "unlock": {
     "redeem_code_types": ["balance", "admin_balance"],
     "payment_order_statuses": ["COMPLETED"]

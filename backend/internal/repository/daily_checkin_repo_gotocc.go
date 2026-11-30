@@ -100,3 +100,30 @@ func (r *dailyCheckinRepository) Insert(ctx context.Context, userID int64, recor
 	affected, err := result.RowsAffected()
 	return affected == 1, err
 }
+
+// Stats 汇总全站签到记录：领过的人数、签到次数、每日奖励和里程碑奖励的合计，以及每档里程碑领过的次数。
+func (r *dailyCheckinRepository) Stats(ctx context.Context) (*service.DailyCheckinStats, error) {
+	client := clientFromContext(ctx, r.client)
+	stats := &service.DailyCheckinStats{Milestones: []service.DailyCheckinMilestoneStat{}}
+	if err := scanSingleRow(ctx, client, `
+		SELECT COUNT(DISTINCT user_id), COUNT(*), COALESCE(SUM(daily_reward), 0)::float8, COALESCE(SUM(milestone_reward), 0)::float8
+		FROM daily_checkins`, nil, &stats.Users, &stats.Checkins, &stats.DailyReward, &stats.MilestoneReward); err != nil {
+		return nil, err
+	}
+	stats.TotalReward = service.QuantizeUsageBillingAmount(stats.DailyReward + stats.MilestoneReward)
+	rows, err := client.QueryContext(ctx, `
+		SELECT milestone_days, COUNT(*) FROM daily_checkins
+		WHERE milestone_days > 0 GROUP BY milestone_days ORDER BY milestone_days`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var item service.DailyCheckinMilestoneStat
+		if err := rows.Scan(&item.Days, &item.Count); err != nil {
+			return nil, err
+		}
+		stats.Milestones = append(stats.Milestones, item)
+	}
+	return stats, rows.Err()
+}

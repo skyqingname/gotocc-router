@@ -49,6 +49,12 @@ func registerModelPlazaOverrideRoutes(admin *gin.RouterGroup, h *handler.Handler
 	admin.PUT("/model-plaza/overrides", h.Admin.Setting.UpdateModelPlazaOverrides)
 }
 
+// registerAdminCheckinRoutes 注册签到中心管理路由：读规则和发放统计、改规则。
+func registerAdminCheckinRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	admin.GET("/checkin", h.Checkin.AdminOverview)
+	admin.PUT("/checkin", h.Checkin.AdminUpdateRules)
+}
+
 // registerCanvasBridgeRoutes retains account verification for existing Canvas logins.
 func registerCanvasBridgeRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	bridge := admin.Group("/canvas-bridge")

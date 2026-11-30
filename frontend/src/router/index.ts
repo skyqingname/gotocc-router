@@ -698,6 +698,19 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    // 签到中心：每日奖励、月累计里程碑和发放统计。
+    path: '/admin/checkin',
+    name: 'AdminCheckin',
+    component: () => import('@/views/admin/AdminCheckinView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Check-in Center',
+      titleKey: 'checkin.admin.title',
+      descriptionKey: 'checkin.admin.description'
+    }
+  },
+  {
     path: '/admin/reusable-invitation-codes',
     name: 'AdminReusableInvitationCodes',
     component: () => import('@/views/admin/ReusableInvitationCodesView.vue'),
