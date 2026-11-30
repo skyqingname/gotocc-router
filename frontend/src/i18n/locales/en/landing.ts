@@ -114,6 +114,7 @@ export default {
       antigravity: 'Antigravity',
       more: 'More',
       empty: 'No models to display yet',
+      signInToView: 'Sign in to see every connected model',
       unavailable: 'Model data is temporarily unavailable',
     },
     stats: {

@@ -114,6 +114,7 @@ export default {
       antigravity: 'Antigravity',
       more: '更多',
       empty: '暂无可展示的模型',
+      signInToView: '登录后即可查看已接入的全部模型',
       unavailable: '模型数据暂不可用',
     },
     stats: {

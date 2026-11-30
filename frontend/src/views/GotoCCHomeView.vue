@@ -346,7 +346,7 @@
               class="gc-home-card flex flex-col items-center justify-between gap-3 px-6 py-6 text-center sm:col-span-2 sm:flex-row sm:text-left lg:col-span-4"
             >
               <p class="text-sm surface-muted">
-                {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
+                {{ homeMarketplaceError ? t('home.providers.unavailable') : modelPlazaRequiresAuth && !isAuthenticated ? t('home.providers.signInToView') : t('home.providers.empty') }}
               </p>
               <router-link
                 v-if="!isAuthenticated"
