@@ -577,6 +577,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	turnStart := time.Now()
 	ctx, byteTiming := beginFirstByteTiming(ctx, turnStart)
 	rejectedFieldRetryState := newOpenAIResponsesRejectedFieldRetryState(body)
+	var sessionConflict codexSessionConflictRetry
 	var resp *http.Response
 	for {
 		upstreamReq, buildErr := buildUpstreamRequest(body)
@@ -593,6 +594,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			}
 			return nil, buildErr
 		}
+		sessionConflict.applyHeaders(upstreamReq.Header)
 		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		if err != nil {
 			if turn == 1 {
@@ -639,6 +641,12 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		upstreamMsg := sanitizeUpstreamErrorMessage(strings.TrimSpace(extractUpstreamErrorMessage(respBody)))
 		if upstreamMsg == "" {
 			upstreamMsg = http.StatusText(resp.StatusCode)
+		}
+		if retryBody, ok := sessionConflict.prepare(c, account, upstreamReq.Header, body, resp, respBody, true); ok {
+			body = retryBody
+			payloadBytes = len(body)
+			rejectedFieldRetryState.remember(body)
+			continue
 		}
 		if failure := s.openAIUpstreamUnavailableHTTPFailover(ctx, c, account, resp, respBody, true); failure != nil {
 			return nil, failure

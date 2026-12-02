@@ -985,6 +985,9 @@ transport metadata, `stream_options.reasoning_summary_delivery`, Guardian role
 headers and non-root cache/session hints are protocol context, not user text or
 authorization. Both engines still extract successfully recognized user content
 from the original HTTP request or WS turn before these outbound adaptations.
+OpenAI API-key Guardian marker cleanup and same-account HTTP retries for an
+explicit Codex session identity conflict run after the same ingress audit.
+The retry changes optional outbound session context and reuses the audited input.
 Unknown metadata/options/items remain pass-through; recognized sibling content
 remains auditable. OAuth Zstd encoding happens at the final HTTP/plugin send
 boundary, after ingress decoding and audit, with no new endpoint or ingress path.
