@@ -6,10 +6,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// UpstreamHeaderWaitObserver 观察"请求已发往上游、尚未收到上游响应头"的等待区间。
+// UpstreamHeaderWaitObserver 观察"请求已发往上游、尚未收到上游响应头（或兼容流首包内容）"的等待区间。
 // 流式入口借它在等待期间向下游保活，见 docs/STREAM_KEEPALIVE.md。
 type UpstreamHeaderWaitObserver interface {
-	// BeginUpstreamHeaderWait 在上游请求发出时调用；返回的函数在响应头到达或请求失败时调用。
+	// BeginUpstreamHeaderWait 在等待开始时调用；返回的函数在响应头/首包内容到达或尝试结束时调用。
 	BeginUpstreamHeaderWait() (end func())
 }
 
@@ -20,8 +20,20 @@ func WithUpstreamHeaderWaitObserver(ctx context.Context, observer UpstreamHeader
 	return context.WithValue(ctx, upstreamHeaderWaitObserverKey{}, observer)
 }
 
-// BeginUpstreamHeaderWait 由上游 HTTP 出口在发送前调用；context 未挂观察者时返回空操作。
+// HasUpstreamHeaderWaitObserver 报告 context 是否已挂载等待期保活观察者。
+func HasUpstreamHeaderWaitObserver(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	_, ok := ctx.Value(upstreamHeaderWaitObserverKey{}).(UpstreamHeaderWaitObserver)
+	return ok
+}
+
+// BeginUpstreamHeaderWait 由上游 HTTP 出口或兼容流首包等待区间调用；context 未挂观察者时返回空操作。
 func BeginUpstreamHeaderWait(ctx context.Context) func() {
+	if ctx == nil {
+		return func() {}
+	}
 	observer, ok := ctx.Value(upstreamHeaderWaitObserverKey{}).(UpstreamHeaderWaitObserver)
 	if !ok {
 		return func() {}
