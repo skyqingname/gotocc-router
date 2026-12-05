@@ -138,12 +138,15 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 		useUpstreamStream,
 	)
 
+	attemptCtx, cancelAttempt := context.WithCancel(ctx)
+	defer cancelAttempt()
+
 	var resp *http.Response
 	// checkedPolicy 是循环内对当前 resp 的错误策略检查结果，未检查时为 nil。
 	var checkedPolicy *ErrorPolicyResult
 	maxAttempts := s.geminiMaxAttemptsPerAccount()
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		upstreamReq, idHeader, err := buildReq(ctx)
+		upstreamReq, idHeader, err := buildReq(attemptCtx)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, err
@@ -215,15 +218,12 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	requestID := resp.Header.Get(requestIDHeader)
-	if requestID == "" {
-		requestID = resp.Header.Get("x-goog-request-id")
-	}
-	if requestID != "" {
-		c.Header("x-request-id", requestID)
-	}
-
+	requestID := extractGeminiResponseRequestID(resp, requestIDHeader)
 	reasoningEffort := extractGeminiReasoningEffortFromBody(geminiReq)
+	compatProtocol := geminiCompatProtocolChatCompletions
+	if responses {
+		compatProtocol = geminiCompatProtocolResponses
+	}
 
 	if resp.StatusCode >= 400 {
 		respBody := s.readUpstreamErrorBody(resp)
@@ -258,12 +258,19 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 			}
 		}
 
+		if requestID != "" && !geminiStreamWriterCommittedSSE(c) {
+			c.Header("x-request-id", requestID)
+		}
 		if policy == ErrorPolicySkipped && account.IsCustomErrorCodesEnabled() {
 			return nil, s.writeGeminiCustomCodeSkippedError(c, account, resp.StatusCode, requestID, evBody, func() {
 				_ = s.writeChatCompletionsError(c, http.StatusInternalServerError, "api_error", geminiCustomCodeSkippedClientMessage)
 			})
 		}
 		return nil, s.writeGeminiChatCompletionsMappedError(c, account, resp.StatusCode, requestID, evBody)
+	}
+
+	if requestID != "" && !clientStream {
+		c.Header("x-request-id", requestID)
 	}
 
 	var usage *ClaudeUsage
@@ -276,6 +283,20 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 	var forwardErr error
 	if clientStream {
 		streamRes, err := s.handleOpenAICompatStreamingResponseFromGemini(c, resp, startTime, originalModel, account.Type == AccountTypeOAuth, includeUsage, responses)
+		streamRes, err = s.finalizeGeminiCompatStreamResult(
+			ctx,
+			c,
+			account,
+			resp,
+			requestID,
+			originalModel,
+			compatProtocol,
+			streamRes,
+			err,
+			func(statusCode int, body []byte) error {
+				return s.writeGeminiChatCompletionsMappedError(c, account, statusCode, requestID, body)
+			},
+		)
 		if streamRes == nil {
 			return nil, err
 		}
@@ -555,15 +576,6 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 	includeUsage bool,
 	responses bool,
 ) (*geminiStreamResult, error) {
-	if s.responseHeaderFilter != nil {
-		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	}
-	c.Writer.Header().Set("Content-Type", "text/event-stream")
-	c.Writer.Header().Set("Cache-Control", "no-cache")
-	c.Writer.Header().Set("Connection", "keep-alive")
-	c.Writer.Header().Set("X-Accel-Buffering", "no")
-	c.Writer.WriteHeader(http.StatusOK)
-
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {
 		return nil, errors.New("streaming not supported")
@@ -579,18 +591,45 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 	timing := requestStreamOutputTiming(c)
 	suppressChunkTiming := false
 	clientDisconnected := false
+	streamStarted := false
+	downstreamCommitted := false
+	hasMeaningfulOutput := false
+	var inbandSignal geminiResponseSignal
 	finishReason := ""
 	resultWithUsage := func() *geminiStreamResult {
 		return &geminiStreamResult{
-			usage:            &usage,
-			firstTokenMs:     timing.firstTokenMs,
-			lastTokenMs:      timing.lastTokenMs,
-			firstOutputMs:    timing.firstOutputMs,
-			firstOutputKind:  timing.firstOutputKind,
-			clientDisconnect: clientDisconnected,
-			finished:         finishReason != "",
+			usage:               &usage,
+			firstTokenMs:        timing.firstTokenMs,
+			lastTokenMs:         timing.lastTokenMs,
+			firstOutputMs:       timing.firstOutputMs,
+			firstOutputKind:     timing.firstOutputKind,
+			clientDisconnect:    clientDisconnected,
+			finished:            finishReason != "",
+			downstreamCommitted: downstreamCommitted,
+			hasMeaningfulOutput: hasMeaningfulOutput,
+			inbandSignal:        inbandSignal,
 		}
 	}
+
+	commitSSEHeaders := func() {
+		if downstreamCommitted {
+			return
+		}
+		if requestID := extractGeminiResponseRequestID(resp, ""); requestID != "" {
+			c.Header("x-request-id", requestID)
+		}
+		if s.responseHeaderFilter != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		}
+		c.Writer.Header().Set("Content-Type", "text/event-stream")
+		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Writer.Header().Set("Connection", "keep-alive")
+		c.Writer.Header().Set("X-Accel-Buffering", "no")
+		c.Writer.WriteHeader(http.StatusOK)
+		downstreamCommitted = true
+	}
+
+	var reader *geminiCompatStreamReader
 
 	writeChatChunk := func(chunk apicompat.ChatCompletionsChunk) bool {
 		if !suppressChunkTiming {
@@ -639,23 +678,30 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 			}
 		}
 		flusher.Flush()
+		reader.RecordWrite()
 		return false
 	}
 
 	messageID := generateAnthropicMsgID()
-	if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
-		Type: "message_start",
-		Message: &apicompat.AnthropicResponse{
-			ID:         messageID,
-			Type:       "message",
-			Role:       "assistant",
-			Model:      originalModel,
-			Content:    []apicompat.AnthropicContentBlock{},
-			StopReason: nil, // JSON null
-			Usage:      apicompat.AnthropicUsage{},
-		},
-	}) {
-		return resultWithUsage(), nil
+	ensureStreamStarted := func() bool {
+		if streamStarted {
+			return clientDisconnected
+		}
+		streamStarted = true
+		reader.StopPreContentWait()
+		commitSSEHeaders()
+		return emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+			Type: "message_start",
+			Message: &apicompat.AnthropicResponse{
+				ID:         messageID,
+				Type:       "message",
+				Role:       "assistant",
+				Model:      originalModel,
+				Content:    []apicompat.AnthropicContentBlock{},
+				StopReason: nil, // JSON null
+				Usage:      apicompat.AnthropicUsage{},
+			},
+		})
 	}
 
 	terminalSeen := false
@@ -691,12 +737,28 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 		return disconnected
 	}
 
-	reader := newBoundedSSELineReader(resp.Body, s.cfg)
+	reader = newGeminiCompatStreamReader(c, resp, s.cfg, func() bool {
+		if clientDisconnected {
+			return false
+		}
+		commitSSEHeaders()
+		if _, err := io.WriteString(c.Writer, ":\n\n"); err != nil {
+			clientDisconnected = true
+			return false
+		}
+		flusher.Flush()
+		return true
+	})
+	defer reader.Close()
+
+	sawDataEvent := false
+	var fallback geminiSSEFallbackBody
 	for {
 		line, err := reader.ReadLineString()
 		if len(line) > 0 {
 			trimmed := strings.TrimRight(line, "\r\n")
 			if strings.HasPrefix(trimmed, "data:") {
+				sawDataEvent = true
 				payload := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
 				if payload == "[DONE]" {
 					terminalSeen = true
@@ -706,6 +768,14 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 					if isOAuth {
 						if innerBytes, uwErr := unwrapGeminiResponse(rawBytes); uwErr == nil {
 							rawBytes = innerBytes
+						}
+					}
+					if sig, ok := detectGeminiResponseSignal(rawBytes); ok {
+						if sig.Kind > inbandSignal.Kind {
+							inbandSignal = sig
+						}
+						if sig.Kind == geminiSignalError || sig.Kind == geminiSignalPromptBlocked {
+							return resultWithUsage(), fmt.Errorf("gemini stream error: %s", sig.Message)
 						}
 					}
 
@@ -724,6 +794,11 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 								delta := seenThought.next(text)
 								if delta == "" {
 									continue
+								}
+								hasMeaningfulOutput = true
+								reader.MarkMeaningfulOutput()
+								if ensureStreamStarted() {
+									return resultWithUsage(), nil
 								}
 								if openToolIndex >= 0 {
 									if closeOpenTool() {
@@ -764,6 +839,11 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 								if delta == "" {
 									continue
 								}
+								hasMeaningfulOutput = true
+								reader.MarkMeaningfulOutput()
+								if ensureStreamStarted() {
+									return resultWithUsage(), nil
+								}
 								if openBlockType != "text" {
 									if closeOpenBlock() {
 										return resultWithUsage(), nil
@@ -796,6 +876,11 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 							}
 
 							if fc, ok := part["functionCall"].(map[string]any); ok && fc != nil {
+								hasMeaningfulOutput = true
+								reader.MarkMeaningfulOutput()
+								if ensureStreamStarted() {
+									return resultWithUsage(), nil
+								}
 								name, _ := fc["name"].(string)
 								if strings.TrimSpace(name) == "" {
 									name = "tool"
@@ -846,6 +931,11 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 							}
 
 							if markdown, outputKind, ok := geminiInlineMediaMarkdown(part); ok {
+								hasMeaningfulOutput = true
+								reader.MarkMeaningfulOutput()
+								if ensureStreamStarted() {
+									return resultWithUsage(), nil
+								}
 								timing.Observe(startTime, apicompat.StreamOutputObservation{
 									MeaningfulOutput: true,
 									Kind:             outputKind,
@@ -889,6 +979,8 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 						}
 					}
 				}
+			} else if !sawDataEvent {
+				fallback.AddLine(trimmed)
 			}
 		}
 
@@ -904,7 +996,18 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 		}
 	}
 	if !terminalSeen {
+		if !sawDataEvent && !fallback.Truncated() {
+			if sig, ok := detectGeminiResponseSignalInBody(fallback.Bytes()); ok && sig.Kind > inbandSignal.Kind {
+				inbandSignal = sig
+			}
+		}
 		return resultWithUsage(), errors.New("stream usage incomplete: missing terminal event")
+	}
+	if !hasMeaningfulOutput && finishReason == "" {
+		return resultWithUsage(), errors.New("stream usage incomplete: empty stream")
+	}
+	if ensureStreamStarted() {
+		return resultWithUsage(), nil
 	}
 
 	if closeOpenBlock() {
@@ -1069,6 +1172,11 @@ func (s *GeminiMessagesCompatService) writeGeminiChatCompletionsMappedError(
 }
 
 func (s *GeminiMessagesCompatService) writeChatCompletionsError(c *gin.Context, status int, errType, message string) error {
+	if geminiStreamWriterCommittedSSE(c) {
+		protocol := geminiInboundCompatProtocol(c, geminiCompatProtocolChatCompletions)
+		writeGeminiCompatStreamErrorEvent(c, protocol, "", status, errType, "", message)
+		return fmt.Errorf("%s", message)
+	}
 	c.JSON(status, gin.H{
 		"error": gin.H{
 			"type":    errType,

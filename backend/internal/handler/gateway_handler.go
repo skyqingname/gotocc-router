@@ -402,6 +402,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 					failoverClientGone(c)
 					return
 				default: // FailoverExhausted
+					releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, sessionKey, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 					if fs.LastFailoverErr != nil {
 						h.handleFailoverExhausted(c, fs.LastFailoverErr, service.PlatformGemini, streamStarted)
 					} else {
@@ -532,6 +533,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 					case FailoverContinue:
 						continue
 					case FailoverExhausted:
+						releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, sessionKey, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 						h.handleFailoverExhausted(c, fs.LastFailoverErr, service.PlatformGemini, streamStarted)
 						return
 					case FailoverCanceled:
@@ -539,6 +541,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						return
 					}
 				}
+				releaseStickyForCommittedNoContent(c, h.gatewayService, apiKey.GroupID, sessionKey, account.ID, err)
 				upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 				wroteFallback := false
 				if !upstreamErrorAlreadyCommunicated {
@@ -2131,6 +2134,11 @@ func (h *GatewayHandler) handleStreamingAwareErrorWithCode(c *gin.Context, statu
 		// Anthropic-backed Responses 路径同样会因为通用 error 帧被拒。
 		if inboundIsResponses(c) {
 			if writeResponsesFailedSSE(c, errType, code, message) {
+				return
+			}
+		}
+		if inboundIsChatCompletions(c) {
+			if writeChatCompletionsFailedSSE(c, errType, code, message) {
 				return
 			}
 		}

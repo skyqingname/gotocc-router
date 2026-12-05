@@ -176,6 +176,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 	defer inflightRelease()
+	defer installUpstreamHeaderWaitKeepalive(c, reqStream, h.cfg.Gateway.StreamKeepaliveInterval, SSEPingFormatComment, streamErrorChat)()
 
 	// Parse request for session hash
 	// body 已在本函数开头用 gjson.ValidBytes 校验过，之后只经过 sjson 改写
@@ -233,10 +234,11 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				failoverClientGone(c)
 				return
 			default:
+				releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, selectionSessionHash, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 				if fs.LastFailoverErr != nil {
 					h.handleCCFailoverExhausted(c, fs.LastFailoverErr, streamStarted)
 				} else {
-					h.chatCompletionsErrorResponse(c, http.StatusBadGateway, "server_error", "All available accounts exhausted")
+					h.handleCCFailoverExhausted(c, nil, streamStarted)
 				}
 				return
 			}
@@ -355,6 +357,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				case FailoverContinue:
 					continue
 				case FailoverExhausted:
+					releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, selectionSessionHash, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 					h.handleCCFailoverExhausted(c, fs.LastFailoverErr, streamStarted)
 					return
 				case FailoverCanceled:
@@ -362,6 +365,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 					return
 				}
 			}
+			releaseStickyForCommittedNoContent(c, h.gatewayService, apiKey.GroupID, selectionSessionHash, account.ID, err)
 			upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 			wroteFallback := false
 			if !upstreamErrorAlreadyCommunicated {
@@ -373,9 +377,6 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				zap.Bool("upstream_error_response_already_written", upstreamErrorAlreadyCommunicated),
 				zap.Error(err),
 			)
-			// The response is already committed without content, so the client retry
-			// must go through scheduling again instead of back to this account.
-			h.gatewayService.ReleaseStickySessionAfterCommittedNoContent(context.WithoutCancel(c.Request.Context()), apiKey.GroupID, selectionSessionHash, account.ID, err)
 			// Preserve partial stream usage for billing below. It is explicitly
 			// marked incomplete; TPS still displays with a confidence note.
 			if result == nil {
@@ -437,39 +438,42 @@ func (h *GatewayHandler) chatCompletionsErrorResponse(c *gin.Context, status int
 
 // handleCCFailoverExhausted writes a failover-exhausted error in CC format.
 func (h *GatewayHandler) handleCCFailoverExhausted(c *gin.Context, lastErr *service.UpstreamFailoverError, streamStarted bool) {
-	if streamStarted {
-		return
-	}
 	if lastErr != nil {
 		copyFailoverRetryAfter(c, lastErr.ResponseHeaders)
-	}
-	if lastErr != nil && lastErr.IsCredentialFailure() {
-		status, message := credentialFailoverClientResponse(lastErr)
-		h.chatCompletionsErrorResponse(c, status, "server_error", message)
-		return
-	}
-	if lastErr != nil && lastErr.IsOpenAICapacityShed() && strings.TrimSpace(lastErr.ClientMessage) != "" {
-		status := lastErr.ClientStatusCode
-		if status <= 0 {
-			status = http.StatusServiceUnavailable
-		}
-		if service.IsOpenAIPolicyCapacityUnavailable(lastErr.ResponseBody) {
-			c.JSON(status, gin.H{"error": gin.H{
-				"type": "service_unavailable_error", "code": "policy_capacity_unavailable", "message": lastErr.ClientMessage,
-			}})
-			return
-		}
-		h.chatCompletionsErrorResponse(c, status, "server_error", lastErr.ClientMessage)
-		return
 	}
 	statusCode := http.StatusBadGateway
 	if lastErr != nil && lastErr.StatusCode > 0 {
 		statusCode = lastErr.StatusCode
 	}
-	if lastErr != nil && service.IsOpenAISilentRefusalErrorBody(lastErr.ResponseBody) {
+	status, errType, code, message := statusCode, "server_error", "", "All available accounts exhausted"
+	if lastErr != nil && lastErr.IsCredentialFailure() {
+		status, message = credentialFailoverClientResponse(lastErr)
+	} else if lastErr != nil && lastErr.IsOpenAICapacityShed() && strings.TrimSpace(lastErr.ClientMessage) != "" {
+		status = lastErr.ClientStatusCode
+		if status <= 0 {
+			status = http.StatusServiceUnavailable
+		}
+		message = lastErr.ClientMessage
+		if service.IsOpenAIPolicyCapacityUnavailable(lastErr.ResponseBody) {
+			errType = "service_unavailable_error"
+			code = "policy_capacity_unavailable"
+		}
+	} else if lastErr != nil && service.IsOpenAISilentRefusalErrorBody(lastErr.ResponseBody) {
 		service.SetOpsUpstreamError(c, statusCode, service.OpenAISilentRefusalClientMessage(), "")
-		h.chatCompletionsErrorResponse(c, http.StatusBadGateway, "upstream_error", service.OpenAISilentRefusalClientMessage())
+		status, errType, message = http.StatusBadGateway, "upstream_error", service.OpenAISilentRefusalClientMessage()
+	}
+	if streamStarted {
+		service.MarkOpsStreamError(c, errType, message, status)
+		if c != nil && c.Writer != nil && (c.Writer.Size() <= 0 || gatewayStreamHasOnlyHeartbeats(c)) {
+			writeChatCompletionsFailedSSE(c, errType, code, message)
+		}
 		return
 	}
-	h.chatCompletionsErrorResponse(c, statusCode, "server_error", "All available accounts exhausted")
+	if code != "" {
+		c.JSON(status, gin.H{"error": gin.H{
+			"type": errType, "code": code, "message": message,
+		}})
+		return
+	}
+	h.chatCompletionsErrorResponse(c, status, errType, message)
 }

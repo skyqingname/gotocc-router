@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"errors"
-	"context"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -544,4 +544,114 @@ func (w *upstreamHeaderWaitWriter) WriteString(s string) (int, error) {
 	written, err := w.ResponseWriter.WriteString(s)
 	k.recordRequestWrite(written)
 	return written, err
+}
+
+// upstreamHeaderWaitCommittedNoContent 报告等待期保活是否已向客户端提交 200 且请求侧尚未写出任何正文。
+func upstreamHeaderWaitCommittedNoContent(c *gin.Context) bool {
+	if c == nil || c.Writer == nil {
+		return false
+	}
+	w, ok := c.Writer.(*upstreamHeaderWaitWriter)
+	if !ok || w == nil || w.k == nil {
+		return false
+	}
+	w.k.mu.Lock()
+	defer w.k.mu.Unlock()
+	return w.k.ours && w.k.requestBytes == 0
+}
+
+// releaseStickyForCommittedNoContent 在响应已提交 200 但未产出语义正文时释放当前粘性绑定。
+func releaseStickyForCommittedNoContent(
+	c *gin.Context,
+	gatewayService *service.GatewayService,
+	groupID *int64,
+	sessionHash string,
+	accountID int64,
+	err error,
+) {
+	if gatewayService == nil || c == nil || c.Request == nil || err == nil {
+		return
+	}
+	if upstreamHeaderWaitCommittedNoContent(c) {
+		err = service.WrapCommittedNoContentError(err)
+	}
+	gatewayService.ReleaseStickySessionAfterCommittedNoContent(
+		context.WithoutCancel(c.Request.Context()),
+		groupID,
+		sessionHash,
+		accountID,
+		err,
+	)
+}
+
+// releaseStickyForCommittedNoContentExhausted 在排队心跳或等待期保活已提交 200、且换号尝试均未写出语义正文
+// 即耗尽时，原子释放仍指向本次失败账号的粘性绑定，使客户端重试重新进入调度。
+func releaseStickyForCommittedNoContentExhausted(
+	c *gin.Context,
+	gatewayService *service.GatewayService,
+	groupID *int64,
+	sessionHash string,
+	failedIDs map[int64]struct{},
+	streamStarted bool,
+	lastErr error,
+) {
+	if gatewayService == nil || c == nil || c.Request == nil || sessionHash == "" || len(failedIDs) == 0 {
+		return
+	}
+	committedNoContent := upstreamHeaderWaitCommittedNoContent(c) ||
+		(streamStarted && c.Writer != nil && (c.Writer.Size() <= 0 || gatewayStreamHasOnlyHeartbeats(c)))
+	if !committedNoContent {
+		return
+	}
+	cause := lastErr
+	if cause == nil {
+		cause = errors.New("failover exhausted after stream keepalive")
+	}
+	wrapped := service.WrapCommittedNoContentError(cause)
+	cleanupCtx := context.WithoutCancel(c.Request.Context())
+	for failedID := range failedIDs {
+		gatewayService.ReleaseStickySessionAfterCommittedNoContent(cleanupCtx, groupID, sessionHash, failedID, wrapped)
+	}
+}
+
+func inboundIsChatCompletions(c *gin.Context) bool {
+	if c == nil {
+		return false
+	}
+	p := strings.TrimRight(c.FullPath(), "/")
+	if p == "" && c.Request != nil && c.Request.URL != nil {
+		p = strings.TrimRight(c.Request.URL.Path, "/")
+	}
+	if p == "" {
+		return false
+	}
+	return strings.HasSuffix(p, "/chat/completions")
+}
+
+func writeChatCompletionsFailedSSE(c *gin.Context, errType, code, message string) bool {
+	if c == nil || c.Writer == nil {
+		return false
+	}
+	flusher, ok := c.Writer.(http.Flusher)
+	if !ok {
+		return false
+	}
+	errorObject := gin.H{
+		"type":    errType,
+		"message": message,
+	}
+	if code != "" {
+		errorObject["code"] = code
+	}
+	payload, err := json.Marshal(gin.H{"error": errorObject})
+	if err != nil {
+		_ = c.Error(err)
+		return true
+	}
+	if _, err := c.Writer.WriteString("event: error\ndata: " + string(payload) + "\n\n"); err != nil {
+		_ = c.Error(err)
+		return true
+	}
+	flusher.Flush()
+	return true
 }
