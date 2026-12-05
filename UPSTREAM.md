@@ -7,7 +7,9 @@ publication status. Release naming and procedures live in
 ## Integrated Baseline
 
 The 2026-12-05 candidate on branch `claude/upstream-0.2.27` is unreleased and
-keeps application version `0.2.27+custom.002`. It merges the complete
+carries application version `0.2.27+custom.003`. Besides the upstream release it
+turns the user sidebar's wallet entry into an expandable group of the wallet
+tabs and shows service-status groups without requests as normal. It merges the complete
 `LuckyKuang/sub2api-plus@v0.2.27+custom.001` release, commit
 `2c4db73c777121a8cb8dec5b68891f7633f90a34` (official baseline `Wei-Shaw/sub2api@v0.2.27` /
 `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`), on top of owned main `a0c3e0de3`
