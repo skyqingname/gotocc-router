@@ -1301,6 +1301,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if err := s.requireCodexUpstreamWS(frameCtx, account); err != nil {
 					return payload, nil, err
 				}
+				out = stripAPIKeyGuardianBodyMetadata(c, account, out)
 				out = s.applyPluginResponsesWSInstructions(ctx, account, out)
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				_, actualModel := usageMeta.turnModels(requestModelForThisFrame)
@@ -1330,6 +1331,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if err := s.requireCodexUpstreamWS(ctx, account); err != nil {
 		return err
 	}
+	firstClientMessage = stripAPIKeyGuardianBodyMetadata(c, account, firstClientMessage)
 	firstClientMessage = s.applyPluginResponsesWSInstructions(ctx, account, firstClientMessage)
 	firstWriteCtx, cancelFirstWrite := context.WithTimeout(ctx, s.openAIWSWriteTimeout())
 	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, coderws.MessageText, firstClientMessage)
