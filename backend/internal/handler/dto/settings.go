@@ -365,9 +365,10 @@ type SystemSettings struct {
 	PluginManagementEnabled bool   `json:"plugin_management_enabled"`
 
 	// 风控中心功能开关
-	RiskControlEnabled                      bool `json:"risk_control_enabled"`
-	ClientDisconnectConsecutiveBanEnabled   bool `json:"client_disconnect_consecutive_ban_enabled"`
-	ClientDisconnectConsecutiveBanThreshold int  `json:"client_disconnect_consecutive_ban_threshold"`
+	RiskControlEnabled                      bool                                `json:"risk_control_enabled"`
+	GatewayIngressTimeouts                  []service.GatewayIngressTimeoutRule `json:"gateway_ingress_timeouts"`
+	ClientDisconnectConsecutiveBanEnabled   bool                                `json:"client_disconnect_consecutive_ban_enabled"`
+	ClientDisconnectConsecutiveBanThreshold int                                 `json:"client_disconnect_consecutive_ban_threshold"`
 
 	// 全局 IP 访问控制功能总开关
 	GlobalIPAccessControlEnabled bool `json:"global_ip_access_control_enabled"`
@@ -399,8 +400,8 @@ type DefaultSubscriptionSetting struct {
 }
 
 type PublicSettings struct {
-	ResellerInvitationRequired          bool                     `json:"reseller_invitation_required"`
-	ConsoleAppearance service.ConsoleAppearance `json:"console_appearance"`
+	ResellerInvitationRequired bool                      `json:"reseller_invitation_required"`
+	ConsoleAppearance          service.ConsoleAppearance `json:"console_appearance"`
 
 	RegistrationEnabled                 bool                     `json:"registration_enabled"`
 	EmailVerifyEnabled                  bool                     `json:"email_verify_enabled"`

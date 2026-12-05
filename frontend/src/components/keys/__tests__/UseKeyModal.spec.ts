@@ -270,12 +270,12 @@ describe('UseKeyModal', () => {
     expect(allCode).toContain('auto_compact_threshold_percent = 80')
     expect(allCode).toContain('image_gen = true')
     expect(allCode).toContain('video_gen = true')
-    expect(allCode).toContain('image_gen_model_override = "grok-imagine-image-quality"')
-    expect(allCode).toContain('image_edit_model_override = "grok-imagine-edit"')
+    expect(allCode).toContain('image_gen_model_override = "grok-imagine-image-2.0"')
+    expect(allCode).toContain('image_edit_model_override = "grok-imagine-image-2.0"')
     expect(allCode).toContain('env_key = "XAI_API_KEY"')
     expect(allCode).toContain('Keep api_backend = "responses" on every model entry.')
-    expect(allCode).toContain('grok-imagine-image')
-    expect(allCode).toContain('grok-imagine-edit')
+    expect(allCode).toContain('# or grok-imagine-image')
+    expect(allCode).not.toContain('image_edit_model_override = "grok-imagine-edit"')
     expect(allCode).toMatch(/\[model\."grok-4\.5"\][\s\S]*?context_window = 500000/)
     expect(allCode).toMatch(/\[model\."grok-build-0\.1"\][\s\S]*?context_window = 256000/)
     // Prefer env_key; hardcode api_key only as commented alternative
@@ -1199,4 +1199,56 @@ describe('UseKeyModal', () => {
       }
     }
   )
+
+  // Codex rejects these removed top-level keys, and network_access now only
+  // exists as a boolean under [sandbox_workspace_write].
+  it('generates only config keys supported by current Codex clients', async () => {
+    const wrapper = mount(UseKeyModal, {
+      props: {
+        show: true,
+        apiKey: 'sk-test',
+        baseUrl: 'https://example.com/v1',
+        platform: 'openai'
+      },
+      global: {
+        stubs: {
+          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+          Icon: { template: '<span />' }
+        }
+      }
+    })
+
+    for (const transport of ['keys.useKeyModal.cliTabs.codexCli', 'keys.useKeyModal.cliTabs.codexCliWs']) {
+      const transportTab = wrapper.findAll('button').find(
+        (button) => button.text().trim() === transport
+      )
+      expect(transportTab).toBeDefined()
+      await transportTab!.trigger('click')
+      await nextTick()
+
+      const configToml = wrapper.findAll('pre code')
+        .map((code) => code.text())
+        .find((content) => content.includes('model_provider = "OpenAI"'))!
+      expect(configToml).not.toContain('disable_response_storage')
+      expect(configToml).not.toContain('windows_wsl_setup_acknowledged')
+      expect(configToml).not.toMatch(/^network_access = "enabled"$/m)
+      expect(configToml).toContain('[sandbox_workspace_write]\nnetwork_access = true')
+    }
+
+    await wrapper.setProps({ platform: 'deepseek' })
+    await nextTick()
+    const codexTab = wrapper.findAll('button').find(
+      (button) => button.text().includes('keys.useKeyModal.cliTabs.codexCli')
+    )
+    expect(codexTab).toBeDefined()
+    await codexTab!.trigger('click')
+    await nextTick()
+
+    const routedConfig = wrapper.findAll('pre code')
+      .map((code) => code.text())
+      .find((content) => content.includes('[model_providers.sub2api]'))!
+    expect(routedConfig).not.toContain('disable_response_storage')
+    expect(routedConfig).not.toContain('windows_wsl_setup_acknowledged')
+    expect(routedConfig).not.toMatch(/^network_access = "enabled"$/m)
+  })
 })

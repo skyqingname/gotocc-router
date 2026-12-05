@@ -139,6 +139,7 @@ type BatchImageJob struct {
 	HoldUnitPrice           float64
 	PricingSnapshotVersion  int
 	BillingRateSnapshot     map[string]any
+	InboundDomain           *string
 	Currency                string
 	HoldID                  *string
 
@@ -205,6 +206,7 @@ type CreateBatchImageJobParams struct {
 	HoldUnitPrice           float64
 	PricingSnapshotVersion  int
 	BillingRateSnapshot     map[string]any
+	InboundDomain           *string
 	Currency                string
 	HoldID                  *string
 

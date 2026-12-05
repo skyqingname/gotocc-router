@@ -1278,7 +1278,7 @@ func TestForwardGrokMediaImagesGenerationNormalizesImagineAlias(t *testing.T) {
 	require.Equal(t, "Bearer api-key", upstream.lastReq.Header.Get("Authorization"))
 	require.Equal(t, "application/json", upstream.lastReq.Header.Get("Content-Type"))
 	require.Equal(t, xai.ResolveCLIVersion(), upstream.lastReq.Header.Get("X-Grok-Client-Version"))
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.Header.Get("User-Agent"))
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.Header.Get("User-Agent"))
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-req-id"))
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-agent-id"))
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-model-override"))
@@ -1623,7 +1623,7 @@ func TestForwardGrokMediaVideoGenerationReturnsUsageAndResponseID(t *testing.T) 
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-req-id"))
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-agent-id"))
 	require.Empty(t, upstream.lastReq.Header.Get("x-grok-model-override"))
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.UserAgent())
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.UserAgent())
 	require.JSONEq(t, `{"model":"grok-imagine-video-1.5","prompt":"waves","resolution":"720p","duration":10}`, string(upstream.lastBody))
 	require.Equal(t, "video-request-123", result.ResponseID)
 	require.Equal(t, "grok-imagine-video-1.5", result.BillingModel)
@@ -1800,7 +1800,7 @@ func TestForwardGrokMediaVideoStatusUsesGETWithoutBody(t *testing.T) {
 	require.Equal(t, http.MethodGet, upstream.lastReq.Method)
 	require.Equal(t, "Bearer api-key", upstream.lastReq.Header.Get("Authorization"))
 	require.Equal(t, xai.ResolveCLIVersion(), upstream.lastReq.Header.Get("X-Grok-Client-Version"))
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.Header.Get("User-Agent"))
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.Header.Get("User-Agent"))
 	require.Empty(t, upstream.lastReq.Header.Get("Content-Type"))
 	require.Empty(t, upstream.lastBody)
 	require.Equal(t, http.StatusOK, recorder.Code)
@@ -3905,6 +3905,7 @@ func TestOpenAIWSHTTPBridgeGrok429PersistsRateLimit(t *testing.T) {
 		context.Background(), nil, account, "token",
 		[]byte(`{"type":"response.create","model":"grok-4.3","input":"hi"}`),
 		64, "grok-4.3", "", "", "", "cache-id", 1,
+		nil,
 		func([]byte) error { return nil },
 	)
 
@@ -3949,6 +3950,7 @@ func TestOpenAIWSHTTPBridgeSSEErrorSideEffectsRunOncePerPlatform(t *testing.T) {
 			result, err := svc.proxyOpenAIWSHTTPBridgeTurn(
 				context.Background(), c, account, "sk-test", payload, len(payload),
 				"gpt-5", "", "", "", "", 1,
+				nil,
 				func([]byte) error {
 					writes++
 					return nil
@@ -3980,6 +3982,7 @@ func TestOpenAIWSHTTPBridgeGrokExhaustedSuccessPersistsRateLimit(t *testing.T) {
 		context.Background(), nil, account, "token",
 		[]byte(`{"type":"response.create","model":"grok-4.3","input":"hi"}`),
 		64, "grok-4.3", "", "", "", "cache-id", 1,
+		nil,
 		func([]byte) error { return nil },
 	)
 

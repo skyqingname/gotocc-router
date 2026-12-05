@@ -598,7 +598,7 @@ func openAICompatibleAccountEligibilityFailureReasonBeforeProfit(ctx context.Con
 	if requireCompact && openAICompactSupportTier(account) == 0 {
 		return "compact_unsupported"
 	}
-	if vetoed, reason := openAIImageSizeVetoReason(ctx, account); vetoed {
+	if vetoed, reason := openAIImageRoutingVetoReason(ctx, account, requestedModel); vetoed {
 		return reason
 	}
 	return ""
@@ -1971,6 +1971,9 @@ func (s *OpenAIGatewayService) RevalidateOpenAIAccountForWebSocketTurn(
 	}
 	if latest == nil || !s.openAIAccountMatchesSchedulingGroup(latest, groupID) {
 		return nil, nil
+	}
+	if openAIAccountImageGenerationVetoed(ctx, latest, requestedModel) {
+		return nil, ErrOpenAIAccountImageGenerationDisabled
 	}
 	if !isOpenAICompatibleAccountEligibleForRequestBeforeProfit(ctx, latest, platform, requestedModel, false, requiredCapability) {
 		return nil, nil

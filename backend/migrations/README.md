@@ -1,5 +1,11 @@
 # Database Migrations
 
+Migration `351_gateway_ingress_domains.sql` (Plus `320_gateway_ingress_domains.sql`)
+adds nullable `inbound_domain VARCHAR(253)` to `usage_logs` and `batch_image_jobs`.
+It records the normalized public DNS name that received a gateway request; older
+rows stay `NULL`. Adding a nullable column without a default does not rewrite
+either table. See [gateway ingress domain timeouts](../../docs/GATEWAY_INGRESS_TIMEOUTS.md).
+
 Migration `349_easter_egg_finds.sql` adds `easter_egg_finds`, one row per user
 and site-local calendar day when the console easter egg is found, with the
 reward credited at that time. The `(user_id, found_date)` pair is unique, so a

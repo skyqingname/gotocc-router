@@ -2197,6 +2197,10 @@ func (a *Account) openAIEndpointCapabilitySet() (map[string]bool, bool) {
 }
 
 func (a *Account) SupportsOpenAIImageCapability(capability OpenAIImagesCapability) bool {
+	return (capability == "" || !a.OpenAIImageGenerationDisabled()) && a.supportsOpenAIImageCapabilityType(capability)
+}
+
+func (a *Account) supportsOpenAIImageCapabilityType(capability OpenAIImagesCapability) bool {
 	if capability == "" {
 		return true
 	}

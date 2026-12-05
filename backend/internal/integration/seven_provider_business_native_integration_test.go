@@ -153,16 +153,17 @@ func newSevenNativeProxy(t *testing.T, trust sevenNativeTrust, reply func(*http.
 			err = (&http.Response{StatusCode: response.status, Header: http.Header{"Content-Type": {"application/json"}},
 				Body: io.NopCloser(strings.NewReader(response.body)), ContentLength: int64(len(response.body)), Close: true}).Write(tlsConnection)
 		} else {
-			_, err = fmt.Fprintf(tlsConnection, "HTTP/1.1 %d %s\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", response.status, http.StatusText(response.status))
+			// Buffer the complete chunked SSE payload into one TLS write so the
+			// gateway's intentional resp.Body.Close() right after a terminal
+			// event (e.g. response.completed) cannot race with trailing chunks or
+			// the final "0\r\n\r\n" chunk terminator and trigger a spurious EPIPE.
+			var buf bytes.Buffer
+			_, _ = fmt.Fprintf(&buf, "HTTP/1.1 %d %s\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", response.status, http.StatusText(response.status))
 			for _, event := range response.events {
-				if err != nil {
-					break
-				}
-				_, err = fmt.Fprintf(tlsConnection, "%x\r\n%s\r\n", len(event), event)
+				_, _ = fmt.Fprintf(&buf, "%x\r\n%s\r\n", len(event), event)
 			}
-			if err == nil {
-				_, err = io.WriteString(tlsConnection, "0\r\n\r\n")
-			}
+			buf.WriteString("0\r\n\r\n")
+			_, err = tlsConnection.Write(buf.Bytes())
 		}
 		if err != nil {
 			proxy.recordError(err)
@@ -223,7 +224,7 @@ func TestSevenProviderNativeStreamingToolsPersistRedisAffinityAndPostgresDebits(
 	}{
 		{sevenBusinessProvider{"openai", "codex", "0.172.0", "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", map[string]string{"Originator": "codex_cli_rs", "Version": "0.172.0"}},
 			sevenNativeScenario{protocol: "responses", ingress: "/v1/responses", host: "chatgpt.com", path: "/backend-api/codex/responses", model: "gpt-5.4", authorization: "Authorization"}},
-		{sevenBusinessProvider{"grok", "grok", "1.0.45", "grok-shell/1.0.45 (linux; x86_64)", map[string]string{"X-Grok-Client-Identifier": "grok-shell", "X-Grok-Client-Version": "1.0.45", "X-Xai-Token-Auth": "xai-grok-cli"}},
+		{sevenBusinessProvider{"grok", "grok", "1.0.100", "grok-shell/1.0.100 (linux; x86_64)", map[string]string{"X-Grok-Client-Identifier": "grok-shell", "X-Grok-Client-Version": "1.0.100", "X-Xai-Token-Auth": "xai-grok-cli"}},
 			sevenNativeScenario{protocol: "responses", ingress: "/v1/responses", host: "cli-chat-proxy.grok.com", path: "/v1/responses", model: "grok-4.5", authorization: "Authorization"}},
 		{sevenBusinessProvider{"deepseek", "deepseek", "0.2.2-rc.1", "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)", nil},
 			sevenNativeScenario{protocol: "anthropic", ingress: "/v1/messages", host: "api.deepseek.com", path: "/anthropic/v1/messages", model: "deepseek-v4-pro", authorization: "X-Dsh-Auth-Token"}},
