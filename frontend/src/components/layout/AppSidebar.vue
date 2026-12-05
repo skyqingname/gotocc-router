@@ -132,7 +132,7 @@
             <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">{{ section.title }}</span>
           </div>
           <template v-for="item in section.items" :key="item.path">
-            <!-- 可展开的组（推广返利）：当前页在组内时自动展开；侧栏收起时悬停或点击在右侧弹出子项。 -->
+            <!-- 可展开的组（充值与订阅、推广返利）：当前页在组内时自动展开；侧栏收起时悬停或点击在右侧弹出子项。 -->
             <template v-if="item.children?.length">
               <button
                 type="button"
@@ -168,7 +168,7 @@
                   :key="child.path"
                   :to="child.path"
                   class="sidebar-link mb-0.5 py-1.5 text-sm"
-                  :class="{ 'sidebar-link-active': isActive(child.path) }"
+                  :class="{ 'sidebar-link-active': isChildActive(child.path) }"
                   :data-tip="child.tip"
                   data-tip-side="right"
                   @click="handleMenuItemClick(child.path)"
@@ -280,7 +280,7 @@
           :to="child.path"
           role="menuitem"
           class="sidebar-link py-1.5 text-sm"
-          :class="{ 'sidebar-link-active': isActive(child.path) }"
+          :class="{ 'sidebar-link-active': isChildActive(child.path) }"
           @click="handleMenuItemClick(child.path); closeFlyout()"
         >
           <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
@@ -627,6 +627,12 @@ function routePathOf(path: string): string {
 function isActive(path: string): boolean {
   const target = routePathOf(path)
   return route.path === target || route.path.startsWith(target + '/')
+}
+
+// 分组的子项：path 带查询串时（充值与订阅的各选项卡是 /wallet?tab=…），查询参数也对上才算选中。
+function isChildActive(path: string): boolean {
+  const query = path.split('?')[1]
+  return isActive(path) && (!query || [...new URLSearchParams(query)].every(([key, value]) => route.query[key] === value))
 }
 
 function isGroupActive(item: NavItem): boolean {

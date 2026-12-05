@@ -50,8 +50,8 @@
 
 - 成功：一条用量记录（`usage_logs`），中途换号后成功的也算；中途断流（`completion_status=incomplete`）算失败。客户端主动断开（`client_disconnected`）和被上游内容策略拦下（`request_type=4`）的不计入。
 - 失败：客户端收到错误（`status_code >= 400`）且归因为平台或上游（`error_owner` 为 `provider`/`platform`）的运维错误记录（`ops_error_logs`），不含业务限制（余额、并发、参数、鉴权、内容审核等）；唯独「没有可用账号」虽被标成业务限制，阶段是 `routing`，仍算平台失败。同一请求号已有用量记录的错误是换号前的中间失败，以最终结果为准；同一请求号的多条错误只算一次。
-- 当前状态看最近 N 次请求的成功率：≥ 正常阈值为「正常」，≥ 波动阈值为「波动」，更低为「异常」，窗口内没有请求为「暂无请求」。
-- 状态条每格一个时段，最后一格是当前时段；格子按该时段的成功率用同样的阈值着色。
+- 当前状态看最近 N 次请求的成功率：≥ 正常阈值为「正常」，≥ 波动阈值为「波动」，更低为「异常」。窗口内没有请求就没有报错，同样是「正常」；状态只有这三种。
+- 状态条每格一个时段，最后一格是当前时段；格子按该时段的成功率用同样的阈值着色，没有请求的时段是正常的绿色，出了平台或上游失败才变色。
 - 首字中位数只看成功请求；缓存命中率 = 缓存读 ÷（新输入 + 缓存读 + 缓存写），没有输入时显示「—」。
 
 参数在根目录 `service-status.json`：`recent_requests`、`normal_success_rate`、`degraded_success_rate`、`bucket_count`、`bucket_minutes`、`cache_seconds`（服务端全站共用的统计缓存）、`refresh_seconds`（页面自动刷新）。修改后执行 `python3 tools/generate_service_status.py`，生成 `backend/internal/service/service_status_config_gotocc.go`；前端直接读取根 JSON。

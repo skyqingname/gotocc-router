@@ -113,8 +113,8 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
     return { title, fields: [title, ...availableLocales.map(({ code }) => render(code))] }
   }
 
-  // 用户端页面取自共用清单（components/gotocc/nav/userNav.ts，显示条件已在里面判断），分组展开成子项，
-  // 页内选项卡各占一条；管理员个人区的仪表盘标为「个人仪表盘」。
+  // 用户端页面取自共用清单（components/gotocc/nav/userNav.ts，显示条件已在里面判断），分组只列子项
+  // （充值与订阅的各选项卡、站长中心与代理返利）；管理员个人区的仪表盘标为「个人仪表盘」。
   function selfPages(personal: boolean): PageRule[] {
     const rule = (entry: UserNavEntry): PageRule => ({
       path: entry.path,
@@ -124,7 +124,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
       titleKey: personal && entry.key === 'dashboard' ? 'nav.personalDashboard' : entry.titleKey,
       label: entry.title,
     })
-    return [...userNav.entries.value.values()].flatMap((entry) => [rule(entry), ...(entry.tabs ?? []).map(rule)])
+    return [...userNav.entries.value.values()].filter((entry) => !entry.children).map(rule)
   }
 
   // 同 AppSidebar adminNavItems。
@@ -226,7 +226,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
 
   // 动作只放站内现成的入口：创建 API 密钥、前往充值与侧栏页面同条件；主题、语言、退出登录与用户菜单相同。
   const actions = computed<SearchItem[]>(() => {
-    const visible = new Set(visibleRules.value.map((rule) => rule.path))
+    const visible = new Set(visibleRules.value.map((rule) => rule.path.split('?')[0]))
     const action = (name: string, text: { title: string; fields: string[] }, icon: SearchIcon, run: () => unknown): SearchItem => ({
       key: `action:${name}`,
       kind: 'action',
