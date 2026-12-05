@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/apicompat"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -358,6 +359,7 @@ func mapGeminiCompatResponsesErrorCode(errType, code string) string {
 	}
 }
 
+// responsesState 是这条流的 Responses 转换状态，没有流状态的调用方传 nil。
 func writeGeminiCompatStreamErrorEvent(
 	c *gin.Context,
 	protocol geminiCompatProtocol,
@@ -366,6 +368,7 @@ func writeGeminiCompatStreamErrorEvent(
 	errType string,
 	code string,
 	message string,
+	responsesState *apicompat.AnthropicEventToResponsesState,
 ) {
 	if c == nil || c.Writer == nil {
 		return
@@ -381,10 +384,19 @@ func writeGeminiCompatStreamErrorEvent(
 	switch protocol {
 	case geminiCompatProtocolResponses:
 		respCode := mapGeminiCompatResponsesErrorCode(errType, code)
+		// 只发过保活的流自成一个失败响应；已经发过 response.created 的流沿用它的响应 ID、创建时间和下一个序号，
+		// 客户端才能用这一帧结束正在接收的那次响应。
+		responseID := "resp_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+		createdAt := time.Now().Unix()
+		sequenceNumber := 0
+		if responsesState != nil && responsesState.CreatedSent {
+			responseID, createdAt, sequenceNumber = responsesState.ResponseID, responsesState.Created, responsesState.SequenceNumber
+			responsesState.SequenceNumber++
+		}
 		respObj := map[string]any{
-			"id":         "resp_" + strings.ReplaceAll(uuid.NewString(), "-", ""),
+			"id":         responseID,
 			"object":     "response",
-			"created_at": time.Now().Unix(),
+			"created_at": createdAt,
 			"status":     "failed",
 			"output":     []any{},
 			"error": map[string]any{
@@ -398,7 +410,7 @@ func writeGeminiCompatStreamErrorEvent(
 		}
 		payload, err := json.Marshal(map[string]any{
 			"type":            "response.failed",
-			"sequence_number": 0,
+			"sequence_number": sequenceNumber,
 			"response":        respObj,
 		})
 		if err != nil {
@@ -437,7 +449,7 @@ func writeGeminiCompatProtocolError(
 	message string,
 ) {
 	if geminiStreamWriterCommittedSSE(c) {
-		writeGeminiCompatStreamErrorEvent(c, protocol, model, statusCode, errType, code, message)
+		writeGeminiCompatStreamErrorEvent(c, protocol, model, statusCode, errType, code, message, nil)
 		return
 	}
 	MarkResponseCommitted(c)
@@ -553,6 +565,7 @@ func (s *GeminiMessagesCompatService) finalizeGeminiCompatStreamResult(
 				"response_too_large",
 				"response_too_large",
 				"Upstream response exceeded the size limit",
+				streamRes.responsesState,
 			)
 			if !streamRes.hasMeaningfulOutput {
 				streamErr = WrapCommittedNoContentError(streamErr)
@@ -585,14 +598,7 @@ func (s *GeminiMessagesCompatService) finalizeGeminiCompatStreamResult(
 			evBody := geminiSignalErrorBody(sig)
 			s.handleGeminiUpstreamError(ctx, account, sig.Status, respHeader, evBody)
 			msg := sanitizeUpstreamErrorMessage(strings.TrimSpace(sig.Message))
-			detail := ""
-			if s != nil && s.cfg != nil && s.cfg.Gateway.LogUpstreamErrorBody {
-				maxBytes := s.cfg.Gateway.LogUpstreamErrorBodyMaxBytes
-				if maxBytes <= 0 {
-					maxBytes = 2048
-				}
-				detail = truncateString(sig.Detail, maxBytes)
-			}
+			detail := s.upstreamErrorDetail([]byte(sig.Detail))
 			isConfig400 := sig.Status == http.StatusBadRequest && isGoogleProjectConfigError(strings.ToLower(msg))
 			if isConfig400 || s.shouldFailoverGeminiUpstreamError(sig.Status) {
 				setOpsUpstreamError(c, sig.Status, msg, detail)
@@ -638,6 +644,7 @@ func (s *GeminiMessagesCompatService) finalizeGeminiCompatStreamResult(
 				geminiSignalOpsErrorType(sig.Status),
 				sig.Reason,
 				sanitizeUpstreamErrorMessage(strings.TrimSpace(sig.Message)),
+				streamRes.responsesState,
 			)
 		}
 	} else if !streamRes.clientDisconnect && !clientRequestCanceled(c) {
@@ -656,6 +663,7 @@ func (s *GeminiMessagesCompatService) finalizeGeminiCompatStreamResult(
 				"upstream_error",
 				"upstream_error",
 				"Upstream stream ended before producing content",
+				streamRes.responsesState,
 			)
 		}
 	}

@@ -1112,8 +1112,8 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 	imageInputSize := s.extractImageInputSize(body)
 	imageSize := normalizeOpenAIImageSizeTier(imageInputSize)
 	imageCount := resolveGeminiImageCount(c, originalModel, mappedModel)
-	// 客户端在收到结束分片前断开时只计已送达的图片：Claude 兼容流不向客户端转发图片。
-	if clientDisconnect && !streamFinished {
+	// 流在结束分片前中止（客户端断开、上游断流或分片超时）时只计已送达的图片：Claude 兼容流不向客户端转发图片。
+	if !streamFinished && (clientDisconnect || forwardErr != nil) {
 		imageCount = 0
 	}
 
@@ -2045,7 +2045,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 			errMsg = sanitizeAntigravityErrorText(errMsg)
 		}
 		if geminiStreamWriterCommittedSSE(c) {
-			writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", errMsg)
+			writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", errMsg, nil)
 		} else {
 			c.JSON(status, gin.H{
 				"type":  "error",
@@ -2175,7 +2175,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 	}
 
 	if geminiStreamWriterCommittedSSE(c) {
-		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", statusCode, errType, "", errMsg)
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", statusCode, errType, "", errMsg, nil)
 	} else {
 		c.JSON(statusCode, gin.H{
 			"type":  "error",
@@ -2270,6 +2270,8 @@ type geminiStreamResult struct {
 	downstreamCommitted bool
 	hasMeaningfulOutput bool
 	inbandSignal        geminiResponseSignal
+	// responsesState 是 Responses 兼容流的转换状态，失败结束帧沿用其中的响应 ID 和序号；Claude 兼容流为空。
+	responsesState *apicompat.AnthropicEventToResponsesState
 }
 
 func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context, resp *http.Response, originalModel string) (*ClaudeUsage, error) {
@@ -2869,7 +2871,7 @@ func generateAnthropicMsgID() string {
 
 func (s *GeminiMessagesCompatService) writeClaudeError(c *gin.Context, status int, errType, message string) error {
 	if geminiStreamWriterCommittedSSE(c) {
-		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", message)
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", message, nil)
 		return fmt.Errorf("%s", message)
 	}
 	MarkResponseCommitted(c)
