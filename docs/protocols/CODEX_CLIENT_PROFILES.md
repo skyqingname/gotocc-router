@@ -641,7 +641,16 @@ client feature, body, OS fingerprint or transport is identical.
   with Codex backend OAuth-like credentials; `classifier` requires the Guardian
   subagent declaration and those credentials. API-key failover, compact, unknown
   roles, duplicate values and unrelated reviewer models do not inherit the role.
-  These context headers neither authorize requests nor bypass either audit engine.
+  On OpenAI API-key requests the HTTP and WS transports also remove the paired
+  Guardian subagent marker from headers and client metadata. A standalone review
+  subagent keeps its label. Ingress audit sees the original request.
+- An OpenAI API-key Responses relay can reject optional Codex context with HTTP
+  400 and the explicit error code `codex_session_identity_conflict`. Normal HTTP,
+  passthrough and WS-to-HTTP bridge turns retry the same account once when there
+  is optional context to remove. The retry drops turn, window, parent and subagent
+  hints and their identity fields in `client_metadata`. It preserves the outgoing
+  session ID, credential identity, conversation history, cache key and protocol
+  features. A repeated conflict follows the existing relay failover policy.
 - Native root and subagent requests retain their explicit session separately
   from `prompt_cache_key`. Omitted cache fields remain omitted. Execution IDs
   follow owner and tenant/sharing scope; ordinary logical cache keys retain
