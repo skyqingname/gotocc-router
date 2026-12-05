@@ -262,6 +262,7 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	// 字段，上游 400 "The `reasoning_content` in the thinking mode must be
 	// passed back to the API"。在共用出站点补空格占位，真实明文不覆盖。
 	body = ensureDeepSeekChatReasoningPlaceholders(account, body)
+	body = normalizeStepFunChatCompletionsBody(account, body)
 	if account != nil && account.Platform == PlatformGrok {
 		// Grok negotiates request compression below. Instructions must run on
 		// the final plain JSON before that encoding step.
@@ -310,6 +311,7 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 			return nil, err
 		}
 	}
+	applyOpenAIChatSessionIDHeader(c, account, upstreamReq.Header, body)
 	// OpenAI identity is always the final stage. Other providers retain their
 	// existing generic override behavior.
 	if account.Platform == PlatformOpenAI {

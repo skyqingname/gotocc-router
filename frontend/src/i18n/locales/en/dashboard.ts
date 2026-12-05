@@ -535,6 +535,7 @@ export default {
     mapping: 'Mapping',
     path: 'Path',
     inboundEndpoint: 'Inbound Endpoint',
+    inboundDomain: 'Ingress domain',
     upstreamEndpoint: 'Upstream Endpoint',
     type: 'Type',
     tokens: 'Tokens',

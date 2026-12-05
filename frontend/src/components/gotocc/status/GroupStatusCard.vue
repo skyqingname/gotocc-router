@@ -88,7 +88,6 @@ function duration(ms: number): string {
 .gs-card[data-status='normal'] { --gs-tone: linear-gradient(90deg, theme('colors.emerald.400'), theme('colors.teal.400')); }
 .gs-card[data-status='degraded'] { --gs-tone: linear-gradient(90deg, theme('colors.amber.300'), theme('colors.amber.500')); }
 .gs-card[data-status='outage'] { --gs-tone: linear-gradient(90deg, theme('colors.rose.400'), theme('colors.rose.600')); }
-.gs-card[data-status='idle'] { --gs-tone: var(--surface-soft); }
 .gs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .gs-name-row { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .gs-platform { display: grid; height: 28px; width: 28px; flex: none; place-items: center; border-radius: 9px; color: var(--surface-text); background: var(--surface-soft); }
@@ -103,11 +102,10 @@ function duration(ms: number): string {
 .gs-pill[data-status='normal'] { color: theme('colors.emerald.700'); background: rgb(16 185 129 / 12%); }
 .gs-pill[data-status='degraded'] { color: theme('colors.amber.700'); background: rgb(245 158 11 / 14%); }
 .gs-pill[data-status='outage'] { color: theme('colors.rose.700'); background: rgb(244 63 94 / 12%); }
-.gs-pill[data-status='idle'] { color: var(--surface-muted); background: var(--surface-soft); }
 .dark .gs-pill[data-status='normal'] { color: theme('colors.emerald.300'); }
 .dark .gs-pill[data-status='degraded'] { color: theme('colors.amber.300'); }
 .dark .gs-pill[data-status='outage'] { color: theme('colors.rose.300'); }
-.gs-pill:not([data-status='idle']) .gs-dot::after {
+.gs-pill .gs-dot::after {
   content: ''; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid currentColor; opacity: 0;
   animation: gs-ping 2.2s var(--motion-ease-fluid) infinite;
 }

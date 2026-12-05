@@ -6,6 +6,28 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+The 2026-12-05 candidate on branch `claude/upstream-0.2.27` is unreleased and
+carries application version `0.2.27+custom.003`. Besides the upstream release it
+turns the user sidebar's wallet entry into an expandable group of the wallet
+tabs and shows service-status groups without requests as normal. It merges the complete
+`LuckyKuang/sub2api-plus@v0.2.27+custom.001` release, commit
+`2c4db73c777121a8cb8dec5b68891f7633f90a34` (official baseline `Wei-Shaw/sub2api@v0.2.27` /
+`4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`), on top of owned main `a0c3e0de3`
+with pull requests #87 (Gemini compatible-stream keepalive and failover), #88
+(admin usage filter layout) and #89 (Codex session-identity conflict retry).
+Plus migration 320 is imported as **351** (`351_gateway_ingress_domains.sql`).
+The backend takes the release in full: per-domain gateway ingress timeouts
+(empty by default), the per-account OpenAI image-generation switch, opt-in Chat
+session IDs, Codex WS string-input normalization, bounded WS HTTP bridge replay
+history, the default-off pre-output connection-reset replay, capped
+`Retry-After` on explicit 429, safety-review detail redaction, StepFun step-5,
+Grok imagine 2.0 and Gemini Argon/Carbon/Cyber fallback prices. GoToCC keeps no
+Codex request compression, its OpenAI upstream WebSocket fallback, team group
+rates and the `service_host` column next to the new `inbound_domain`. The user
+console stays on GoToCC's design apart from the stale error-list fix in usage
+records and the Codex config template corrections; the administrator dashboard
+distribution redesign is not applied.
+
 GoToCC `skyqingname/gotocc-router@v0.2.27+custom.002` starts from owned main
 `64847ad83` (`v0.2.25+custom.001` plus the unreleased `0.2.25+custom.007` work)
 and the `0.2.25+custom.008` candidate `323200729a80da75de080c50a2aa305bb5fdd3d6`.
@@ -283,9 +305,9 @@ These identifiers describe the current planned source revision. Its tag and
 image are not published; the mapping status below governs publication.
 
 ```text
-Git/GitHub: v0.2.26+custom.002
-Application: 0.2.26+custom.002
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.002
+Git/GitHub: v0.2.27+custom.001
+Application: 0.2.27+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.27-custom.001
 ```
 
 ## Release Mapping
@@ -389,6 +411,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.002
 | `LuckyKuang/sub2api-plus@v0.2.24+custom.001` | `v0.2.24` | `5c2982a81b46e2142d0143d2f83c1ce9c4da1d24` | upstream published; adopted by 2026-11-25 candidate |
 | `LuckyKuang/sub2api-plus@v0.2.26+custom.001` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | upstream published; included in 2026-11-30 candidate |
 | `LuckyKuang/sub2api-plus@v0.2.26+custom.002` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | upstream published; adopted by 2026-11-30 candidate (`98903da82`) |
+| `LuckyKuang/sub2api-plus@v0.2.27+custom.001` | `v0.2.27` | `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5` | upstream published; adopted by 2026-12-05 candidate (`2c4db73c7`) |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

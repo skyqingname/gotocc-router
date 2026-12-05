@@ -50,13 +50,15 @@ export type SchedulingThresholdPlatformType =
   | "kimi"
   | "zhipu"
   | "minimax"
+  | "stepfun"
   | "opencode_go"
   | "command_code"
 
 export type AccountSchedulingThresholdsMap = Record<SchedulingThresholdPlatformType, number>
 
 // 与后端 AllowedSchedulingThresholdPlatforms 保持一致（deepseek 为余额型，
-// 走余额检测而非用量阈值；minimax Coding/Token Plan、OpenCode GO 与 Command Code 有滚动窗口）。
+// 走余额检测而非用量阈值；minimax Coding/Token Plan、StepFun Coding Plan、
+// OpenCode GO 与 Command Code 有滚动窗口）。
 export const SCHEDULING_THRESHOLD_PLATFORMS: SchedulingThresholdPlatformType[] = [
   "openai",
   "anthropic",
@@ -64,6 +66,7 @@ export const SCHEDULING_THRESHOLD_PLATFORMS: SchedulingThresholdPlatformType[] =
   "kimi",
   "zhipu",
   "minimax",
+  "stepfun",
   "opencode_go",
   "command_code",
 ]
@@ -410,6 +413,11 @@ export function deriveWeChatConnectStoredMode(
 /**
  * System settings interface
  */
+export interface GatewayIngressTimeoutRule {
+  domain: string;
+  timeout_seconds: number;
+}
+
 export interface SystemSettings {
   balance_cashback: BalanceCashbackSettings;
   // Registration settings
@@ -678,6 +686,7 @@ export interface SystemSettings {
   // Payment configuration
   payment_enabled: boolean;
   risk_control_enabled: boolean;
+  gateway_ingress_timeouts: GatewayIngressTimeoutRule[];
   client_disconnect_consecutive_ban_enabled: boolean;
   client_disconnect_consecutive_ban_threshold: number;
   global_ip_access_control_enabled: boolean;
@@ -1027,6 +1036,7 @@ export interface UpdateSettingsRequest {
   // Payment configuration
   payment_enabled?: boolean;
   risk_control_enabled?: boolean;
+  gateway_ingress_timeouts?: GatewayIngressTimeoutRule[];
   client_disconnect_consecutive_ban_enabled?: boolean;
   client_disconnect_consecutive_ban_threshold?: number;
   global_ip_access_control_enabled?: boolean;

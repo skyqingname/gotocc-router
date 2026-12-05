@@ -342,7 +342,7 @@ Sub2API Plus 内置支付系统，支持用户自助充值，无需部署独立�
 
 ## 第三方兑换码购买入口与兑换订单
 
-系统设置 → 支付设置新增第三方购买卡片。DB 设置 `payment_redeem_purchase_enabled` 默认关闭，`payment_redeem_purchase_url` 默认空，`payment_redeem_purchase_mode` 默认 `new_tab`，支持 `iframe`。这个入口只看自己的开关，不依赖内置 `payment_enabled`（它仍决定充值、购买订阅和订单选项卡）。开启且填了地址时，它是「充值与订阅」（`/wallet`）的第一个选项卡「小铺充值」（`tab=shop`，也是默认选项卡和各处「去充值」的去处）：站内嵌入时选项卡里直接显示小铺页面，新窗口时是一张卡片加「打开小铺」。公开设置返回 `payment_redeem_purchase_enabled`、`payment_redeem_purchase_url`、`payment_redeem_purchase_mode`，站长客户站里为关闭。旧地址 `/purchase/redeem-shop` 跳到这个选项卡。
+系统设置 → 支付设置新增第三方购买卡片。DB 设置 `payment_redeem_purchase_enabled` 默认关闭，`payment_redeem_purchase_url` 默认空，`payment_redeem_purchase_mode` 默认 `new_tab`，支持 `iframe`。这个入口只看自己的开关，不依赖内置 `payment_enabled`（它仍决定充值、购买订阅和订单选项卡）。开启且填了地址时，它是「充值与订阅」（`/wallet`）的第一个选项卡「小铺充值」（`tab=shop`，也是默认选项卡和各处「去充值」的去处）：站内嵌入时选项卡里直接显示小铺页面，新窗口时是一张卡片加「打开小铺」。侧栏的「充值与订阅」是和「推广返利」同一种展开分组，子项就是这页的各个选项卡（小铺充值、充值、我的订阅、我的订单、兑换，条件不满足的不出现），点子项进 `/wallet?tab=…`，页内选项卡照旧；打开 `/wallet` 不带 `tab` 时地址栏补成实际显示的选项卡，侧栏子项按它高亮。公开设置返回 `payment_redeem_purchase_enabled`、`payment_redeem_purchase_url`、`payment_redeem_purchase_mode`，站长客户站里为关闭。旧地址 `/purchase/redeem-shop` 跳到这个选项卡。
 
 支付配置不可用时，系统设置接口仍返回购买入口关闭、URL 为空、跳转方式为 `new_tab`。
 

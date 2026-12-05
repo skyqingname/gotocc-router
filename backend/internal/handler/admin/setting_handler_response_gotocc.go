@@ -162,6 +162,7 @@ func (h *SettingHandler) loadSystemSettingsResponse(ctx context.Context, setting
 		DefaultBalance:                                         settings.DefaultBalance,
 		BalanceCashback:                                        settings.BalanceCashback,
 		RiskControlEnabled:                                     settings.RiskControlEnabled,
+		GatewayIngressTimeouts:                                 settings.GatewayIngressTimeouts,
 		ClientDisconnectConsecutiveBanEnabled:                  settings.ClientDisconnectConsecutiveBanEnabled,
 		ClientDisconnectConsecutiveBanThreshold:                settings.ClientDisconnectConsecutiveBanThreshold,
 		GlobalIPAccessControlEnabled:                           settings.GlobalIPAccessControlEnabled,

@@ -35,6 +35,10 @@ cancellation errors. A connected client's genuine route-store, lease or
 acceptance failure retains `session_route_unavailable` and is logged as
 `openai.session_route_failed`. Ownership, migration and usage settlement rules
 are unchanged.
+[Ingress domain rules](../GATEWAY_INGRESS_TIMEOUTS.md) set a total HTTP
+request deadline or a deadline per Responses WebSocket turn. A turn that
+exceeds its limit closes the client WebSocket. The same turn keeps its
+original deadline through upstream retries.
 
 The separate [managed Codex CLI task endpoint](../CODEX_CLI.md),
 `POST /v1/codex-cli/responses`, accepts only single-turn text tasks and maps
@@ -72,6 +76,38 @@ admin setting has been removed; `timing_version` identifies verified token timin
 decompression or parsing, or the first attributable application frame for each
 WS turn. Headers, pings and local keepalives do not count. Missing and historical
 observations remain null; token and total duration values never fill that gap.
+
+## Image generation routing
+
+OpenAI groups control image access through `allow_image_generation`. A group
+that disables it returns HTTP `403` for image generations, edits and explicit
+Responses image operations. New OpenAI groups require this permission to be
+enabled in the group editor.
+
+On an OpenAI account, **Allow image generation on this account** is enabled
+by default. The account's `extra.openai_image_generation_enabled = false`
+excludes it from Images and explicit Responses image routing, including sticky
+selection and failover. That account remains eligible for text and receives no
+automatic hosted image tool. An unset account flag retains the account's
+existing model, endpoint and size capabilities. In a group with one text-only
+account and one image-capable account, use account priority to prefer the
+text-only account for text and the capability filter sends images to the
+image-capable account.
+
+An explicit image operation includes an image model, a hosted
+`image_generation` tool in `tools` or a Responses Lite tool catalog, or an
+explicit image tool choice. A passive Codex `image_gen` tool declaration can
+accompany text. When the Codex client uses the gateway as its provider, the
+built-in tool's separate Images request is subject to the same group and
+account rules. A matching pool configured entirely with image generation
+disabled returns `403` before user concurrency or billing admission. A busy
+image-capable account follows the usual capacity and retry rules.
+
+The first WebSocket turn uses the same policy for account selection. Later
+turns recheck the selected account's current settings before admitting an
+explicit image turn. A connection bound to an image-disabled account closes
+with `1008` and a reconnect message so a new connection can select an eligible
+account. An image turn rejected by group policy also closes with `1008`.
 
 ## Compatibility and per-turn billing
 
@@ -199,10 +235,12 @@ including global Fast rules for ungrouped keys without a retail snapshot.
 Retries reuse that turn's accepted generation. The current
 and previous turn retain separate snapshots so deferred settlement cannot use
 the next turn's price. Every refresh follows that turn's ingress audit and
-immediate user-capacity admission, before account-slot acquisition or upstream
-writes. Rejection during subsequent payload preparation releases the turn's
-slots and reservation when the connection closes. WS image-input usage is propagated
-through relay and adapter without adding it twice to total input tokens.
+precedes account-slot acquisition or upstream writes. Ordinary turns refresh
+after user-capacity admission. Explicit image turns recheck group and account
+permission before acquiring the next user slot. Rejection during subsequent
+payload preparation releases the turn's slots and reservation when the connection
+closes. WS image-input usage is propagated through relay and adapter without
+adding it twice to total input tokens.
 
 OpenAI API-key capability probes freeze the acquired account's credentials,
 base URL, model mapping, header overrides, identity, TLS profile and proxy for
@@ -711,8 +749,13 @@ to schedule:
   retain their prices and selling factors. The downstream response body is
   never rewritten by billing. The `x-openai-model` spelling is accepted as well.
 
-- `x-models-etag` marks the upstream model-catalog revision and is recorded
-  as a structured log signal for the future pinned-models integration.
+- `x-models-etag` marks the upstream model-catalog revision. The gateway records
+  a bounded, ten-minute mapping from each upstream ETag to the group-specific
+  manifest ETag it served, including every source of a merged pinned-account
+  manifest. `codex.response.metadata` is translated to the served ETag on native
+  WS, WSv2 and HTTP-bridge paths; an unknown mapping is removed so the client
+  falls back to its normal catalog TTL. This never refreshes or rewrites the
+  pinned catalog bytes or the manually selected Codex identity.
 - The `codex_rollout_budget_units` declaration in `response.completed` usage
   is a fractional JSON number; the gateway parses and records it per usage
   log as a reserved billing dimension and does not use it in cost calculation
@@ -1008,6 +1051,34 @@ gateway timeout from the gateway's own response-header, first-semantic-output,
 and WebSocket first-semantic-output deadlines. A first-output timeout may use
 the existing single, pre-output controlled failover path; it is never enabled
 after semantic output has reached the client.
+
+## v0.2.27 WebSocket compatibility
+
+Native Codex WebSocket upstreams receive the same string-`input` normalization as
+HTTP Responses: a nonempty string becomes one user message and whitespace becomes
+an empty list. Only the outbound copy changes; the original payload remains the
+audit, replay and session-history source. Agent namespace `function_call_output`
+items without `call_id`, including `browser_tabs` and future context names, are
+normalized to untrusted user text under the canonical audit boundary.
+
+Client-visible `response.failed` and `error` events strip only the upstream
+`misalignment` detail on HTTP/SSE, native WS, WSv2 and HTTP-bridge paths. Stable
+status, code and message remain governed by the Plus public error catalog.
+API-key Chat Completions accounts may opt into `openai_chat_session_id`; the
+gateway emits an API-key-isolated `X-Session-ID` derived from the canonical
+session source without selecting or replacing outbound identity.
+
+HTTP-bridge replay history is byte-bounded. When a turn cannot be retained, the
+gateway drops the history atomically; a later continuation that requires it closes
+with `1013` and asks the client to reconnect with full input. An independent
+uncached turn still retains its current-turn failover payload.
+
+`gateway.openai_retry_on_connection_reset_before_output` defaults to `false`.
+When enabled, a reset/EOF before any client-visible output may replay once on the
+same account, excluding dial/proxy/timeout/cancellation failures, plugin sends
+that may already have executed, non-replayable bodies and committed responses.
+The first attempt may already have been billed upstream, so enabling this is an
+explicit duplicate-billing trade-off.
 
 ## WebSocket Ingress Limits
 

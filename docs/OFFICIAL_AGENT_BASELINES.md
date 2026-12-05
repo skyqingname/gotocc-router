@@ -12,12 +12,23 @@ below retain the source/version they originally evaluated.
 | Platform | Official source | Reviewed commit | Selected agent version |
 | --- | --- | --- | --- |
 | OpenAI | [openai/codex](https://github.com/openai/codex.git) | `3d86e43b075adeba2193ec5c22ac92f55afd82e6` | stable `rust-v0.172.0` |
-| xAI | [xai-org/grok-build](https://github.com/xai-org/grok-build.git) | `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8` | `1.0.45` |
+| xAI | [xai-org/grok-build](https://github.com/xai-org/grok-build.git) | `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8` | stable `1.0.100` artifact; public protocol source `1.0.45` |
 | DeepSeek | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness.git) | `fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159` | `0.2.2-rc.1` (prerelease) |
 | Kimi | [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code.git) | `eb2035f3cad57cc12d4d5082ec626f7f0ea5f651` | stable `2.5.2` |
 | MiniMax | [MiniMax-AI/minimax-code](https://github.com/MiniMax-AI/minimax-code) | `3c21163c85a9684030cb147bfef48c6284fa3c46` | product `0.7.2`; managed UA versionless; BYOK SDK `0.91.1` |
-| StepFun | [stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code.git) | `c1e9e299674df15bf65d83437eaa60cb49c64de0` | product `0.84.4`; inference UA versionless; OpenAI JS `6.40.0` |
+| StepFun | [stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code.git) | `17f98e9a53d5f2676aca3fab5e24425bcd3b25bf` | published CLI `0.1.8`; inference UA versionless; OpenAI JS `6.40.0` |
 | Zhipu | [zai-org/ZCode](https://github.com/zai-org/ZCode.git) | `a9fe401eede6e6e5e01be9048679c206fe6f02d9` | stable product `3.17.2`; separate CLI line `0.17.1` |
+
+StepFun was re-reviewed on 2026-12-01 at
+[`17f98e9a53d5f2676aca3fab5e24425bcd3b25bf`](https://github.com/stepfun-ai/Step-Code/commit/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf).
+The [official install manifest](https://static-openapi.stepfun.com/stepcode/latest.json)
+publishes CLI `0.1.8` without a commit mapping; the login body uses that published
+version while the source SHA remains independent review evidence. The reviewed
+main still uses Chat Completions, a versionless inference UA, OpenAI JS `6.40.0`
+and `step-5-preview` as its client default. The public Step Plan guide recommends
+`step-5`; the gateway keeps both model identities and their independent price
+cards. Queue lifecycle, new client headers and native Messages/Responses remain
+follow-up scope rather than attributes of the verified `0.1.8` fingerprint.
 
 The managed Codex bridge/task runtime additionally pins the official
 [`rust-v0.172.0` release](https://github.com/openai/codex/releases/tag/rust-v0.172.0)
@@ -72,7 +83,7 @@ explicitly follows the `dsh-v0.2.2-rc.1` prerelease; it is not a stable Release.
 | Agent | Official code entrypoints to review | Project owners |
 | --- | --- | --- |
 | Codex | `codex-rs/login/src/auth/default_client.rs`, `codex-rs/model-provider`, `codex-rs/model-provider-info/src/lib.rs` (`uses_openai_actor_authorization`), `codex-rs/codex-api`, auth and WebSocket clients, `codex-rs/protocol/src/{session_id,thread_id}.rs`, `codex-rs/runtime-agent-instance/src/installation_id.rs`, `codex-rs/core/src/{responses_metadata,client,realtime_conversation}.rs`, `codex-rs/core/src/state/auto_compact_window.rs`, `codex-rs/core/src/session/mod.rs`, `codex-rs/exec/src/exec_events.rs`, `codex-rs/responses-api-proxy/src/{lib,read_api_key}.rs` | `service/openai_codex_identity.go`, `service/account_header_override.go`, `openai_gateway_service.go`, `openai_ws_client.go`, `pkg/openai`, `internal/codexcli`, `service/codex_cli_{account,forward,request,bridge_setting,bridge_transport}.go`, `service/openai_plugin_transport.go`, `service/openai_codex_transport.go`, complete Codex transport/identity suites |
-| grok-build | `crates/codegen/xai-grok-sampler`, `xai-grok-voice`, `xai-grok-imagine`, OAuth/OIDC nonce and JWT verification, billing clients and sampler request/conversation IDs | `pkg/xai`, `service/grok_*`, `account_test_service_grok_test.go` |
+| grok-build | `crates/codegen/xai-grok-sampler`, `xai-grok-voice`, `xai-grok-shell/src/agent/media_tool_config.rs`, OAuth/OIDC nonce and JWT verification, billing clients and sampler request/conversation IDs | `pkg/xai`, `service/grok_*`, `account_test_service_grok_test.go` |
 | deepseek-harness | `packages/llm/llm/src/attribution.ts`, `packages/llm/llm-deepseek/src/{config,adapter,messages-api,files-api,file-id,file-store}.ts`, `llm-deepseek/src/{listing,listed-catalog}.ts`, `llm-deepseek-api-key/src/{index,config}.ts`, account-platform and anonymous-user-id packages | `pkg/deepseek`, `pkg/cnoauth/client.go`, `service/{deepseek_request_state,domestic_agent_models,cn_oauth_service,provider_files}.go`, `handler/provider_files_handler.go`, `repository/provider_files_repo.go` |
 | kimi-code | `packages/oauth/src/{identity,oauth,managed-kimi-code,managed-usage}.ts`, `packages/agent-core-v2/src/llm-adapter`, `packages/agent-core-v2/src/human/llm/builtin/provider/kimi/{index,protocol}.ts` | `pkg/kimi`, `pkg/cnoauth/client.go`, `service/{domestic_agent_models,upstream_models,cn_oauth_service}.go` |
 | minimax-code | `packages/oauth-core/src`, `packages/local-runtime-v2/src/service/model-system/resolution/{model-resolver-helpers,model-resolver-byok}.ts`, [`packages/tui/src/account/matrix-account-client.ts`](https://github.com/MiniMax-AI/minimax-code/blob/da22f11c55d4748155d7162c1030414228a00565/packages/tui/src/account/matrix-account-client.ts) personal workspace/region quota, `packages/shared/src/llm-error-classifier.ts` plan/Credits errors, `packages/local-runtime-v2/src/service/turn-system/agent-host/assembly/{local-turn-payload-transform,messages-file-api-patcher}.ts`, Anthropic provider and lockfile | `pkg/minimax`, `pkg/cnoauth/client.go`, `service/{minimax_request_state,minimax_oauth_quota,cn_provider_quota_service,provider_files}.go`, domestic wire/quota and Files tests |
@@ -333,6 +344,21 @@ The candidate common CN frequency-limit rule based on free-form wording and a
 90-percent quota threshold remains deferred. It must not replace the existing
 provider-specific structured status, captured-owner and cooldown contracts.
 
+## Grok Build 1.0.100 stable identity
+
+The 2026-12-03 review confirmed the [stable channel](https://x.ai/cli/stable) and
+the [Linux x86_64 release artifact](https://x.ai/cli/grok-1.0.100-linux-x86_64.zst).
+The compressed artifact's SHA-256 is
+`64701840a4c2bdb3582d390dea244ace245a88837d0266b466f9174e1b7dd7dc`.
+In an isolated loopback fixture, the binary's model-list request declared
+`grok-shell/1.0.100 (linux; x86_64)`. Headless Responses and Chat Completions
+requests also declared identifier `grok-shell`, version `1.0.100`, and mode
+`headless`. These observations support the default version bump. The fixture
+used API-key samples through a custom endpoint. The public source commit remains
+the reference for destination-specific OAuth, billing, media and Voice behavior.
+The [2.x unified CLI](https://docs.grok.com/build/whats-new) has its own harness
+and model entitlements and requires a separate protocol review.
+
 ## October 24 protocol alignment
 
 Codex's exact `model_not_found` terminal classification follows main commit
@@ -438,3 +464,13 @@ Grok billing consumes provider response usage, and DeepSeek and Kimi protocol
 bridges use the same account identity and transport as their existing native
 routes. Shared gateway changes cover MiniMax, StepFun and Zhipu through the
 same OAuth and API Key paths. See the [seven-provider test matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v024-import-requirements).
+
+## Sub2API v0.2.27 integration
+
+The selected official-agent revisions and identity versions above are unchanged.
+The import adapts gateway/shared behavior only: Codex WS input/context/ETag
+handling, safety-review redaction, API-key Chat session affinity, bounded bridge
+history, Retry-After, scheduler cache write suppression and Grok subscription-tier
+projection. It does not select a new agent version, alter the pinned Codex catalog
+or enable automatic identity synchronization. See the
+[seven-provider test matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v027-import-requirements).

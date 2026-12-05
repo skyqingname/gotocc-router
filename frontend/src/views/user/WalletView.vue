@@ -35,7 +35,7 @@
 
 <script setup lang="ts">
 import '@/styles/wallet.css'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -73,6 +73,14 @@ const tab = computed<WalletTab>({
   get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? defaultWalletTab(appStore.cachedPublicSettings),
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
+
+// 地址栏始终带着当前选项卡：侧栏「充值与订阅」的子项按 ?tab= 高亮，不带 tab 或 tab 不存在时补成实际显示的那个。
+// 公开设置到了才补，免得按没加载完的设置落到别的选项卡。
+// 只在本页的地址上补：离开本页时路由已经换成别的页面，不动它。
+const walletPath = route.path
+watch(() => appStore.publicSettingsLoaded && route.path === walletPath && route.query.tab !== tab.value, (stale) => {
+  if (stale) void router.replace({ path: walletPath, query: { ...route.query, tab: tab.value }, hash: route.hash })
+}, { immediate: true })
 
 const available = computed(() => Number(view.user?.balance ?? 0))
 const frozen = computed(() => Number(view.user?.frozen_balance ?? 0))

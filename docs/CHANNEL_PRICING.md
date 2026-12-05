@@ -79,7 +79,7 @@ All concrete platforms in the shared registry have an independent entry:
 | `zhipu` | `glm-5.3` |
 | `deepseek` | `deepseek-v4.1-flash` |
 | `minimax` | `minimax-m3` |
-| `stepfun` | `step-5-preview` |
+| `stepfun` | `step-5` |
 | `opencode_go` | `glm-5.3` |
 | `typesafe` | `jev-latest` |
 | `command_code` | `deepseek-v4.1-flash` |
@@ -592,10 +592,16 @@ Two consequences worth calling out:
   explicitly unsupported instead of silently priced.
 - **Grok Imagine media models are priced from the project-maintained xAI tier
   table** (the same prices the billing path uses): `grok-imagine-image` is
-  `image` at $0.02 (1K) with 2K/4K at $0.02, `grok-imagine-image-quality` at
-  $0.05/$0.07, and `grok-imagine-video-1.5` is `video` at $0.08 (480p) with
-  720p $0.14 and 1080p $0.25. No media model ever falls into the unknown-text
+  `image` at $0.02 (1K) with 2K/4K at $0.02, the retired `grok-imagine-image-quality`
+  alias at Image 2.0 low rates of $0.04/$0.06 for 1K/2K output, and
+  `grok-imagine-video-1.5` is `video` at $0.08 (480p) with
+  720p $0.14 and 1080p $0.25. Video 1.5 Lite has its own output price card
+  at $0.02/$0.03/$0.14 per second and can be overridden independently.
+  No media model ever falls into the unknown-text
   family fallback and receives a token price.
+  The Image 2.0 reference card uses medium rates. Public Image 2.0 settlement
+  without an override uses the provider receipt or the actual request's quality,
+  resolution and edit inputs. See [Grok media pricing](providers/GROK.md#imagine-image-20).
 
 ## 6. Editor behavior
 
@@ -680,6 +686,13 @@ Sonnet 5.5 uses the same fallback rates throughout its 1,000,000-token context
 window; it does not inherit the GPT-6 long-context threshold. Opus 5.5 retains
 its Fast/priority 2x pricing. Explicit channel prices, context intervals and
 tier multipliers retain their existing precedence over model defaults.
+
+Gemini 4 Argon and Carbon use the formal fallback rates from December 1, 2026:
+`$4` input, `$20` output and `$0.20` cached input per million tokens, with
+Priority at `1.8x`. The previous promotional rates are no longer used for new
+fallback pricing. Argon Cyber Permissive keeps its independent Vertex card, and
+explicit channel prices or a request's frozen pricing snapshot still take
+precedence.
 
 ### Ultrafast channel multiplier
 

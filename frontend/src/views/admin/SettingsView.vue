@@ -166,6 +166,54 @@
 
         <!-- Tab: Gateway -->
         <div v-show="activeTab === 'gateway'" class="space-y-6">
+          <section class="card workspace-shell" aria-labelledby="gateway-ingress-timeouts-heading">
+            <div class="border-b border-[var(--surface-edge)] px-6 py-4">
+              <h2 id="gateway-ingress-timeouts-heading" class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t("admin.settings.gatewayIngressTimeouts.title") }}
+              </h2>
+              <p class="mt-1 text-sm surface-muted">
+                {{ t("admin.settings.gatewayIngressTimeouts.description") }}
+              </p>
+            </div>
+            <div class="space-y-4 p-6">
+              <div
+                v-for="(rule, index) in form.gateway_ingress_timeouts"
+                :key="index"
+                class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_auto]"
+              >
+                <label class="min-w-0">
+                  <span class="mb-1 block text-sm font-medium surface-muted">
+                    {{ t("admin.settings.gatewayIngressTimeouts.domain") }}
+                  </span>
+                  <input v-model.trim="rule.domain" class="input w-full" type="text" placeholder="a.demo.com" spellcheck="false" :disabled="saving" />
+                </label>
+                <label>
+                  <span class="mb-1 block text-sm font-medium surface-muted">
+                    {{ t("admin.settings.gatewayIngressTimeouts.seconds") }}
+                  </span>
+                  <input v-model.number="rule.timeout_seconds" class="input w-full" type="number" min="1" step="1" :disabled="saving" />
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-secondary justify-self-start"
+                  :aria-label="t('common.remove') + ' ' + (rule.domain || index + 1)"
+                  :disabled="saving"
+                  @click="form.gateway_ingress_timeouts.splice(index, 1)"
+                >
+                  <Icon name="trash" size="sm" />
+                </button>
+              </div>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                :disabled="saving"
+                @click="form.gateway_ingress_timeouts.push({ domain: '', timeout_seconds: 120 })"
+              >
+                <Icon name="plus" size="sm" class="mr-1.5" />
+                {{ t("admin.settings.gatewayIngressTimeouts.add") }}
+              </button>
+            </div>
+          </section>
           <PlatformPricingFallbackSettings
             v-model="form.pricing_fallback_models"
             :disabled="saving || loadFailed || !pricingFallbackLoaded"
@@ -9422,6 +9470,7 @@ const form = reactive<SettingsForm>({
   hide_ccs_import_button: false,
   payment_enabled: false,
   risk_control_enabled: false,
+  gateway_ingress_timeouts: [],
   client_disconnect_consecutive_ban_enabled: false,
   client_disconnect_consecutive_ban_threshold: 10,
   global_ip_access_control_enabled: false,
@@ -10673,6 +10722,8 @@ const codexEffectiveVersionLabel = computed(() => {
   });
 });
 
+let savedGatewayIngressTimeouts = "[]";
+
 async function loadSettings() {
   loading.value = true;
   loadFailed.value = false;
@@ -10686,6 +10737,7 @@ async function loadSettings() {
         (form as Record<string, unknown>)[key] = value;
       }
     }
+    savedGatewayIngressTimeouts = JSON.stringify(form.gateway_ingress_timeouts);
     pricingFallbackLoaded.value = !!settings.pricing_fallback_models
       && typeof settings.pricing_fallback_models === "object"
       && !Array.isArray(settings.pricing_fallback_models);
@@ -10979,6 +11031,11 @@ const siteBillingModeHint = computed(() =>
 async function saveSettings() {
   saving.value = true;
   try {
+    const ingressRules = form.gateway_ingress_timeouts;
+    if (ingressRules.some((rule) => !rule.domain.trim() || !Number.isSafeInteger(rule.timeout_seconds) || rule.timeout_seconds < 1)) {
+      appStore.showError(t("admin.settings.gatewayIngressTimeouts.invalid"));
+      return;
+    }
     if (!validBalanceCashbackSettings(form.balance_cashback)) {
       appStore.showError(t('balanceCashback.invalidSettings'));
       return;
@@ -11384,6 +11441,7 @@ async function saveSettings() {
       // Payment configuration
       payment_enabled: form.payment_enabled,
       risk_control_enabled: form.risk_control_enabled,
+      gateway_ingress_timeouts: JSON.stringify(ingressRules) !== savedGatewayIngressTimeouts ? ingressRules : undefined,
       client_disconnect_consecutive_ban_enabled:
         form.client_disconnect_consecutive_ban_enabled,
       client_disconnect_consecutive_ban_threshold: Math.min(
@@ -11559,6 +11617,7 @@ async function saveSettings() {
         (form as Record<string, unknown>)[key] = value;
       }
     }
+    savedGatewayIngressTimeouts = JSON.stringify(form.gateway_ingress_timeouts);
     if (updated.pricing_fallback_models) {
       form.pricing_fallback_models = { ...updated.pricing_fallback_models };
     }
