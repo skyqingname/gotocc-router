@@ -742,6 +742,9 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 		return nil, fmt.Errorf("unsupported account type: %s", account.Type)
 	}
 
+	attemptCtx, cancelAttempt := context.WithCancel(ctx)
+	defer cancelAttempt()
+
 	var resp *http.Response
 	// checkedPolicy 是循环内对当前 resp 的错误策略检查结果，未检查时为 nil。
 	var checkedPolicy *ErrorPolicyResult
@@ -750,7 +753,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 	// 签名降级重发不占用同号重试次数：每进入一个降级阶段，循环上限随之顺延一次。
 	for attempt := 1; attempt <= maxAttempts+signatureRetryStage; attempt++ {
 		checkedPolicy = nil
-		upstreamReq, idHeader, err := buildReq(ctx)
+		upstreamReq, idHeader, err := buildReq(attemptCtx)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, err
@@ -1042,11 +1045,8 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 		return nil, s.writeGeminiMappedError(c, account, resp.StatusCode, upstreamReqID, respBody)
 	}
 
-	requestID := resp.Header.Get(requestIDHeader)
-	if requestID == "" {
-		requestID = resp.Header.Get("x-goog-request-id")
-	}
-	if requestID != "" {
+	requestID := extractGeminiResponseRequestID(resp, requestIDHeader)
+	if requestID != "" && !req.Stream {
 		c.Header("x-request-id", requestID)
 	}
 
@@ -1060,6 +1060,20 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 	var forwardErr error
 	if req.Stream {
 		streamRes, err := s.handleStreamingResponse(c, resp, startTime, originalModel)
+		streamRes, err = s.finalizeGeminiCompatStreamResult(
+			ctx,
+			c,
+			account,
+			resp,
+			requestID,
+			originalModel,
+			geminiCompatProtocolMessages,
+			streamRes,
+			err,
+			func(statusCode int, body []byte) error {
+				return s.writeGeminiMappedError(c, account, statusCode, requestID, body)
+			},
+		)
 		if streamRes == nil {
 			return nil, err
 		}
@@ -2030,10 +2044,14 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 		if account != nil && account.Platform == PlatformAntigravity {
 			errMsg = sanitizeAntigravityErrorText(errMsg)
 		}
-		c.JSON(status, gin.H{
-			"type":  "error",
-			"error": gin.H{"type": errType, "message": errMsg},
-		})
+		if geminiStreamWriterCommittedSSE(c) {
+			writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", errMsg)
+		} else {
+			c.JSON(status, gin.H{
+				"type":  "error",
+				"error": gin.H{"type": errType, "message": errMsg},
+			})
+		}
 		if upstreamMsg == "" {
 			upstreamMsg = errMsg
 		}
@@ -2156,10 +2174,14 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 		errMsg = sanitizeAntigravityErrorText(errMsg)
 	}
 
-	c.JSON(statusCode, gin.H{
-		"type":  "error",
-		"error": gin.H{"type": errType, "message": errMsg},
-	})
+	if geminiStreamWriterCommittedSSE(c) {
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", statusCode, errType, "", errMsg)
+	} else {
+		c.JSON(statusCode, gin.H{
+			"type":  "error",
+			"error": gin.H{"type": errType, "message": errMsg},
+		})
+	}
 	if upstreamMsg == "" {
 		return fmt.Errorf("upstream error: %d", upstreamStatus)
 	}
@@ -2238,13 +2260,16 @@ func mapGeminiStatusToClaudeErrorType(status string) string {
 }
 
 type geminiStreamResult struct {
-	usage            *ClaudeUsage
-	firstTokenMs     *int
-	lastTokenMs      *int
-	firstOutputMs    *int
-	firstOutputKind  string
-	clientDisconnect bool
-	finished         bool
+	usage               *ClaudeUsage
+	firstTokenMs        *int
+	lastTokenMs         *int
+	firstOutputMs       *int
+	firstOutputKind     string
+	clientDisconnect    bool
+	finished            bool
+	downstreamCommitted bool
+	hasMeaningfulOutput bool
+	inbandSignal        geminiResponseSignal
 }
 
 func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context, resp *http.Response, originalModel string) (*ClaudeUsage, error) {
@@ -2276,12 +2301,6 @@ func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context,
 }
 
 func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string) (*geminiStreamResult, error) {
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
-	c.Status(http.StatusOK)
-
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {
 		return nil, errors.New("streaming not supported")
@@ -2307,14 +2326,58 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 			},
 		},
 	}
-	writeSSE(c.Writer, "message_start", messageStart)
-	flusher.Flush()
 
 	timing := requestStreamOutputTiming(c)
 	var usage ClaudeUsage
+	streamStarted := false
+	downstreamCommitted := false
+	hasMeaningfulOutput := false
+	var inbandSignal geminiResponseSignal
 	finishReason := ""
 	terminalSeen := false
 	sawToolUse := false
+	resultWithUsage := func(extraDisconnect bool) *geminiStreamResult {
+		return &geminiStreamResult{
+			usage:               &usage,
+			firstTokenMs:        timing.firstTokenMs,
+			lastTokenMs:         timing.lastTokenMs,
+			firstOutputMs:       timing.firstOutputMs,
+			firstOutputKind:     timing.firstOutputKind,
+			clientDisconnect:    streamWriter.disconnected || extraDisconnect,
+			finished:            finishReason != "",
+			downstreamCommitted: downstreamCommitted,
+			hasMeaningfulOutput: hasMeaningfulOutput,
+			inbandSignal:        inbandSignal,
+		}
+	}
+
+	commitSSEHeaders := func() {
+		if downstreamCommitted {
+			return
+		}
+		if requestID := extractGeminiResponseRequestID(resp, ""); requestID != "" {
+			c.Header("x-request-id", requestID)
+		}
+		c.Header("Content-Type", "text/event-stream")
+		c.Header("Cache-Control", "no-cache")
+		c.Header("Connection", "keep-alive")
+		c.Header("X-Accel-Buffering", "no")
+		c.Status(http.StatusOK)
+		downstreamCommitted = true
+	}
+
+	var reader *geminiCompatStreamReader
+	ensureStreamStarted := func() {
+		if streamStarted {
+			return
+		}
+		streamStarted = true
+		reader.StopPreContentWait()
+		commitSSEHeaders()
+		writeSSE(c.Writer, "message_start", messageStart)
+		flusher.Flush()
+		reader.RecordWrite()
+	}
 
 	nextBlockIndex := 0
 	openBlockIndex := -1
@@ -2327,37 +2390,53 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 	var toolBoundary geminiToolCallBoundary
 	var seenToolJSON geminiTextDelta
 
-	reader := newBoundedSSELineReader(resp.Body, s.cfg)
+	reader = newGeminiCompatStreamReader(c, resp, s.cfg, func() bool {
+		if streamWriter.disconnected {
+			return false
+		}
+		commitSSEHeaders()
+		if streamStarted {
+			writeSSE(c.Writer, "ping", map[string]any{"type": "ping"})
+		} else {
+			_, _ = io.WriteString(c.Writer, "data: {\"type\": \"ping\"}\n\n")
+		}
+		if streamWriter.disconnected {
+			return false
+		}
+		flusher.Flush()
+		return true
+	})
+	defer reader.Close()
+
 	observer := upstreamResponseModelObserverFromContext(c)
 	if observer == nil {
 		observer = beginUpstreamResponseModelObservation(c)
 	}
+	sawDataEvent := false
+	var fallback geminiSSEFallbackBody
 	for {
 		line, err := reader.ReadLineString()
 		if err != nil && !errors.Is(err, io.EOF) {
 			billableAbort := geminiStreamAbortedWithBillableOutput(c, err, &usage)
-			result := &geminiStreamResult{
-				usage:            &usage,
-				firstTokenMs:     timing.firstTokenMs,
-				lastTokenMs:      timing.lastTokenMs,
-				firstOutputMs:    timing.firstOutputMs,
-				firstOutputKind:  timing.firstOutputKind,
-				clientDisconnect: streamWriter.disconnected || billableAbort,
-				finished:         finishReason != "",
-			}
+			result := resultWithUsage(billableAbort)
 			if billableAbort {
 				return result, nil
 			}
 			return result, fmt.Errorf("stream usage incomplete: %w", err)
 		}
 
-		if !strings.HasPrefix(line, "data:") {
+		trimmedLine := strings.TrimRight(line, "\r\n")
+		if !strings.HasPrefix(trimmedLine, "data:") {
+			if !sawDataEvent {
+				fallback.AddLine(trimmedLine)
+			}
 			if errors.Is(err, io.EOF) {
 				break
 			}
 			continue
 		}
-		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		sawDataEvent = true
+		payload := strings.TrimSpace(strings.TrimPrefix(trimmedLine, "data:"))
 		if payload == "" || payload == "[DONE]" {
 			if payload == "[DONE]" {
 				terminalSeen = true
@@ -2368,15 +2447,29 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 			continue
 		}
 
-		unwrappedBytes, err := unwrapGeminiResponse([]byte(payload))
-		if err != nil {
+		unwrappedBytes, uwErr := unwrapGeminiResponse([]byte(payload))
+		if uwErr != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
 			continue
+		}
+		if sig, ok := detectGeminiResponseSignal(unwrappedBytes); ok {
+			if sig.Kind > inbandSignal.Kind {
+				inbandSignal = sig
+			}
+			if sig.Kind == geminiSignalError || sig.Kind == geminiSignalPromptBlocked {
+				return resultWithUsage(false), fmt.Errorf("gemini stream error: %s", sig.Message)
+			}
 		}
 		observer.ObserveGemini(unwrappedBytes)
 		observeGeminiImageOutputs(c, unwrappedBytes)
 
 		var geminiResp map[string]any
-		if err := json.Unmarshal(unwrappedBytes, &geminiResp); err != nil {
+		if jsonErr := json.Unmarshal(unwrappedBytes, &geminiResp); jsonErr != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
 			continue
 		}
 
@@ -2392,6 +2485,9 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 				if delta == "" {
 					continue
 				}
+				hasMeaningfulOutput = true
+				reader.MarkMeaningfulOutput()
+				ensureStreamStarted()
 				if openToolIndex >= 0 {
 					writeSSE(c.Writer, "content_block_stop", map[string]any{
 						"type":  "content_block_stop",
@@ -2436,6 +2532,7 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 					},
 				})
 				flusher.Flush()
+				reader.RecordWrite()
 				continue
 			}
 			if text, ok := part["text"].(string); ok && text != "" {
@@ -2460,6 +2557,9 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 				if delta == "" {
 					continue
 				}
+				hasMeaningfulOutput = true
+				reader.MarkMeaningfulOutput()
+				ensureStreamStarted()
 
 				if openBlockType != "text" {
 					if openBlockIndex >= 0 {
@@ -2495,10 +2595,14 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 					},
 				})
 				flusher.Flush()
+				reader.RecordWrite()
 				continue
 			}
 
 			if fc, ok := part["functionCall"].(map[string]any); ok && fc != nil {
+				hasMeaningfulOutput = true
+				reader.MarkMeaningfulOutput()
+				ensureStreamStarted()
 				name, _ := fc["name"].(string)
 				args := fc["args"]
 				hasUpstreamName := strings.TrimSpace(name) != ""
@@ -2590,10 +2694,14 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 					})
 				}
 				flusher.Flush()
+				reader.RecordWrite()
 				continue
 			}
 
 			if markdown, outputKind, ok := geminiInlineMediaMarkdown(part); ok {
+				hasMeaningfulOutput = true
+				reader.MarkMeaningfulOutput()
+				ensureStreamStarted()
 				timing.Observe(startTime, apicompat.StreamOutputObservation{
 					MeaningfulOutput: true,
 					Kind:             outputKind,
@@ -2629,6 +2737,7 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 				})
 				writeSSE(c.Writer, "content_block_stop", map[string]any{"type": "content_block_stop", "index": mediaIndex})
 				flusher.Flush()
+				reader.RecordWrite()
 				continue
 			}
 		}
@@ -2643,16 +2752,17 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 		}
 	}
 	if !terminalSeen {
-		return &geminiStreamResult{
-			usage:            &usage,
-			firstTokenMs:     timing.firstTokenMs,
-			lastTokenMs:      timing.lastTokenMs,
-			firstOutputMs:    timing.firstOutputMs,
-			firstOutputKind:  timing.firstOutputKind,
-			clientDisconnect: streamWriter.disconnected,
-			finished:         finishReason != "",
-		}, errors.New("stream usage incomplete: missing terminal event")
+		if !sawDataEvent && !fallback.Truncated() {
+			if sig, ok := detectGeminiResponseSignalInBody(fallback.Bytes()); ok && sig.Kind > inbandSignal.Kind {
+				inbandSignal = sig
+			}
+		}
+		return resultWithUsage(false), errors.New("stream usage incomplete: missing terminal event")
 	}
+	if !hasMeaningfulOutput && finishReason == "" {
+		return resultWithUsage(false), errors.New("stream usage incomplete: empty stream")
+	}
+	ensureStreamStarted()
 
 	if openBlockIndex >= 0 {
 		writeSSE(c.Writer, "content_block_stop", map[string]any{
@@ -2690,16 +2800,9 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 		"type": "message_stop",
 	})
 	flusher.Flush()
+	reader.RecordWrite()
 
-	return &geminiStreamResult{
-		usage:            &usage,
-		firstTokenMs:     timing.firstTokenMs,
-		lastTokenMs:      timing.lastTokenMs,
-		firstOutputMs:    timing.firstOutputMs,
-		firstOutputKind:  timing.firstOutputKind,
-		clientDisconnect: streamWriter.disconnected,
-		finished:         finishReason != "",
-	}, nil
+	return resultWithUsage(false), nil
 }
 
 // geminiDisconnectTrackingWriter preserves the existing drain-for-billing
@@ -2765,6 +2868,10 @@ func generateAnthropicMsgID() string {
 }
 
 func (s *GeminiMessagesCompatService) writeClaudeError(c *gin.Context, status int, errType, message string) error {
+	if geminiStreamWriterCommittedSSE(c) {
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", message)
+		return fmt.Errorf("%s", message)
+	}
 	MarkResponseCommitted(c)
 	c.JSON(status, gin.H{
 		"type":  "error",

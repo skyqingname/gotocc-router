@@ -237,10 +237,11 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				failoverClientGone(c)
 				return
 			default:
+				releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, sessionHash, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 				if fs.LastFailoverErr != nil {
 					h.handleResponsesFailoverExhausted(c, fs.LastFailoverErr, streamStarted)
 				} else {
-					h.responsesErrorResponse(c, http.StatusBadGateway, "server_error", "All available accounts exhausted")
+					h.handleResponsesFailoverExhausted(c, nil, streamStarted)
 				}
 				return
 			}
@@ -354,6 +355,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				case FailoverContinue:
 					continue
 				case FailoverExhausted:
+					releaseStickyForCommittedNoContentExhausted(c, h.gatewayService, apiKey.GroupID, sessionHash, fs.FailedAccountIDs, streamStarted, fs.LastFailoverErr)
 					h.handleResponsesFailoverExhausted(c, fs.LastFailoverErr, streamStarted)
 					return
 				case FailoverCanceled:
@@ -361,6 +363,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 					return
 				}
 			}
+			releaseStickyForCommittedNoContent(c, h.gatewayService, apiKey.GroupID, sessionHash, account.ID, err)
 			upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 			wroteFallback := false
 			if !upstreamErrorAlreadyCommunicated {
@@ -372,9 +375,6 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				zap.Bool("upstream_error_response_already_written", upstreamErrorAlreadyCommunicated),
 				zap.Error(err),
 			)
-			// The response is already committed, so the client retries; send that
-			// retry through scheduling again instead of back to this account.
-			h.gatewayService.ReleaseStickySessionAfterCommittedNoContent(context.WithoutCancel(requestCtx), apiKey.GroupID, sessionHash, account.ID, err)
 			// Preserve partial stream usage for billing below. It is explicitly
 			// marked incomplete; TPS still displays with a confidence note.
 			if result == nil {

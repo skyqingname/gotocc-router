@@ -16,7 +16,7 @@ non-semantic SSE heartbeats in each phase.
 `gateway.stream_keepalive_interval` defaults to 10 seconds; `0` disables both
 the header-wait and the post-header keepalive. Valid non-zero values are 5–30.
 
-After upstream headers arrive, OpenAI Responses can forward upstream keepalive events during first-output staging. Those bytes are counted separately from semantic output and leave safe account failover available. On the Messages conversion path, building a prelude does not send the upstream headers before the first accepted output. The header-wait timer below stops when the headers arrive.
+After upstream headers arrive, OpenAI Responses can forward upstream keepalive events during first-output staging. Those bytes are counted separately from semantic output and leave safe account failover available. On the Messages conversion path, building a prelude does not send the upstream headers before the first accepted output. Gemini compatibility streams (`/v1/messages`, `/v1/chat/completions`, `/v1/responses`) likewise stage their SSE prelude until the first meaningful output or terminal completion, keeping the header-wait heartbeat active across post-header pre-content silence so pre-content failures still fail over cleanly, then switch to post-start idle keepalives and `gateway.stream_data_interval_timeout`; if a response commits HTTP 200 without content and fails, its sticky session binding is atomically released.
 
 ## Upstream header wait
 
@@ -35,10 +35,10 @@ status code and body.
 | Anthropic `/v1/messages` | Anthropic gateway | `data: {"type": "ping"}` | `event: error` with an Anthropic error object |
 | Anthropic `/v1/messages` | OpenAI gateway | `:` comment | `event: error` with an Anthropic error object |
 | OpenAI `/v1/responses` | Anthropic or OpenAI gateway | `:` comment | `response.failed` |
-| OpenAI `/v1/chat/completions` | OpenAI gateway | `:` comment | `event: error` with `{"error": ...}` |
+| OpenAI `/v1/chat/completions` | Anthropic or OpenAI gateway | `:` comment | `event: error` with `{"error": ...}` |
 
 The Anthropic gateway also serves Gemini and Antigravity accounts through the
-same `/v1/messages` and `/v1/responses` handlers. Root aliases and
+same `/v1/messages`, `/v1/responses`, and `/v1/chat/completions` handlers. Root aliases and
 `/backend-api/codex/responses` share the Responses handler.
 
 Heartbeats are invisible to the rest of the request:
@@ -74,7 +74,5 @@ Not covered, unchanged:
 - Gemini native `/v1beta/models/*:streamGenerateContent`: its queue sends no
   heartbeat, go-genai and python-genai reject SSE comment lines, and its error
   responses have no in-stream form, so a committed 200 could not report failure.
-- `/v1/chat/completions` on Anthropic-gateway groups: after a queue heartbeat its
-  exhausted failover writes no stream error event.
 - WebSocket, non-streaming requests, images, videos, and remote compact, which
   keeps its own keepalive.
