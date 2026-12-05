@@ -187,7 +187,7 @@
     <div
       v-show="showAdvanced"
       data-testid="usage-advanced-filters"
-      class="usage-filter-advanced filter-bar--inline mt-3 border-t border-[var(--surface-edge)] pt-3"
+      class="usage-filter-advanced filter-bar mt-3 border-t border-[var(--surface-edge)] pt-3"
     >
       <!-- Request Type Filter (usage/ranking) -->
       <div v-if="mode !== 'errors'" class="filter-field">
@@ -687,7 +687,7 @@ defineExpose({ getUserSearchRevision, setUserKeyword })
 .usage-workspace-filters .usage-filter-actions { gap: 8px; }
 @media (min-width: 1024px) and (max-height: 799px) {
   .usage-workspace-filters { --filter-control-height: 32px; }
-  .usage-workspace-filters .usage-filter-layout { row-gap: 6px; }
+  .usage-workspace-filters :is(.usage-filter-layout, .usage-filter-advanced) { row-gap: 6px; }
   .usage-workspace-filters .input-label { margin-bottom: 2px; }
 }
 </style>
