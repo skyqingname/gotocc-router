@@ -79,6 +79,19 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		turnMetadata = strings.TrimSpace(c.GetHeader(openAIWSTurnMetadataHeader))
 	}
 	setOpenAIWSTurnMetadata(payload, turnMetadata)
+	if role := strippedCodexGuardianRole(c, account); role != "" && payload["client_metadata"] != nil {
+		raw, err := json.Marshal(payload["client_metadata"])
+		if err != nil {
+			return nil, fmt.Errorf("marshal Codex client metadata: %w", err)
+		}
+		if cleaned, changed := stripGuardianClientMetadata(string(raw), role); changed {
+			if cleaned == "" {
+				delete(payload, "client_metadata")
+			} else {
+				payload["client_metadata"] = json.RawMessage(cleaned)
+			}
+		}
+	}
 	previousResponseID := openAIWSPayloadString(payload, "previous_response_id")
 	previousResponseIDKind := ClassifyOpenAIPreviousResponseIDKind(previousResponseID)
 	promptCacheKey := strings.TrimSpace(clientPromptCacheKey)

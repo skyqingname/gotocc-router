@@ -439,6 +439,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 		if accountScoped {
 			normalized = accountScopedPayload
 		}
+		normalized = stripAPIKeyGuardianBodyMetadata(c, account, normalized)
 		if responsesLite {
 			litePayload, _, liteErr := normalizeOpenAIResponsesLitePayloadForAccount(normalized, account)
 			if liteErr != nil {
