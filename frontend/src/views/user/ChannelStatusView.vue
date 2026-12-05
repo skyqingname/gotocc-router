@@ -106,25 +106,23 @@ const platforms = computed(() => {
 const visibleGroups = computed(() => (snapshot.value?.groups ?? []).filter(group => !platform.value || group.platform === platform.value))
 
 const counts = computed(() => {
-  const result: Record<GroupHealth, number> = { normal: 0, degraded: 0, outage: 0, idle: 0 }
+  const result: Record<GroupHealth, number> = { normal: 0, degraded: 0, outage: 0 }
   for (const group of snapshot.value?.groups ?? []) result[group.status]++
   return result
 })
-const overall = computed<GroupHealth>(() => counts.value.outage ? 'outage' : counts.value.degraded ? 'degraded' : counts.value.normal ? 'normal' : 'idle')
+const overall = computed<GroupHealth>(() => counts.value.outage ? 'outage' : counts.value.degraded ? 'degraded' : 'normal')
 const summary = computed(() => {
   if (!snapshot.value) return t('serviceStatus.title')
   const parts = [
     counts.value.outage ? t('serviceStatus.summary.outage', { n: counts.value.outage }) : '',
     counts.value.degraded ? t('serviceStatus.summary.degraded', { n: counts.value.degraded }) : '',
   ].filter(Boolean)
-  if (parts.length) return parts.join(t('serviceStatus.summary.separator'))
-  return counts.value.normal ? t('serviceStatus.summary.allNormal') : t('serviceStatus.summary.idle', { hours: serviceStatusConfig.recent_window_hours })
+  return parts.length ? parts.join(t('serviceStatus.summary.separator')) : t('serviceStatus.summary.allNormal')
 })
 const legend = computed(() => [
   { status: 'normal', text: t('serviceStatus.legend.normal', { rate: percent(serviceStatusConfig.normal_success_rate) }) },
   { status: 'degraded', text: t('serviceStatus.legend.degraded', { low: percent(serviceStatusConfig.degraded_success_rate), high: percent(serviceStatusConfig.normal_success_rate) }) },
   { status: 'outage', text: t('serviceStatus.legend.outage', { rate: percent(serviceStatusConfig.degraded_success_rate) }) },
-  { status: 'idle', text: t('serviceStatus.legend.idle') },
 ])
 
 async function load() {
@@ -162,11 +160,11 @@ onBeforeUnmount(() => clearInterval(timer))
 .ss-hero > * { position: relative; }
 .ss-hero-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .ss-title { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 750; letter-spacing: -.015em; color: var(--surface-text); }
-.ss-summary-dot { position: relative; height: 12px; width: 12px; flex: none; border-radius: 9999px; background: var(--surface-muted); }
+.ss-summary-dot { position: relative; height: 12px; width: 12px; flex: none; border-radius: 9999px; }
 .ss-summary-dot[data-status='normal'] { background: theme('colors.emerald.500'); box-shadow: 0 0 0 5px rgb(16 185 129 / 18%); }
 .ss-summary-dot[data-status='degraded'] { background: theme('colors.amber.500'); box-shadow: 0 0 0 5px rgb(245 158 11 / 20%); }
 .ss-summary-dot[data-status='outage'] { background: theme('colors.rose.500'); box-shadow: 0 0 0 5px rgb(244 63 94 / 18%); }
-.ss-summary-dot:not([data-status='idle'])::after {
+.ss-summary-dot::after {
   content: ''; position: absolute; inset: -5px; border-radius: inherit; border: 2px solid currentColor; color: inherit; opacity: 0;
   animation: ss-ping 2.4s var(--motion-ease-fluid) infinite;
 }
@@ -185,10 +183,10 @@ onBeforeUnmount(() => clearInterval(timer))
 .ss-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--surface-text); }
 .ss-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .ss-legend-item > span { margin-left: 2px; }
-.ss-legend-item > i { height: 10px; width: 10px; border-radius: 3px; background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--surface-edge); }
-.ss-legend-item[data-status='normal'] > i { background: theme('colors.emerald.500'); box-shadow: none; }
-.ss-legend-item[data-status='degraded'] > i { background: theme('colors.amber.400'); box-shadow: none; }
-.ss-legend-item[data-status='outage'] > i { background: theme('colors.rose.500'); box-shadow: none; }
+.ss-legend-item > i { height: 10px; width: 10px; border-radius: 3px; }
+.ss-legend-item[data-status='normal'] > i { background: theme('colors.emerald.500'); }
+.ss-legend-item[data-status='degraded'] > i { background: theme('colors.amber.400'); }
+.ss-legend-item[data-status='outage'] > i { background: theme('colors.rose.500'); }
 .ss-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .ss-chip {
   display: inline-flex; height: 32px; align-items: center; gap: 6px; border-radius: 9999px; padding-inline: 12px;

@@ -317,6 +317,7 @@ html .theme-tour-popover .driver-popover-next-btn:hover {
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-layers .gc-a1 { animation: gc-lift-9 600ms cubic-bezier(0.34, 1.4, 0.64, 1); }
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-credit-card .gc-a { animation: gc-swipe 700ms ease-in-out; }
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-wallet .gc-a { animation: gc-hop 550ms ease-in-out; }
+  :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-shopping-bag .gc-a { animation: gc-hop 550ms ease-in-out; }
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-globe .gc-a { animation: gc-spin-x 600ms ease-in-out; }
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-server .gc-a0 { animation: gc-swap-down 900ms ease-in-out; }
   :is(.sidebar-link:is(:hover, :focus-visible), .header-nav-link:is(:hover, :focus-visible), .gc-search-row-active) .gc-i-server .gc-a1 { animation: gc-swap-up 900ms ease-in-out; }

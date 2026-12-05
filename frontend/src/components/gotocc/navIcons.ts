@@ -154,6 +154,15 @@ export const RechargeSubscriptionIcon = icon('wallet', [
   ]],
 ])
 
+// 小铺充值：购物袋（店面图标是推广返利的），悬停时整体轻跳一下（与钱包同一段动效）。
+export const ShopIcon = icon('shopping-bag', [
+  ['g', { class: 'gc-a' }, [
+    ['path', { d: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z' }],
+    ['path', { d: 'M3 6h18' }],
+    ['path', { d: 'M16 10a4 4 0 0 1-8 0' }],
+  ]],
+])
+
 export const GlobeIcon = icon('globe', [
   ['circle', { cx: '12', cy: '12', r: '10' }],
   ['path', { class: 'gc-a', d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' }],
