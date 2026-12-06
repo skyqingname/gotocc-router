@@ -1156,9 +1156,9 @@ function generateOpenAIFiles(baseUrl: string, apiKey: string): FileConfig[] {
 model = "${model}"
 review_model = "${model}"
 web_search = "live"
-${reasoningEffortLine}disable_response_storage = true
-${codexLocalCatalogToml.value}network_access = "enabled"
-windows_wsl_setup_acknowledged = true
+${reasoningEffortLine}${codexLocalCatalogToml.value}
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.OpenAI]
 name = "OpenAI"
@@ -1338,8 +1338,8 @@ auto_compact_threshold_percent = 80         # auto-compact at this % of context_
 [features]
 image_gen = true
 video_gen = true
-image_gen_model_override = "grok-imagine-image-quality"   # or grok-imagine-image
-image_edit_model_override = "grok-imagine-edit"
+image_gen_model_override = "grok-imagine-image-2.0"   # or grok-imagine-image
+image_edit_model_override = "grok-imagine-image-2.0"
 # Optional feature flags (defaults shown in docs):
 # telemetry = false
 # remote_fetch = true                         # set false for air-gapped / pure-gateway catalogs
@@ -1392,9 +1392,6 @@ ${codexLocalCatalogToml.value}# Optional:
 # review_model = "${model}"
 # model_reasoning_effort = "medium"
 # model_context_window = 500000
-# disable_response_storage = true
-# network_access = "enabled"
-# windows_wsl_setup_acknowledged = true
 
 [model_providers.sub2api]
 name = "Sub2API Plus Grok"
@@ -1474,7 +1471,6 @@ function generateRoutedCodexFiles(
 model_provider = "sub2api"
 model = "${model}"
 review_model = "${model}"
-disable_response_storage = true
 ${codexLocalCatalogToml.value}
 [model_providers.sub2api]
 name = "Sub2API Plus ${label}"
@@ -1509,9 +1505,9 @@ function generateOpenAIWsFiles(baseUrl: string, apiKey: string): FileConfig[] {
 model = "${model}"
 review_model = "${model}"
 web_search = "live"
-${reasoningEffortLine}disable_response_storage = true
-${codexLocalCatalogToml.value}network_access = "enabled"
-windows_wsl_setup_acknowledged = true
+${reasoningEffortLine}${codexLocalCatalogToml.value}
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.OpenAI]
 name = "OpenAI"

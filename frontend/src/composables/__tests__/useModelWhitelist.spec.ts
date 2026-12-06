@@ -15,6 +15,24 @@ import {
 } from '../useModelWhitelist'
 
 describe('useModelWhitelist', () => {
+  it('offers current Grok presets and retires the old image suggestion', () => {
+    // The setup UI recommends built-in targets while existing policies can
+    // still carry the retired alias and the gateway handles its migration.
+    const models = getModelsByPlatform('grok')
+    expect(models).toContain('grok-imagine-image-2.0')
+    expect(models).toContain('grok-imagine-video-1.5-lite')
+    expect(models).not.toContain('grok-imagine-image-quality')
+    const presets = getPresetMappingsByPlatform('grok')
+    for (const [from, to] of [
+      ['grok-latest', 'grok-4.6'],
+      ['grok-build-latest', 'grok-build-0.1'],
+      ['grok-imagine-image-2.0', 'grok-imagine-image-2.0']
+    ]) {
+      expect(presets).toContainEqual(expect.objectContaining({ from, to }))
+    }
+    expect(presets.some(preset => preset.to === 'grok-imagine-image-quality')).toBe(false)
+  })
+
   it('includes platform-specific TypeSafe and OpenCode candidates once in combined options', () => {
     const values = allModels.map(model => model.value)
     expect(new Set(values).size).toBe(values.length)
@@ -42,7 +60,7 @@ describe('useModelWhitelist', () => {
     ['kimi', ['kimi-k3', 'kimi-k2.7-code-highspeed', 'kimi-for-coding-highspeed'], ['moonshot-v1-8k', 'kimi-latest', 'kimi-k2']],
     ['zhipu', ['glm-5.4', 'glm-5.3-flashx', 'glm-5.2', 'glm-4.6v'], ['chatglm_turbo', 'cogvideo']],
     ['minimax', ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7-highspeed'], ['abab6.5-chat', 'abab5.5-chat']],
-    ['stepfun', ['step-5-preview', 'step-3.7-flash', 'step-3.5-flash-2603', 'step-3.5-flash', 'step-router-v1'], ['step-image', 'step-tts']],
+    ['stepfun', ['step-5', 'step-5-preview', 'step-3.7-flash', 'step-3.5-flash-2603', 'step-3.5-flash', 'step-router-v1'], ['step-image', 'step-tts']],
   ])('uses current official %s models in both platform and combined options', (platform, current, removed) => {
     const models = getModelsByPlatform(platform as string)
     expect(new Set(models).size).toBe(models.length)

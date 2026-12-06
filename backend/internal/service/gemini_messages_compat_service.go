@@ -1112,8 +1112,8 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 	imageInputSize := s.extractImageInputSize(body)
 	imageSize := normalizeOpenAIImageSizeTier(imageInputSize)
 	imageCount := resolveGeminiImageCount(c, originalModel, mappedModel)
-	// 客户端在收到结束分片前断开时只计已送达的图片：Claude 兼容流不向客户端转发图片。
-	if clientDisconnect && !streamFinished {
+	// 流在结束分片前中止（客户端断开、上游断流或分片超时）时只计已送达的图片：Claude 兼容流不向客户端转发图片。
+	if !streamFinished && (clientDisconnect || forwardErr != nil) {
 		imageCount = 0
 	}
 
@@ -2045,7 +2045,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 			errMsg = sanitizeAntigravityErrorText(errMsg)
 		}
 		if geminiStreamWriterCommittedSSE(c) {
-			writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", errMsg)
+			writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", errMsg, nil)
 		} else {
 			c.JSON(status, gin.H{
 				"type":  "error",
@@ -2175,7 +2175,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 	}
 
 	if geminiStreamWriterCommittedSSE(c) {
-		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", statusCode, errType, "", errMsg)
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", statusCode, errType, "", errMsg, nil)
 	} else {
 		c.JSON(statusCode, gin.H{
 			"type":  "error",
@@ -2270,6 +2270,8 @@ type geminiStreamResult struct {
 	downstreamCommitted bool
 	hasMeaningfulOutput bool
 	inbandSignal        geminiResponseSignal
+	// responsesState 是 Responses 兼容流的转换状态，失败结束帧沿用其中的响应 ID 和序号；Claude 兼容流为空。
+	responsesState *apicompat.AnthropicEventToResponsesState
 }
 
 func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context, resp *http.Response, originalModel string) (*ClaudeUsage, error) {
@@ -2869,7 +2871,7 @@ func generateAnthropicMsgID() string {
 
 func (s *GeminiMessagesCompatService) writeClaudeError(c *gin.Context, status int, errType, message string) error {
 	if geminiStreamWriterCommittedSSE(c) {
-		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", message)
+		writeGeminiCompatStreamErrorEvent(c, geminiCompatProtocolMessages, "", status, errType, "", message, nil)
 		return fmt.Errorf("%s", message)
 	}
 	MarkResponseCommitted(c)
@@ -4324,6 +4326,23 @@ func cleanToolSchema(schema any) any {
 	return cleanToolSchemaNode(schema, true)
 }
 
+// vertexSchemaFields 是 Vertex AI v1 Schema 类型的字段，其它关键字会被上游以 400 拒收
+// （如 Unknown name "propertyNames"），见 https://docs.cloud.google.com/vertex-ai/docs/reference/rest/v1/Schema
+var vertexSchemaFields = map[string]bool{
+	"type": true, "format": true, "title": true, "description": true, "nullable": true, "default": true,
+	"items": true, "minItems": true, "maxItems": true, "enum": true, "properties": true, "propertyOrdering": true,
+	"required": true, "minProperties": true, "maxProperties": true, "minimum": true, "maximum": true,
+	"minLength": true, "maxLength": true, "pattern": true, "example": true, "anyOf": true,
+	"additionalProperties": true, "ref": true, "defs": true,
+}
+
+// vertexSchemaFormats 是同一参考页按类型列出的 format 取值。
+var vertexSchemaFormats = map[string]map[string]bool{
+	"STRING":  {"email": true, "byte": true, "date": true, "date-time": true, "password": true, "enum": true},
+	"NUMBER":  {"float": true, "double": true},
+	"INTEGER": {"int32": true, "int64": true},
+}
+
 func cleanToolSchemaNode(schema any, schemaNode bool) any {
 	if schema == nil {
 		return nil
@@ -4340,6 +4359,7 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 		}
 
 		cleaned := make(map[string]any)
+		dropped := make(map[string]any)
 		for key, value := range v {
 			// 跳过不支持的字段
 			if key == "$schema" || key == "$id" || key == "$ref" ||
@@ -4349,9 +4369,22 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 				key == "deprecated" || key == "examples" {
 				continue
 			}
+			// const 在下方折算为 enum。
+			if key == "const" {
+				continue
+			}
+			if key == "oneOf" {
+				if _, hasAnyOf := v["anyOf"]; !hasAnyOf {
+					key = "anyOf"
+				}
+			}
+			if !vertexSchemaFields[key] {
+				dropped[key] = value
+				continue
+			}
 
 			switch key {
-			case "properties", "dependentSchemas":
+			case "properties", "defs":
 				if propertySchemas, ok := value.(map[string]any); ok {
 					cleanedProperties := make(map[string]any, len(propertySchemas))
 					for propertyName, propertySchema := range propertySchemas {
@@ -4361,24 +4394,9 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 				} else {
 					cleaned[key] = cleanToolSchemaNode(value, false)
 				}
-			case "items", "contains", "propertyNames", "if", "then", "else", "not", "contentSchema",
-				"additionalItems", "unevaluatedItems", "unevaluatedProperties":
+			case "items":
 				cleaned[key] = cleanToolSchemaNode(value, true)
-			case "dependencies":
-				if dependencies, ok := value.(map[string]any); ok {
-					cleanedDependencies := make(map[string]any, len(dependencies))
-					for propertyName, dependency := range dependencies {
-						if dependencySchema, ok := dependency.(map[string]any); ok {
-							cleanedDependencies[propertyName] = cleanToolSchemaNode(dependencySchema, true)
-						} else {
-							cleanedDependencies[propertyName] = cleanToolSchemaNode(dependency, false)
-						}
-					}
-					cleaned[key] = cleanedDependencies
-				} else {
-					cleaned[key] = cleanToolSchemaNode(value, false)
-				}
-			case "anyOf", "allOf", "oneOf", "prefixItems":
+			case "anyOf":
 				if schemas, ok := value.([]any); ok {
 					cleanedSchemas := make([]any, len(schemas))
 					for i, childSchema := range schemas {
@@ -4443,6 +4461,14 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 				}
 			}
 		}
+		if format, ok := cleaned["format"].(string); ok {
+			typeName, _ := cleaned["type"].(string)
+			if !vertexSchemaFormats[typeName][format] {
+				dropped["format"] = format
+				delete(cleaned, "format")
+			}
+		}
+		appendDroppedSchemaConstraints(cleaned, dropped)
 		return cleaned
 	case []any:
 		cleaned := make([]any, len(v))
@@ -4453,6 +4479,38 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 	default:
 		return v
 	}
+}
+
+// appendDroppedSchemaConstraints 把删掉的关键字以提示写进 description 末尾，模型仍能读到这些约束。
+// 按关键字排序，同一份 schema 每次得到相同的请求体。
+func appendDroppedSchemaConstraints(schema map[string]any, dropped map[string]any) {
+	keys := make([]string, 0, len(dropped))
+	for key := range dropped {
+		if !strings.HasPrefix(key, "$") {
+			keys = append(keys, key)
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	sort.Strings(keys)
+	hints := make([]string, 0, len(keys))
+	for _, key := range keys {
+		value, isString := dropped[key].(string)
+		if !isString {
+			encoded, err := json.Marshal(dropped[key])
+			if err != nil {
+				continue
+			}
+			value = string(encoded)
+		}
+		hints = append(hints, key+": "+value)
+	}
+	hint := "[Constraint: " + strings.Join(hints, ", ") + "]"
+	if description, _ := schema["description"].(string); strings.TrimSpace(description) != "" {
+		hint = description + " " + hint
+	}
+	schema["description"] = hint
 }
 
 func normalizeGeminiEnum(values []any) ([]any, bool) {

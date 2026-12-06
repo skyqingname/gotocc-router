@@ -250,6 +250,7 @@ type OpenAIWSIngressHooks struct {
 	// model before the first turn is replayed over the HTTP bridge; availability
 	// says whether the bridge carries the "no serving account" mark.
 	OnHTTPBridgeFallback func(availability bool) error
+	BridgeHistory        *ResponsesWSBridgeHistory
 	// ClientLifecycleContext is the request context before an ingress lease
 	// adds its independent cancellation signal. Downstream writes bind to it
 	// so shutdown and disconnect cancellation remain direct during lease loss.
@@ -277,6 +278,8 @@ type OpenAIWSIngressHooks struct {
 	// that must be written into the upstream response.create frame.
 	MapRequestModel func(turn int, originalModel string) (string, error)
 	AfterTurn       func(turn int, result *OpenAIForwardResult, turnErr error)
+	// TurnResponseDelivered runs on the terminal forwarding path, never on a retry.
+	TurnResponseDelivered func(turn int)
 }
 
 func (s *OpenAIGatewayService) getOpenAIWSConnPool() *openAIWSConnPool {

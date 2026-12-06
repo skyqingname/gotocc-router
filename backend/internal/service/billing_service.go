@@ -620,42 +620,35 @@ func (s *BillingService) initFallbackPricing() {
 		SupportsCacheBreakdown: false,
 	}
 
-	// Gemini 4 Argon: Google AI rates from 2026-12-01 ($4/$20/$0.20 per MTok,
-	// priority $7.20/$36/$0.36), double the promotional rates that ran through
-	// 2026-11-30. One rate covers every prompt length. Antigravity's
-	// -high/-low/-medium aliases are matched below so unavailable remote pricing
-	// never records token-bearing requests at $0.
-	s.fallbackPrices["gemini-4-argon"] = &ModelPricing{
-		InputPricePerToken:             4e-6,
-		OutputPricePerToken:            20e-6,
-		CacheReadPricePerToken:         0.2e-6,
-		InputPricePerTokenPriority:     7.2e-6,
-		OutputPricePerTokenPriority:    36e-6,
-		CacheReadPricePerTokenPriority: 0.36e-6,
-		SupportsCacheBreakdown:         false,
-	}
-
-	// Gemini 4 Carbon: Google AI rates from 2026-12-01 ($4/$20/$0.20 per MTok,
-	// priority $7.20/$36/$0.36), double the introductory rates that ran
-	// through 2026-11-30. Only implicit caching is supported (no storage fee).
-	s.fallbackPrices["gemini-4-carbon"] = &ModelPricing{
-		InputPricePerToken:             4e-6,
-		OutputPricePerToken:            20e-6,
-		CacheReadPricePerToken:         0.2e-6,
-		InputPricePerTokenPriority:     7.2e-6,
-		OutputPricePerTokenPriority:    36e-6,
-		CacheReadPricePerTokenPriority: 0.36e-6,
-		SupportsCacheBreakdown:         false,
-	}
-
-	// Gemini 4 Argon Cyber Permissive (Vertex AI pricing: $4 input / $20 output /
-	// $0.20 cached input per MTok). The Gemini 4 Argon promotion does not apply.
-	s.fallbackPrices["gemini-4-argon-cyber-permissive"] = &ModelPricing{
+	// Gemini 4 Argon (Google AI pricing: $4 input / $20 output / $0.20 cached
+	// input per MTok; Priority is 1.8x). One rate covers every prompt length.
+	// Antigravity's -high/-low/-medium aliases are matched below so unavailable
+	// remote pricing never records token-bearing requests at $0.
+	s.fallbackPrices["gemini-4-argon"] = pricingWithPriorityMultiplier(&ModelPricing{
 		InputPricePerToken:     4e-6,
 		OutputPricePerToken:    20e-6,
 		CacheReadPricePerToken: 0.2e-6,
 		SupportsCacheBreakdown: false,
-	}
+	}, 1.8)
+
+	// Gemini 4 Carbon (Google AI pricing: $4 input / $20 output / $0.20 cached
+	// input per MTok; Priority is 1.8x). One rate covers every prompt length.
+	// Only implicit caching is supported (no storage fee).
+	s.fallbackPrices["gemini-4-carbon"] = pricingWithPriorityMultiplier(&ModelPricing{
+		InputPricePerToken:     4e-6,
+		OutputPricePerToken:    20e-6,
+		CacheReadPricePerToken: 0.2e-6,
+		SupportsCacheBreakdown: false,
+	}, 1.8)
+
+	// Gemini 4 Argon Cyber Permissive (Vertex AI pricing: $4 input / $20 output /
+	// $0.20 cached input per MTok; Priority is 1.8x).
+	s.fallbackPrices["gemini-4-argon-cyber-permissive"] = pricingWithPriorityMultiplier(&ModelPricing{
+		InputPricePerToken:     4e-6,
+		OutputPricePerToken:    20e-6,
+		CacheReadPricePerToken: 0.2e-6,
+		SupportsCacheBreakdown: false,
+	}, 1.8)
 
 	// Gemini 4 Hydrogen (Google AI pricing: $1.50 input / $7.50 output /
 	// $0.075 cached input per MTok; Priority is 1.8x). One rate covers every
@@ -1111,12 +1104,13 @@ func (s *BillingService) initFallbackPricing() {
 	}
 
 	// ---- StepFun ----
-	// Official international USD / 1M tokens, reviewed 2026-10-08:
+	// Official international USD / 1M tokens, reviewed 2026-12-01:
 	// https://platform.stepfun.ai/docs/en/guides/pricing/details
 	// Cache misses include creation at the ordinary input rate. The router has
 	// variable underlying engines and no fixed rate; never give it a family price.
 	for model, rates := range map[string][3]float64{
-		"step-5-preview":       {1, .05, 2.70},
+		"step-5":               {1, .10, 2.70},
+		"step-5-preview":       {1, .10, 2.70},
 		"step-3.7-flash":       {.20, .04, 1.15},
 		"step-3.5-flash":       {.10, .02, .30},
 		"step-3.5-flash-2603":  {.10, .02, .30},
@@ -1396,7 +1390,7 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	if normalizeGeminiThinkingTierAlias(lastSegment(strings.TrimSpace(modelLower))) == "gemini-4-carbon" {
 		return s.fallbackPrices["gemini-4-carbon"]
 	}
-	// Cyber 变体不享受 Gemini 4 Argon 的优惠价，必须先于 "gemini-4-argon" 判。
+	// Cyber 变体按独立条目匹配，须先于 "gemini-4-argon" 判断。
 	if strings.Contains(modelLower, "gemini-4-argon-cyber") {
 		return s.fallbackPrices["gemini-4-argon-cyber-permissive"]
 	}
@@ -2671,17 +2665,20 @@ const (
 
 	defaultGrokImagineImagePrice1K        = 0.02
 	defaultGrokImagineImagePrice2K        = 0.02
-	defaultGrokImagineImageQualityPrice1K = 0.05
-	defaultGrokImagineImageQualityPrice2K = 0.07
-	defaultGrokImagineImage20Price1K      = 0.06 // default quality is Medium
+	defaultGrokImagineImageQualityPrice1K = 0.04 // retired slug resolves to Image 2.0 low
+	defaultGrokImagineImageQualityPrice2K = 0.06
+	defaultGrokImagineImage20Price1K      = 0.06 // Medium reference price
 	defaultGrokImagineImage20Price2K      = 0.08
 
 	// 视频默认价为 xAI 官方**每秒**输出价格（USD/s），总价 = 每秒价 × 时长（秒）。
-	defaultGrokImagineVideoPrice480P    = 0.05
-	defaultGrokImagineVideoPrice720P    = 0.07
-	defaultGrokImagineVideo15Price480P  = 0.08
-	defaultGrokImagineVideo15Price720P  = 0.14
-	defaultGrokImagineVideo15Price1080P = 0.25
+	defaultGrokImagineVideoPrice480P        = 0.05
+	defaultGrokImagineVideoPrice720P        = 0.07
+	defaultGrokImagineVideo15Price480P      = 0.08
+	defaultGrokImagineVideo15Price720P      = 0.14
+	defaultGrokImagineVideo15Price1080P     = 0.25
+	defaultGrokImagineVideo15LitePrice480P  = 0.02
+	defaultGrokImagineVideo15LitePrice720P  = 0.03
+	defaultGrokImagineVideo15LitePrice1080P = 0.14
 
 	// Codex alpha/search 网页搜索单次默认价：OpenAI 官方 web search 定价 $10/1000 次。
 	defaultWebSearchPricePerCall = 0.01
@@ -3009,7 +3006,7 @@ func getDefaultGrokImagineImagePrice(model string, imageSize string) (float64, b
 			defaultGrokImagineImage20Price1K,
 			defaultGrokImagineImage20Price2K,
 		), true
-	case "grok-imagine-image-quality":
+	case "grok-imagine-image-quality", "grok-imagine-image-pro":
 		return getGrokImagineImageTierPrice(
 			imageSize,
 			defaultGrokImagineImageQualityPrice1K,
@@ -3038,8 +3035,17 @@ func getGrokImagineImageTierPrice(imageSize string, price1K float64, price2K flo
 }
 
 func getDefaultGrokImagineVideoPrice(model string, resolution string) (float64, bool) {
-	model = strings.ToLower(strings.TrimSpace(model))
+	model = strings.ToLower(xai.StripGrokProviderPrefix(model))
 	switch {
+	case model == xai.DefaultImagineVideo15LiteModel:
+		switch NormalizeVideoBillingResolutionOrDefault(resolution) {
+		case VideoBillingResolution720P:
+			return defaultGrokImagineVideo15LitePrice720P, true
+		case VideoBillingResolution1080P:
+			return defaultGrokImagineVideo15LitePrice1080P, true
+		default:
+			return defaultGrokImagineVideo15LitePrice480P, true
+		}
 	case strings.HasPrefix(model, "grok-imagine-video-1.5"):
 		switch NormalizeVideoBillingResolutionOrDefault(resolution) {
 		case VideoBillingResolution480P:

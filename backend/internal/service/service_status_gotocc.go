@@ -12,7 +12,8 @@ import (
 )
 
 // 服务状态：只看真实用户请求的结果，不主动探测。每个分组一张卡：最近 RecentWindowHours 小时内
-// 最近 N 次请求的成功率定当前状态（这段时间没有请求就是「暂无请求」），近 24 小时每小时一格。
+// 最近 N 次请求的成功率定当前状态，近 24 小时每小时一格。没有请求就没有报错，按「正常」显示；
+// 有平台或上游失败、成功率掉到阈值以下才变成「波动」「异常」。
 // 成功是请求最终正常完成（中途换号后成功也算）；失败是平台或上游原因（上游报错、超时、没有可用
 // 账号等）；用户自己的原因（参数、鉴权、余额、内容审核、客户端断开）既不算失败也不计入请求。
 // 阈值、窗口、条数、缓存时长和查询超时来自根目录 service-status.json
@@ -33,7 +34,6 @@ const (
 	ServiceStatusNormal   = "normal"
 	ServiceStatusDegraded = "degraded"
 	ServiceStatusOutage   = "outage"
-	ServiceStatusIdle     = "idle"
 )
 
 // ServiceStatusCounts 是一个分组一个时间格里的请求数。
@@ -119,8 +119,9 @@ func NewServiceStatusService(repo ServiceStatusRepository, apiKeys *APIKeyServic
 }
 
 func serviceStatusOf(counts ServiceStatusCounts) string {
+	// 没有请求就没有报错：正常。
 	if counts.Total == 0 {
-		return ServiceStatusIdle
+		return ServiceStatusNormal
 	}
 	rate := float64(counts.Success) / float64(counts.Total)
 	switch {

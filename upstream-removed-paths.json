@@ -87,5 +87,7 @@
   "frontend/src/views/user/__tests__/ChannelStatusV1View.refresh.spec.ts",
   "frontend/src/views/user/__tests__/ChannelStatusV2View.matrix.spec.ts",
   "frontend/src/views/user/__tests__/ChannelStatusV3View.spec.ts",
-  "frontend/src/views/user/__tests__/ChannelStatusView.mode.spec.ts"
+  "frontend/src/views/user/__tests__/ChannelStatusView.mode.spec.ts",
+  "frontend/src/components/charts/DistributionBreakdownCard.vue",
+  "frontend/src/styles/distribution.css"
 ]

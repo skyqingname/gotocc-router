@@ -1,5 +1,11 @@
 # Security Audit Content Coverage
 
+The [gateway ingress domain deadline](GATEWAY_INGRESS_TIMEOUTS.md) starts at
+HTTP ingress or when a Responses WebSocket turn starts. The deadline only
+controls request lifetime. Every accepted request and turn crosses canonical
+extraction and both applicable audit engines before any provider write,
+scheduling, billing or capacity acquisition.
+
 [Aggregate API keys](AGGREGATE_API_KEYS.md) resolve an authorized ordinary
 pay-as-you-go group using read-only grants, model and native capability metadata.
 The original body is restored before the unchanged canonical audit entrypoint;
@@ -11,6 +17,16 @@ extraction preserve the existing pass-through contract. Explicit group hints
 for resources and continuations cannot grant access outside the current scope
 or replace existing resource/key/account ownership checks. HTTP and every WS
 turn retain the existing canonical extraction and trusted outbound identity.
+
+The v0.2.27 import generalizes Codex agent-context normalization in
+`backend/internal/openaiwire`: `browser_tabs` and future `agent` namespace
+`function_call_output` items without a `call_id` become untrusted user text before
+both audit engines run. Client-supplied names are restricted to Codex's tag shape
+or replaced with a generic tag; paired calls, other namespaces and invalid known
+context retain their existing validation. Nested Responses envelopes use the same
+normalizer. The upstream content-moderation excluded-account deferral is not
+imported: configuring exclusions never moves audit after account selection, and
+no request bypasses the pre-side-effect boundary documented above.
 
 
 Administrator [read-only user assistance](USER_SUPPORT_VIEW.md) exposes explicitly registered panel GET reads, including existing image history, downloads and model catalogs. Model catalogs reuse the existing discovery handlers and trusted outbound identity contract. It does not expose inference, image submission, provider probes or other gateway write paths. The real administrator remains the management-audit actor, while the separately validated target scopes reads. No inference extraction, moderation ordering or outbound identity behavior changes in this flow.
@@ -226,11 +242,14 @@ from a complete turn may seed that replay. A new WS turn still enters both audit
 engines before selection, billing, concurrency or provider writes. Unknown valid
 structures and recognized sibling content retain the shared extraction policy.
 
-The automatic hosted `image_generation` bridge is limited to OpenAI platform
-accounts. Native Responses suppliers do not receive this OpenAI-only injected
-tool. This decision is made after ingress audit and account selection and does
-not select another extraction contract. User-supplied tools and extractable
-sibling text retain the shared Content Moderation/Prompt Audit semantics.
+The automatic hosted `image_generation` bridge is limited to eligible OpenAI
+accounts after ingress audit and account selection. An account's image routing
+opt-out suppresses the bridge. Images endpoints and explicit hosted tools in
+Responses `tools` and Responses Lite `additional_tools` use the account image
+eligibility check after the shared audit and before admission. A passive
+`image_gen` tool declaration still permits ordinary text. Both engines audit
+the original recognized content and retain the same handling of user-supplied
+tools and extractable siblings in each mode.
 Deleting a group removes only its ID from Content Moderation scope in the same
 transaction; concurrent configuration writes lock live groups before settings.
 This configuration maintenance does not change either engine's ingress ordering,
@@ -477,6 +496,9 @@ outbound composition. Administrator-configured request-instruction plugins add
 their text at the outbound boundary, including per-question System One
 instructions and Responses WebSocket `response.create` turns. The audit
 continues to evaluate the original client-supplied fields.
+Grok image generation and editing treat model, quality and resolution as
+routing or generation parameters. The request prompt still enters both engines
+before the account is selected and before any Image 2.0 outbound model rewrite.
 
 For unknown protocol labels, the fallback recognizes Chat-shaped `messages`,
 Responses-shaped `input` or `instructions`, Gemini-shaped content, Alpha
@@ -917,9 +939,11 @@ neither operation changes the gateway extraction or audit ordering contract.
 
 StepFun response usage accepts the official flat `usage.cached_tokens` field
 and retains it through both response bridges. Client model catalogs also expose
-synced StepFun IDs and capabilities. These response/catalog changes introduce no
-new inference input fields or audit exemptions; both account types still use the
-same canonical extraction and pre-selection audit boundary above.
+synced StepFun IDs, positive output limits and capabilities. The Step 5 transport
+alignment changes only the final Chat Completions output-budget field to
+`max_tokens`; it adds no ingress endpoint, inference input field, audit exemption
+or side effect. Both account types still use the same canonical extraction and
+pre-selection audit boundary above.
 
 ### Error-record attribution
 

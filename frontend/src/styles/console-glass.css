@@ -389,12 +389,12 @@
 /* 数字统一等宽，金额与计数对齐不跳动。 */
 .gc-num { font-variant-numeric: tabular-nums; }
 
-/* 解码文字：等宽字，未落定的字符用品牌色。 */
+/* 解码文字：等宽字，未落定的字符用品牌色；line-break: anywhere 确保 Safari/WebKit 对连续掩码圆点也正常折行。 */
 .gc-decode {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  word-break: break-all;
+  line-break: anywhere;
 }
 .gc-decode-live { color: theme('colors.primary.500'); }
 .dark .gc-decode-live { color: theme('colors.primary.300'); }

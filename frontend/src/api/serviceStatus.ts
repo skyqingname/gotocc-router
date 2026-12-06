@@ -2,7 +2,8 @@
 import { apiClient } from './client'
 import type { GroupPlatform } from '@/types'
 
-export type GroupHealth = 'normal' | 'degraded' | 'outage' | 'idle'
+/** 没有请求的分组和时段也是 normal：没有报错就是正常。 */
+export type GroupHealth = 'normal' | 'degraded' | 'outage'
 
 export interface StatusCounts {
   total: number

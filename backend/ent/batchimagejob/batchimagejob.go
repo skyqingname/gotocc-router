@@ -67,6 +67,8 @@ const (
 	FieldAllowanceReserved = "allowance_reserved"
 	// FieldBillingRateSnapshot holds the string denoting the billing_rate_snapshot field in the database.
 	FieldBillingRateSnapshot = "billing_rate_snapshot"
+	// FieldInboundDomain holds the string denoting the inbound_domain field in the database.
+	FieldInboundDomain = "inbound_domain"
 	// FieldCurrency holds the string denoting the currency field in the database.
 	FieldCurrency = "currency"
 	// FieldHoldID holds the string denoting the hold_id field in the database.
@@ -141,6 +143,7 @@ var Columns = []string{
 	FieldActualCost,
 	FieldAllowanceReserved,
 	FieldBillingRateSnapshot,
+	FieldInboundDomain,
 	FieldCurrency,
 	FieldHoldID,
 	FieldIdempotencyKey,
@@ -212,6 +215,8 @@ var (
 	DefaultAllowanceReserved bool
 	// DefaultBillingRateSnapshot holds the default value on creation for the "billing_rate_snapshot" field.
 	DefaultBillingRateSnapshot map[string]interface{}
+	// InboundDomainValidator is a validator for the "inbound_domain" field. It is called by the builders before save.
+	InboundDomainValidator func(string) error
 	// DefaultCurrency holds the default value on creation for the "currency" field.
 	DefaultCurrency string
 	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
@@ -369,6 +374,11 @@ func ByActualCost(opts ...sql.OrderTermOption) OrderOption {
 // ByAllowanceReserved orders the results by the allowance_reserved field.
 func ByAllowanceReserved(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAllowanceReserved, opts...).ToFunc()
+}
+
+// ByInboundDomain orders the results by the inbound_domain field.
+func ByInboundDomain(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInboundDomain, opts...).ToFunc()
 }
 
 // ByCurrency orders the results by the currency field.

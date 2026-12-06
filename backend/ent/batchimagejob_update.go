@@ -519,6 +519,26 @@ func (_u *BatchImageJobUpdate) SetBillingRateSnapshot(v map[string]interface{}) 
 	return _u
 }
 
+// SetInboundDomain sets the "inbound_domain" field.
+func (_u *BatchImageJobUpdate) SetInboundDomain(v string) *BatchImageJobUpdate {
+	_u.mutation.SetInboundDomain(v)
+	return _u
+}
+
+// SetNillableInboundDomain sets the "inbound_domain" field if the given value is not nil.
+func (_u *BatchImageJobUpdate) SetNillableInboundDomain(v *string) *BatchImageJobUpdate {
+	if v != nil {
+		_u.SetInboundDomain(*v)
+	}
+	return _u
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (_u *BatchImageJobUpdate) ClearInboundDomain() *BatchImageJobUpdate {
+	_u.mutation.ClearInboundDomain()
+	return _u
+}
+
 // SetCurrency sets the "currency" field.
 func (_u *BatchImageJobUpdate) SetCurrency(v string) *BatchImageJobUpdate {
 	_u.mutation.SetCurrency(v)
@@ -969,6 +989,11 @@ func (_u *BatchImageJobUpdate) check() error {
 			return &ValidationError{Name: "gcs_output_uri", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.gcs_output_uri": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.InboundDomain(); ok {
+		if err := batchimagejob.InboundDomainValidator(v); err != nil {
+			return &ValidationError{Name: "inbound_domain", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.inbound_domain": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Currency(); ok {
 		if err := batchimagejob.CurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.currency": %w`, err)}
@@ -1163,6 +1188,12 @@ func (_u *BatchImageJobUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.BillingRateSnapshot(); ok {
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.InboundDomain(); ok {
+		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
+	}
+	if _u.mutation.InboundDomainCleared() {
+		_spec.ClearField(batchimagejob.FieldInboundDomain, field.TypeString)
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(batchimagejob.FieldCurrency, field.TypeString, value)
@@ -1782,6 +1813,26 @@ func (_u *BatchImageJobUpdateOne) SetBillingRateSnapshot(v map[string]interface{
 	return _u
 }
 
+// SetInboundDomain sets the "inbound_domain" field.
+func (_u *BatchImageJobUpdateOne) SetInboundDomain(v string) *BatchImageJobUpdateOne {
+	_u.mutation.SetInboundDomain(v)
+	return _u
+}
+
+// SetNillableInboundDomain sets the "inbound_domain" field if the given value is not nil.
+func (_u *BatchImageJobUpdateOne) SetNillableInboundDomain(v *string) *BatchImageJobUpdateOne {
+	if v != nil {
+		_u.SetInboundDomain(*v)
+	}
+	return _u
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (_u *BatchImageJobUpdateOne) ClearInboundDomain() *BatchImageJobUpdateOne {
+	_u.mutation.ClearInboundDomain()
+	return _u
+}
+
 // SetCurrency sets the "currency" field.
 func (_u *BatchImageJobUpdateOne) SetCurrency(v string) *BatchImageJobUpdateOne {
 	_u.mutation.SetCurrency(v)
@@ -2245,6 +2296,11 @@ func (_u *BatchImageJobUpdateOne) check() error {
 			return &ValidationError{Name: "gcs_output_uri", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.gcs_output_uri": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.InboundDomain(); ok {
+		if err := batchimagejob.InboundDomainValidator(v); err != nil {
+			return &ValidationError{Name: "inbound_domain", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.inbound_domain": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Currency(); ok {
 		if err := batchimagejob.CurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.currency": %w`, err)}
@@ -2456,6 +2512,12 @@ func (_u *BatchImageJobUpdateOne) sqlSave(ctx context.Context) (_node *BatchImag
 	}
 	if value, ok := _u.mutation.BillingRateSnapshot(); ok {
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.InboundDomain(); ok {
+		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
+	}
+	if _u.mutation.InboundDomainCleared() {
+		_spec.ClearField(batchimagejob.FieldInboundDomain, field.TypeString)
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(batchimagejob.FieldCurrency, field.TypeString, value)

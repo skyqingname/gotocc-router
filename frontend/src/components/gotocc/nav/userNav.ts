@@ -1,8 +1,8 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  CalendarCheckIcon, CanvasIcon, ChartIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
-  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, UserIcon, UsersIcon,
+  CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon, OrderIcon,
+  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, ShopIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useResellerCustomer } from '@/composables/useResellerCustomer'
@@ -33,8 +33,6 @@ export interface UserNavEntry {
   when?: () => boolean
   /** 侧栏里只展开不跳转的分组。 */
   children?: UserNavEntry[]
-  /** 页内选项卡，⌘K 里各占一条。 */
-  tabs?: UserNavEntry[]
 }
 
 export interface UserNavSection {
@@ -89,19 +87,20 @@ export function useUserNav() {
         entries: [
           // 站长客户的额度在「我的额度」，平台充值页对他隐藏。
           page({ key: 'credits', path: '/credits', titleKey: 'nav.customerCredits', icon: GiftIcon, tip: t('consoleTips.nav.credits'), hideInSimpleMode: true, when: () => resellerCustomer.isCustomer.value }),
+          // 充值与订阅：和推广返利一样是展开的分组，子项是充值与订阅页的各个选项卡（地址带 ?tab=），小铺充值排第一；
+          // 哪些选项卡存在见 router/walletRedirect.ts，兑换始终有。
           page({
             key: 'wallet',
             path: '/wallet',
             titleKey: 'nav.wallet',
             icon: RechargeSubscriptionIcon,
             tip: t('consoleTips.nav.wallet'),
-            hideInSimpleMode: true,
-            tabs: [
-              page({ key: 'wallet-shop', path: '/wallet?tab=shop', titleKey: 'walletCenter.tabs.shop', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.shop'), when: walletTab('shop') }),
-              page({ key: 'wallet-recharge', path: '/wallet?tab=recharge', titleKey: 'nav.recharge', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.recharge'), when: walletTab('recharge') }),
-              page({ key: 'wallet-subscription', path: '/wallet?tab=subscription', titleKey: 'nav.mySubscriptions', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.subscription'), when: walletTab('subscription') }),
-              page({ key: 'wallet-orders', path: '/wallet?tab=orders', titleKey: 'nav.myOrders', icon: RechargeSubscriptionIcon, tip: t('walletCenter.tips.orders'), when: walletTab('orders') }),
-              page({ key: 'wallet-redeem', path: '/wallet?tab=redeem', titleKey: 'nav.redeem', icon: GiftIcon, tip: t('walletCenter.tips.redeem') }),
+            children: [
+              page({ key: 'wallet-shop', path: '/wallet?tab=shop', titleKey: 'walletCenter.tabs.shop', icon: ShopIcon, tip: t('walletCenter.tips.shop'), hideInSimpleMode: true, when: walletTab('shop') }),
+              page({ key: 'wallet-recharge', path: '/wallet?tab=recharge', titleKey: 'nav.recharge', icon: CreditCardIcon, tip: t('walletCenter.tips.recharge'), hideInSimpleMode: true, when: walletTab('recharge') }),
+              page({ key: 'wallet-subscription', path: '/wallet?tab=subscription', titleKey: 'nav.mySubscriptions', icon: TicketIcon, tip: t('walletCenter.tips.subscription'), hideInSimpleMode: true, when: walletTab('subscription') }),
+              page({ key: 'wallet-orders', path: '/wallet?tab=orders', titleKey: 'nav.myOrders', icon: OrderIcon, tip: t('walletCenter.tips.orders'), hideInSimpleMode: true, when: walletTab('orders') }),
+              page({ key: 'wallet-redeem', path: '/wallet?tab=redeem', titleKey: 'nav.redeem', icon: GiftIcon, tip: t('walletCenter.tips.redeem'), hideInSimpleMode: true }),
             ],
           }),
           // 推广返利：站长中心（有站长资格才有）和代理返利（开着邀请返利才有）两页，都不可见时整组不显示。
@@ -148,7 +147,7 @@ export function useUserNav() {
   // 条件不满足的入口连同子项一起去掉；分组没有可见的子项时整组去掉。
   function filter(entries: UserNavEntry[]): UserNavEntry[] {
     return entries.flatMap((entry): UserNavEntry[] => {
-      if (!entry.children) return visible(entry) ? [{ ...entry, tabs: entry.tabs?.filter(visible) }] : []
+      if (!entry.children) return visible(entry) ? [entry] : []
       const children = filter(entry.children)
       return children.length && (!entry.when || entry.when()) ? [{ ...entry, children }] : []
     })
@@ -158,12 +157,12 @@ export function useUserNav() {
     .map(section => ({ ...section, entries: filter(section.entries) }))
     .filter(section => section.entries.length > 0))
 
-  // 展开分组后的全部可见页面，按 key 查。
+  // 全部可见的入口，按 key 查：分组本身和它的子项都在里面（分组带 children）。
   const visibleEntries = computed(() => {
     const map = new Map<string, UserNavEntry>()
     const add = (entry: UserNavEntry) => {
-      if (entry.children) entry.children.forEach(add)
-      else map.set(entry.key, entry)
+      map.set(entry.key, entry)
+      entry.children?.forEach(add)
     }
     visibleSections.value.forEach(section => section.entries.forEach(add))
     return map

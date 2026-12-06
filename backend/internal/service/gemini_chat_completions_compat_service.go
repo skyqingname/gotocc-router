@@ -338,8 +338,8 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 	if isImageGenerationModel(originalModel) {
 		imageCount = 1
 	}
-	// 客户端在收到结束分片前断开时只计已送达的图片：Chat 流不向客户端转发图片。
-	if clientDisconnect && !streamFinished {
+	// 流在结束分片前中止（客户端断开、上游断流或分片超时）时只计已送达的图片：Chat 流不向客户端转发图片。
+	if !streamFinished && (clientDisconnect || forwardErr != nil) {
 		imageCount = 0
 	}
 
@@ -608,6 +608,7 @@ func (s *GeminiMessagesCompatService) handleOpenAICompatStreamingResponseFromGem
 			downstreamCommitted: downstreamCommitted,
 			hasMeaningfulOutput: hasMeaningfulOutput,
 			inbandSignal:        inbandSignal,
+			responsesState:      anthState,
 		}
 	}
 
@@ -1174,7 +1175,7 @@ func (s *GeminiMessagesCompatService) writeGeminiChatCompletionsMappedError(
 func (s *GeminiMessagesCompatService) writeChatCompletionsError(c *gin.Context, status int, errType, message string) error {
 	if geminiStreamWriterCommittedSSE(c) {
 		protocol := geminiInboundCompatProtocol(c, geminiCompatProtocolChatCompletions)
-		writeGeminiCompatStreamErrorEvent(c, protocol, "", status, errType, "", message)
+		writeGeminiCompatStreamErrorEvent(c, protocol, "", status, errType, "", message, nil)
 		return fmt.Errorf("%s", message)
 	}
 	c.JSON(status, gin.H{

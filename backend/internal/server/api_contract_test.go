@@ -677,6 +677,9 @@ func TestAPIContracts(t *testing.T) {
 			}`,
 		},
 		{
+			// Stored ingress deadline rules are exposed in admin settings. The
+			// unconfigured case below returns an empty list. Invalid rules are
+			// rejected by the update contract; GET is read-only in both cases.
 			name: "GET /api/v1/admin/settings",
 			setup: func(t *testing.T, deps *contractDeps) {
 				t.Helper()
@@ -731,6 +734,8 @@ func TestAPIContracts(t *testing.T) {
 					service.SettingKeyDefaultBalance:       "1.25",
 					service.SettingKeyTableDefaultPageSize: "20",
 					service.SettingKeyTablePageSizeOptions: "[10,20,50,100]",
+
+					service.SettingKeyGatewayIngressTimeouts: `[{"domain":"a.demo.com","timeout_seconds":120}]`,
 
 					service.SettingKeyOpsMonitoringEnabled:                               "false",
 					service.SettingKeyOpsRealtimeMonitoringEnabled:                       "true",
@@ -864,6 +869,7 @@ func TestAPIContracts(t *testing.T) {
 						"api_key_acl_trust_forwarded_ip": false,
 						"async_image_user_images_per_minute": 0,
 					"forwarded_client_ip_headers": [],
+					"gateway_ingress_timeouts": [{"domain":"a.demo.com","timeout_seconds":120}],
 					"contact_info": "support",
 					"doc_url": "https://docs.example.com",
 					"auth_source_default_email_balance": 0,
@@ -929,7 +935,7 @@ func TestAPIContracts(t *testing.T) {
 						"zhipu": "glm-5.3",
 						"deepseek": "deepseek-v4.1-flash",
 						"minimax": "minimax-m3",
-						"stepfun": "step-5-preview",
+						"stepfun": "step-5",
 						"opencode_go": "glm-5.3",
 						"typesafe": "jev-latest",
 						"command_code": "deepseek-v4.1-flash",
@@ -1261,6 +1267,7 @@ func TestAPIContracts(t *testing.T) {
 					"api_key_acl_trust_forwarded_ip": false,
 					"async_image_user_images_per_minute": 0,
 					"forwarded_client_ip_headers": [],
+					"gateway_ingress_timeouts": [],
 					"contact_info": "",
 					"doc_url": "",
 					"home_content": "",
@@ -1301,7 +1308,7 @@ func TestAPIContracts(t *testing.T) {
 						"zhipu": "glm-5.3",
 						"deepseek": "deepseek-v4.1-flash",
 						"minimax": "minimax-m3",
-						"stepfun": "step-5-preview",
+						"stepfun": "step-5",
 						"opencode_go": "glm-5.3",
 						"typesafe": "jev-latest",
 						"command_code": "deepseek-v4.1-flash",
