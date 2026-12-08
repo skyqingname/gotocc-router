@@ -730,6 +730,9 @@ func providerFilesAccountCandidateAllowed(ctx context.Context, account *Account)
 // JSON escapes have identical ownership semantics. Text and unknown fields do
 // not acquire Files semantics merely by mentioning its namespace.
 func ProviderFileReferencesPresent(body []byte) bool {
+	if !rawJSONMaySpell(body, ProviderFileIDPrefix) {
+		return false
+	}
 	var root map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
