@@ -726,7 +726,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 	if err != nil {
 		return nil, err
 	}
-	req = req.WithContext(WithHTTPUpstreamProfile(req.Context(), HTTPUpstreamProfileOpenAI))
+	req = req.WithContext(WithHTTPUpstreamProfile(req.Context(), openAIUpstreamProfile(account)))
 
 	// 透传客户端请求头（安全白名单）。
 	allowTimeoutHeaders := s.isOpenAIPassthroughTimeoutHeadersAllowed()
@@ -1976,6 +1976,7 @@ func (s *OpenAIGatewayService) recordOpenAIStreamUpstreamError(
 	}
 	if c != nil {
 		setOpsUpstreamError(c, statusCode, message, detail)
+		noteOpenAISessionAccountFailure(c, statusCode)
 		event := OpsUpstreamErrorEvent{
 			ProxyID:            opsUpstreamProxyID(account),
 			ProxyName:          opsUpstreamProxyName(account),

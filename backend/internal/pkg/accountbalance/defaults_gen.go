@@ -6,6 +6,8 @@ const QuotaSnapshotMaxAgeSeconds = 300
 const TakeoverHeaderWaitSeconds = 20
 const TakeoverUpstreamIdleSeconds = 60
 const TakeoverTotalWaitSeconds = 180
+const SessionFailedAccountAvoidSeconds = 300
+const OpenAIRelayUpstreamHTTP1 = true
 
 const OpenAIUpstreamUnavailableCooldownSeconds = 30
 const OpenAIWSUnavailableFallbackCooldownSeconds = 30
