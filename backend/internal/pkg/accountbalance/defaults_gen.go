@@ -8,6 +8,7 @@ const TakeoverUpstreamIdleSeconds = 60
 const TakeoverTotalWaitSeconds = 180
 const SessionFailedAccountAvoidSeconds = 300
 const OpenAIRelayUpstreamHTTP1 = true
+const OpenAIRelayRequestZstdMinBytes = 65536
 
 const OpenAIUpstreamUnavailableCooldownSeconds = 30
 const OpenAIWSUnavailableFallbackCooldownSeconds = 30
@@ -19,4 +20,9 @@ var OpenAIRelayIncompatible400Keywords = [...]string{
 
 var OpenAIUpstreamUnavailableHTTPKeywords = [...]string{
 	"no available account",
+}
+
+var OpenAIRelayRequestZstdURLs = [...]string{
+	"https://us-direct-api.sourcesdata.com/v1/responses",
+	"https://us-direct-api.sourcesdata.com/v1/chat/completions",
 }

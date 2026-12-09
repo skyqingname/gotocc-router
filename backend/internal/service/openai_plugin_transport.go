@@ -91,6 +91,9 @@ func (s *OpenAIGatewayService) doOpenAIPreparedTransport(request *http.Request, 
 			return response, err
 		}
 	}
+	if err := compressOpenAIRelayRequest(request); err != nil { // GoToCC: listed relay endpoints receive a zstd body.
+		return nil, err
+	}
 	// Credentials and routing belong to the owner; resource accounting retains
 	// the logically selected account, including a shadow's own concurrency.
 	return s.httpUpstream.Do(request, ownerProxyURL, selected.ID, selected.Concurrency)

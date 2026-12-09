@@ -21,10 +21,13 @@ target.write_text(
     f'const TakeoverUpstreamIdleSeconds = {config["takeover_upstream_idle_seconds"]}\n'
     f'const TakeoverTotalWaitSeconds = {config["takeover_total_wait_seconds"]}\n'
     f'const SessionFailedAccountAvoidSeconds = {config["session_failed_account_avoid_seconds"]}\n'
-    f'const OpenAIRelayUpstreamHTTP1 = {json.dumps(config["openai_relay_upstream_http1"])}\n\n'
+    f'const OpenAIRelayUpstreamHTTP1 = {json.dumps(config["openai_relay_upstream_http1"])}\n'
+    f'const OpenAIRelayRequestZstdMinBytes = {config["openai_relay_request_zstd_min_bytes"]}\n\n'
     f'const OpenAIUpstreamUnavailableCooldownSeconds = {config["openai_upstream_unavailable_cooldown_seconds"]}\n'
     f'const OpenAIWSUnavailableFallbackCooldownSeconds = {config["openai_ws_unavailable_fallback_cooldown_seconds"]}\n\n'
     + string_array('OpenAIRelayIncompatible400Keywords', 'openai_relay_incompatible_400_keywords')
     + '\n'
     + string_array('OpenAIUpstreamUnavailableHTTPKeywords', 'openai_upstream_unavailable_http_keywords')
+    + '\n'
+    + string_array('OpenAIRelayRequestZstdURLs', 'openai_relay_request_zstd_urls')
 )
