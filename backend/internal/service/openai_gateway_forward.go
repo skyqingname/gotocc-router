@@ -1343,7 +1343,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					strings.Contains(upstreamMsg, "could not be verified") &&
 					strings.Contains(upstreamMsg, "could not be decrypted or parsed"))
 			if !httpInvalidEncryptedContentRetryTried && account.Platform == PlatformOpenAI && resp.StatusCode == http.StatusBadRequest && invalidEncryptedContentError {
-				retryBody, retryErr := prepareOpenAIEncryptedRecoveryBody(body)
+				retryBody, retryErr := encryptedRecoveryBody()
 				if retryErr != nil {
 					return nil, retryErr
 				}

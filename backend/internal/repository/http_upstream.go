@@ -920,6 +920,11 @@ func (s *httpUpstreamService) applyProfilePoolSettings(settings poolSettings, pr
 		if s != nil && s.cfg != nil && s.cfg.Gateway.OpenAIResponseHeaderTimeout > 0 {
 			settings.responseHeaderTimeout = time.Duration(s.cfg.Gateway.OpenAIResponseHeaderTimeout) * time.Second
 		}
+		if profile == service.HTTPUpstreamProfileOpenAIRelay {
+			// GoToCC: HTTP/1.1 holds one connection per request in flight. The account's
+			// concurrency slots bound those requests; the connection count follows them.
+			settings.maxConnsPerHost = defaultPoolSettings(s.cfg).maxConnsPerHost
+		}
 	case service.HTTPUpstreamProfileGrok:
 		// Grok can stall before its first byte under capacity pressure. Keep the
 		// generic 600s gateway timeout from turning one request into a 10-minute

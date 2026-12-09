@@ -23,7 +23,7 @@ import (
 // request that goes to the provider's own endpoint. Requests to relay sites
 // keep the field: those sites decide their answer format from it.
 func openAIImagesProviderRequestBody(ctx context.Context, account *Account, parsed *OpenAIImagesRequest, model string, body []byte, contentType string) ([]byte, string, error) {
-	if parsed.ResponseFormat == "" || !IsGPTImageGenerationModel(model) {
+	if !IsGPTImageGenerationModel(model) || !bytes.Contains(body, []byte("response_format")) {
 		return body, contentType, nil
 	}
 	owner, err := requestCredentialAccount(ctx, account)
@@ -41,12 +41,16 @@ func openAIImagesProviderRequestBody(ctx context.Context, account *Account, pars
 }
 
 // openAIImagesClientResponseBody answers response_format=url for every image
-// the upstream returned as base64.
+// the upstream returned as base64 only. An image that already carries the
+// upstream's URL goes back as it came.
 func openAIImagesClientResponseBody(parsed *OpenAIImagesRequest, body []byte) []byte {
 	if parsed.ResponseFormat != "url" {
 		return body
 	}
 	for i, item := range gjson.GetBytes(body, "data").Array() {
+		if item.Get("url").String() != "" {
+			continue
+		}
 		format := item.Get("output_format").String()
 		if format == "" {
 			format = gjson.GetBytes(body, "output_format").String()

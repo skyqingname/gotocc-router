@@ -13,10 +13,10 @@ import (
 
 // The session owner is a preference. It decides which account a session's next
 // request tries first; it never refuses, fences or times a request. When the
-// owner cannot serve, or just failed this session, the session moves to the
-// account that does serve and the request runs like any other. A request that
-// continues state held by the owner (previous_response_id, item references,
-// tool outputs without their calls) stays with the owner as before.
+// owner cannot serve, or just failed this session, the request runs on the
+// account that does serve, and that account becomes the owner once it answers.
+// A request that continues state held by the owner (previous_response_id, item
+// references, tool outputs without their calls) stays with the owner as before.
 
 type openAISessionCandidateSelector func(context.Context, string, map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error)
 
@@ -44,7 +44,10 @@ func (s *OpenAIGatewayService) selectAccountBySessionOwner(
 		domain: openAISessionRouteDomain(derefGroupID(req.GroupID)),
 		digest: OpenAISessionRouteDigest(req.SessionHash),
 	}
-	if failed := openAISessionFailedAccounts.active(session, time.Now()); len(failed) > 0 && openAISessionRequestCanMove(ctx) {
+	recovery, _ := ctx.Value(openAISessionRecoveryKey{}).(openAISessionRecovery)
+	// A same-account retry stays with its account; the failure it retries counts
+	// from the session's next request.
+	if failed := openAISessionFailedAccounts.active(session, time.Now()); len(failed) > 0 && !recovery.retry && openAISessionRequestCanMove(ctx) {
 		leaving, leaveCtx := req, ctx
 		leaving.ExcludedIDs = cloneExcludedAccountIDs(req.ExcludedIDs)
 		if leaving.ExcludedIDs == nil {
@@ -65,7 +68,8 @@ func (s *OpenAIGatewayService) selectAccountBySessionOwner(
 		// No other account can take the session: the failed one serves it.
 	}
 	selection, decision, err := s.selectAccountWithCanonicalRoute(ctx, req, selectCandidate)
-	if IsOpenAISessionRouteError(err) || errors.Is(err, ErrNoAvailableAccounts) {
+	if (IsOpenAISessionRouteError(err) || errors.Is(err, ErrNoAvailableAccounts)) && openAISessionRequestCanMove(ctx) {
+		// A request that carries its whole conversation runs without an owner.
 		selection, decision, err = selectCandidate(WithoutOpenAISessionRoute(ctx), req.SessionHash, req.ExcludedIDs)
 		if selection != nil {
 			selection.sessionRouteDisabled = true
@@ -78,9 +82,9 @@ func (s *OpenAIGatewayService) selectAccountBySessionOwner(
 	return selection, decision, err
 }
 
-// settleOpenAISessionOwner records the selected account as the session's owner
-// when the previous owner did not take the request, then answers the attempt's
-// later route reads with the route it was selected on.
+// settleOpenAISessionOwner lets the selected account run the request as the
+// session's owner. When the recorded owner did not take the request, the change
+// waits for the account's answer (recordOpenAISessionOwner).
 func settleOpenAISessionOwner(ctx context.Context, selection *AccountSelectionResult) {
 	a := selection.routeAttempt
 	if a == nil {
@@ -88,22 +92,51 @@ func settleOpenAISessionOwner(ctx context.Context, selection *AccountSelectionRe
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	var move *openAISessionOwnerMove
 	if !a.preserveOwner && a.route.OwnerAccountID != a.accountID {
 		if !openAISessionRequestCanMove(ctx) {
 			// The forwarder answers this request with the resend-history error.
 			return
 		}
-		lease := openAISessionRouteLeaseID()
-		if _, err := a.store.BeginMigration(ctx, a.route.AuthzDomain, a.route.SessionDigest, a.route.Generation, a.accountID, lease, a.reason, time.Minute); err == nil {
-			if moved, err := a.store.CommitOwner(ctx, a.route.AuthzDomain, a.route.SessionDigest, lease, a.accountID); err == nil {
-				a.route = moved
-				a.log(ctx, "committed", a.reason)
-			}
-		}
+		move = &openAISessionOwnerMove{store: a.store, from: a.route}
 		a.route.OwnerAccountID = a.accountID
 	}
 	a.route.LeaseID, a.route.LeaseExpiresAt = "", time.Time{}
+	a.store = selectedOpenAISessionRoute{route: a.route, move: move}
+}
+
+// recordOpenAISessionOwner runs when the attempt's account answers the request.
+// An account that answered in place of the recorded owner becomes the owner,
+// unless another request of the session changed the owner first. Call with the
+// attempt locked.
+func (a *openAISessionRouteAttempt) recordOpenAISessionOwner(ctx context.Context) {
+	selected, ok := a.store.(selectedOpenAISessionRoute)
+	if !ok || selected.move == nil {
+		return
+	}
+	store, from := selected.move.store, selected.move.from
+	ctx = context.WithoutCancel(ctx)
+	lease := openAISessionRouteLeaseID()
+	if _, err := store.BeginMigration(ctx, from.AuthzDomain, from.SessionDigest, from.Generation, a.accountID, lease, a.reason, time.Minute); err == nil {
+		if moved, err := store.CommitOwner(ctx, from.AuthzDomain, from.SessionDigest, lease, a.accountID); err == nil {
+			a.route = moved
+			a.route.LeaseID, a.route.LeaseExpiresAt = "", time.Time{}
+			a.log(ctx, "committed", a.reason)
+		} else {
+			_ = store.AbandonMigration(ctx, from.AuthzDomain, from.SessionDigest, lease)
+		}
+	}
 	a.store = selectedOpenAISessionRoute{route: a.route}
+}
+
+// restoreOpenAISessionRoute hands a closed attempt whose account never answered
+// back to the recorded route, so the request's next selection (the same account
+// again, or another one) starts from the session's recorded owner. Call with
+// the attempt locked.
+func (a *openAISessionRouteAttempt) restoreOpenAISessionRoute() {
+	if selected, ok := a.store.(selectedOpenAISessionRoute); ok && selected.move != nil {
+		a.store, a.route = selected.move.store, selected.move.from
+	}
 }
 
 // openAISessionRequestCanMove reports whether the request carries its whole
@@ -117,6 +150,14 @@ func openAISessionRequestCanMove(ctx context.Context) bool {
 // owner change by another request of the same session leaves this one running.
 type selectedOpenAISessionRoute struct {
 	route OpenAISessionRoute
+	move  *openAISessionOwnerMove
+}
+
+// openAISessionOwnerMove is an owner change that waits for the selected
+// account's answer: the recorded route and the store that holds it.
+type openAISessionOwnerMove struct {
+	store OpenAISessionRouteStore
+	from  OpenAISessionRoute
 }
 
 func (r selectedOpenAISessionRoute) Get(context.Context, string, string) (OpenAISessionRoute, error) {
