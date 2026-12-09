@@ -1020,8 +1020,7 @@ func (a *Account) isModelMappingSupported(requestedModel string) bool {
 }
 
 // IsModelDirectlySupported reports whether the account can receive the exact
-// requested model without an account-level model rewrite. OpenAI Images uses
-// this stricter check because its request, upstream, and usage model must match.
+// requested model without an account-level model rewrite.
 func (a *Account) IsModelDirectlySupported(requestedModel string) bool {
 	if a == nil {
 		return false
