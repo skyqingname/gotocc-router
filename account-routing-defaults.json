@@ -6,11 +6,15 @@
   "takeover_total_wait_seconds": 180,
   "session_failed_account_avoid_seconds": 300,
   "openai_relay_upstream_http1": true,
-  "openai_relay_request_zstd_urls": [
-    "https://us-direct-api.sourcesdata.com/v1/responses",
-    "https://us-direct-api.sourcesdata.com/v1/chat/completions"
+  "api_key_request_gzip_min_bytes": 65536,
+  "api_key_request_gzip_level": 6,
+  "api_key_request_gzip_path_suffixes": [
+    "/responses",
+    "/chat/completions",
+    "/messages",
+    ":generateContent",
+    ":streamGenerateContent"
   ],
-  "openai_relay_request_zstd_min_bytes": 65536,
   "openai_relay_incompatible_400_keywords": [
     "function_call_output requires call_id on HTTP requests",
     "codex_session_identity_conflict"

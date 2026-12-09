@@ -198,6 +198,9 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 		if err := service.OutboundPreparationError(req.Context()); err != nil {
 			return nil, err
 		}
+		if err := service.CompressAPIKeyRequestBody(req); err != nil { // GoToCC: API-key accounts receive a gzip body.
+			return nil, err
+		}
 	}
 	applyGrokCLIProxyAuthentication(req)
 	outboundidentity.ApplyContext(req)
@@ -247,6 +250,9 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
 	if req != nil {
 		if err := service.OutboundPreparationError(req.Context()); err != nil {
+			return nil, err
+		}
+		if err := service.CompressAPIKeyRequestBody(req); err != nil { // GoToCC: API-key accounts receive a gzip body.
 			return nil, err
 		}
 	}
