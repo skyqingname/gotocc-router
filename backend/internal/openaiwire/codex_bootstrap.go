@@ -32,6 +32,9 @@ func normalizeCodexCallOutputBootstrap(body []byte, isCandidate func(map[string]
 				!bytes.Contains(body, []byte(`"send_message_to_thread"`)))) {
 		return body, false
 	}
+	if !codexCallOutputNamesTool(body) {
+		return body, false
+	}
 	if !hasUniqueJSONMembers(body) {
 		return body, false
 	}

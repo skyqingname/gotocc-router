@@ -1274,6 +1274,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		// retry below can prove this attempt wrote nothing (keepalive comments are
 		// excluded, matching the first-output failover accounting).
 		attemptOutputSizeBefore := OpenAICompactKeepaliveAdjustedWrittenSize(c)
+		encryptedRecoveryBody := startOpenAIEncryptedRecoveryBody(body)
 		resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if headerGuard != nil && headerGuard.stopHeaderWait() {
@@ -1342,7 +1343,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					strings.Contains(upstreamMsg, "could not be verified") &&
 					strings.Contains(upstreamMsg, "could not be decrypted or parsed"))
 			if !httpInvalidEncryptedContentRetryTried && account.Platform == PlatformOpenAI && resp.StatusCode == http.StatusBadRequest && invalidEncryptedContentError {
-				retryBody, retryErr := prepareOpenAIEncryptedRecoveryBody(body)
+				retryBody, retryErr := encryptedRecoveryBody()
 				if retryErr != nil {
 					return nil, retryErr
 				}
@@ -1487,7 +1488,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		imageCount := 0
 		searchCount := 0
 		var imageOutputSizes []string
-		retryBody, retryErr := prepareOpenAIEncryptedRecoveryBody(body)
+		retryBody, retryErr := encryptedRecoveryBody()
 		if retryErr != nil {
 			return nil, retryErr
 		}
@@ -1760,7 +1761,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 	if err != nil {
 		return nil, err
 	}
-	req = req.WithContext(WithHTTPUpstreamProfile(req.Context(), HTTPUpstreamProfileOpenAI))
+	req = req.WithContext(WithHTTPUpstreamProfile(req.Context(), openAIUpstreamProfile(account)))
 
 	// Build authentication for this request. Agent Identity signs a fresh
 	// assertion here; OAuth/PAT/API-key keep their existing Bearer behavior.

@@ -4,6 +4,17 @@
   "takeover_header_wait_seconds": 20,
   "takeover_upstream_idle_seconds": 60,
   "takeover_total_wait_seconds": 180,
+  "session_failed_account_avoid_seconds": 300,
+  "openai_relay_upstream_http1": true,
+  "api_key_request_gzip_min_bytes": 65536,
+  "api_key_request_gzip_level": 6,
+  "api_key_request_gzip_path_suffixes": [
+    "/responses",
+    "/chat/completions",
+    "/messages",
+    ":generateContent",
+    ":streamGenerateContent"
+  ],
   "openai_relay_incompatible_400_keywords": [
     "function_call_output requires call_id on HTTP requests",
     "codex_session_identity_conflict"

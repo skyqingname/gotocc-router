@@ -28,9 +28,30 @@ func openAIAccountSupportsRequestedModel(ctx context.Context, account *Account, 
 		return false
 	}
 	if openAIImagesDirectModelRoutingFromContext(ctx) {
-		return account.IsModelDirectlySupported(requestedModel)
+		return openAIAccountServesImagesModel(account, requestedModel)
 	}
 	return supportsOpenAIRequestModel(account, requestedModel, requireCompact)
+}
+
+// openAIAccountServesImagesModel reports whether the account takes an Images
+// request for the model: under the requested name, or under the image model the
+// account's own model mapping names for it.
+func openAIAccountServesImagesModel(account *Account, requestedModel string) bool {
+	if account.IsModelDirectlySupported(requestedModel) {
+		return true
+	}
+	mappedModel, matched := account.ResolveMappedModel(requestedModel)
+	return matched && validateCompatibleImagesModel(mappedModel) == nil
+}
+
+// openAIImagesUpstreamModel is the model name an Images request carries to the
+// account's upstream: the account's mapped model, and the requested name on a
+// passthrough account.
+func openAIImagesUpstreamModel(account *Account, requestModel string) string {
+	if account.IsOpenAIPassthroughEnabled() {
+		return requestModel
+	}
+	return account.GetMappedModel(requestModel)
 }
 
 func openAIAccountTransportCompatible(cfg *config.Config, resolver OpenAIWSProtocolResolver, account *Account, requiredTransport OpenAIUpstreamTransport) bool {

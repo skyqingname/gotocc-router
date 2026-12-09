@@ -276,6 +276,7 @@ func (a *openAISessionRouteAttempt) commit(ctx context.Context) error {
 		if current.OwnerAccountID != a.expectedOwnerAccountID() || current.Generation != a.route.Generation || openAISessionRouteLeaseActive(current, time.Now()) {
 			return ErrOpenAISessionRouteLeaseLost
 		}
+		a.recordOpenAISessionOwner(ctx) // GoToCC: the account that answers owns the session.
 		a.committed = true
 		if a.accepted != nil {
 			close(a.accepted)
@@ -332,6 +333,7 @@ func (a *openAISessionRouteAttempt) close() {
 		return
 	}
 	a.closed = true
+	defer a.restoreOpenAISessionRoute() // GoToCC: an unanswered attempt leaves the recorded owner in place.
 	if !a.committed && a.route.OwnerAccountID != a.accountID && a.leaseCancel != nil {
 		a.leaseCancel(ErrOpenAISessionRouteLeaseLost)
 	}

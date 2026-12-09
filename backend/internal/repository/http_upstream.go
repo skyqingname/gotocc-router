@@ -198,6 +198,9 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 		if err := service.OutboundPreparationError(req.Context()); err != nil {
 			return nil, err
 		}
+		if err := service.CompressAPIKeyRequestBody(req); err != nil { // GoToCC: API-key accounts receive a gzip body.
+			return nil, err
+		}
 	}
 	applyGrokCLIProxyAuthentication(req)
 	outboundidentity.ApplyContext(req)
@@ -247,6 +250,9 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
 	if req != nil {
 		if err := service.OutboundPreparationError(req.Context()); err != nil {
+			return nil, err
+		}
+		if err := service.CompressAPIKeyRequestBody(req); err != nil { // GoToCC: API-key accounts receive a gzip body.
 			return nil, err
 		}
 	}
@@ -915,10 +921,15 @@ func (s *httpUpstreamService) resolvePoolSettings(isolation string, accountConcu
 
 func (s *httpUpstreamService) applyProfilePoolSettings(settings poolSettings, profile service.HTTPUpstreamProfile) poolSettings {
 	switch profile {
-	case service.HTTPUpstreamProfileOpenAI:
+	case service.HTTPUpstreamProfileOpenAI, service.HTTPUpstreamProfileOpenAIRelay:
 		settings.responseHeaderTimeout = 0
 		if s != nil && s.cfg != nil && s.cfg.Gateway.OpenAIResponseHeaderTimeout > 0 {
 			settings.responseHeaderTimeout = time.Duration(s.cfg.Gateway.OpenAIResponseHeaderTimeout) * time.Second
+		}
+		if profile == service.HTTPUpstreamProfileOpenAIRelay {
+			// GoToCC: HTTP/1.1 holds one connection per request in flight. The account's
+			// concurrency slots bound those requests; the connection count follows them.
+			settings.maxConnsPerHost = defaultPoolSettings(s.cfg).maxConnsPerHost
 		}
 	case service.HTTPUpstreamProfileGrok:
 		// Grok can stall before its first byte under capacity pressure. Keep the
@@ -1011,6 +1022,9 @@ func (s *httpUpstreamService) resolveProtocolMode(profile service.HTTPUpstreamPr
 	}
 	if profile == service.HTTPUpstreamProfileGrok {
 		return upstreamProtocolModeGrok
+	}
+	if profile == service.HTTPUpstreamProfileOpenAIRelay {
+		return upstreamProtocolModeOpenAIH1
 	}
 	if profile != service.HTTPUpstreamProfileOpenAI {
 		return upstreamProtocolModeDefault

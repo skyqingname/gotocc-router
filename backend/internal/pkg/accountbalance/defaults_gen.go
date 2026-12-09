@@ -6,6 +6,10 @@ const QuotaSnapshotMaxAgeSeconds = 300
 const TakeoverHeaderWaitSeconds = 20
 const TakeoverUpstreamIdleSeconds = 60
 const TakeoverTotalWaitSeconds = 180
+const SessionFailedAccountAvoidSeconds = 300
+const OpenAIRelayUpstreamHTTP1 = true
+const APIKeyRequestGzipMinBytes = 65536
+const APIKeyRequestGzipLevel = 6
 
 const OpenAIUpstreamUnavailableCooldownSeconds = 30
 const OpenAIWSUnavailableFallbackCooldownSeconds = 30
@@ -17,4 +21,12 @@ var OpenAIRelayIncompatible400Keywords = [...]string{
 
 var OpenAIUpstreamUnavailableHTTPKeywords = [...]string{
 	"no available account",
+}
+
+var APIKeyRequestGzipPathSuffixes = [...]string{
+	"/responses",
+	"/chat/completions",
+	"/messages",
+	":generateContent",
+	":streamGenerateContent",
 }

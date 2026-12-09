@@ -19,10 +19,16 @@ target.write_text(
     f'const QuotaSnapshotMaxAgeSeconds = {config["quota_snapshot_max_age_seconds"]}\n'
     f'const TakeoverHeaderWaitSeconds = {config["takeover_header_wait_seconds"]}\n'
     f'const TakeoverUpstreamIdleSeconds = {config["takeover_upstream_idle_seconds"]}\n'
-    f'const TakeoverTotalWaitSeconds = {config["takeover_total_wait_seconds"]}\n\n'
+    f'const TakeoverTotalWaitSeconds = {config["takeover_total_wait_seconds"]}\n'
+    f'const SessionFailedAccountAvoidSeconds = {config["session_failed_account_avoid_seconds"]}\n'
+    f'const OpenAIRelayUpstreamHTTP1 = {json.dumps(config["openai_relay_upstream_http1"])}\n'
+    f'const APIKeyRequestGzipMinBytes = {config["api_key_request_gzip_min_bytes"]}\n'
+    f'const APIKeyRequestGzipLevel = {config["api_key_request_gzip_level"]}\n\n'
     f'const OpenAIUpstreamUnavailableCooldownSeconds = {config["openai_upstream_unavailable_cooldown_seconds"]}\n'
     f'const OpenAIWSUnavailableFallbackCooldownSeconds = {config["openai_ws_unavailable_fallback_cooldown_seconds"]}\n\n'
     + string_array('OpenAIRelayIncompatible400Keywords', 'openai_relay_incompatible_400_keywords')
     + '\n'
     + string_array('OpenAIUpstreamUnavailableHTTPKeywords', 'openai_upstream_unavailable_http_keywords')
+    + '\n'
+    + string_array('APIKeyRequestGzipPathSuffixes', 'api_key_request_gzip_path_suffixes')
 )

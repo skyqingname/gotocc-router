@@ -291,7 +291,7 @@ func (s *AutoGroupResolver) matchGroup(ctx context.Context, key *APIKey, group *
 		}
 		modelSupported := gatewayAccountSupportsModel(ctx, account, accountModel)
 		if input.Endpoint == CompositeRouteEndpointImages && account.Platform == PlatformOpenAI {
-			modelSupported = account.IsModelDirectlySupported(accountModel)
+			modelSupported = openAIAccountServesImagesModel(account, accountModel)
 		}
 		if !s.accountSupportsEndpoint(account, input) || !modelSupported {
 			continue

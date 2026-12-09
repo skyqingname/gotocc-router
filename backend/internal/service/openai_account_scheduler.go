@@ -387,7 +387,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 	req OpenAIAccountScheduleRequest,
 ) (selection *AccountSelectionResult, decision OpenAIAccountScheduleDecision, err error) {
 	if s != nil && s.service != nil && !openAISessionRouteSelectionDeferred(ctx) {
-		return s.service.selectAccountWithCanonicalRoute(ctx, req, func(candidateCtx context.Context, session string, excluded map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+		return s.service.selectAccountPreferringSessionOwner(ctx, req, func(candidateCtx context.Context, session string, excluded map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
 			candidateReq := req
 			candidateReq.SessionHash, candidateReq.ExcludedIDs = session, excluded
 			return s.selectUncoordinated(candidateCtx, candidateReq)
@@ -2481,7 +2481,7 @@ func (s *OpenAIGatewayService) selectAccountWithScheduler(
 	previousResponseCanMove bool,
 	useUpstreamTokenCost bool,
 ) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-	return s.selectAccountWithCanonicalRoute(ctx, OpenAIAccountScheduleRequest{
+	return s.selectAccountPreferringSessionOwner(ctx, OpenAIAccountScheduleRequest{
 		GroupID: groupID, Platform: platform, SessionHash: sessionHash, PreviousResponseID: previousResponseID,
 		PreviousResponseCanMove: previousResponseCanMove, UseUpstreamTokenCost: useUpstreamTokenCost,
 		RequestedModel: requestedModel, ExcludedIDs: excludedIDs, RequiredTransport: requiredTransport,

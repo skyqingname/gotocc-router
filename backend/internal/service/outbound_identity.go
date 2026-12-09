@@ -1126,6 +1126,7 @@ func prepareAccountOutboundRequest(req *http.Request, account *Account) *http.Re
 				return req
 			}
 		}
+		markAPIKeyRequestCompression(req, account) // GoToCC: relay accounts receive a gzip body.
 	}
 	return req
 }
