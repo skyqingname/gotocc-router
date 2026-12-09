@@ -6,8 +6,17 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-The 2026-12-05 candidate on branch `claude/upstream-0.2.27` is unreleased and
-carries application version `0.2.27+custom.003`. Besides the upstream release it
+GoToCC `0.2.27+custom.004` (2026-12-09, branch `claude/gateway-hotpath`) keeps
+the same upstream baseline and adds owned gateway changes on top of
+`v0.2.27+custom.003` (owned main `09c684284`): gzip request bodies for API-key
+accounts except the official OpenAI hosts, HTTP/1.1 uploads for OpenAI relay
+accounts, the session owner as a preference instead of a takeover lease, the
+cooldown yield for the last account, gateway-side image `response_format`,
+account model mapping on the Images endpoints and the off-path record-only
+Responses audit. It has no migration.
+
+The 2026-12-05 work on branch `claude/upstream-0.2.27` was published as
+`v0.2.27+custom.003` and carries application version `0.2.27+custom.003`. Besides the upstream release it
 turns the user sidebar's wallet entry into an expandable group of the wallet
 tabs and shows service-status groups without requests as normal. It merges the complete
 `LuckyKuang/sub2api-plus@v0.2.27+custom.001` release, commit
