@@ -87,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
@@ -159,8 +159,12 @@ async function loadModels() {
   preselectModel()
 }
 
+// 一次只有一个启动检测：再点导入、关掉弹窗或离开页面时，上一次的检测作废。
+let stopDetection = () => {}
+
 watch(() => props.show, open => {
   if (!open || !props.apiKey) {
+    stopDetection()
     reset()
     return
   }
@@ -187,15 +191,14 @@ function openCcSwitch() {
   })
   // 拉起客户端时页面会失焦或被切到后台：在 launch_detect_ms（根目录 key-console.json）内看到才算拉起，
   // 这时才记为「导入 CC Switch」完成并关掉弹窗；一直没有就留在弹窗里，顶部换成完整的下载引导。
+  stopDetection()
   let launched = false
   const onBlur = () => { launched = true }
   const onVisibility = () => { if (document.visibilityState === 'hidden') launched = true }
   window.addEventListener('blur', onBlur)
   document.addEventListener('visibilitychange', onVisibility)
-  window.open(deeplink, '_self')
-  window.setTimeout(() => {
-    window.removeEventListener('blur', onBlur)
-    document.removeEventListener('visibilitychange', onVisibility)
+  const timer = window.setTimeout(() => {
+    stopDetection()
     if (!launched) {
       notDetected.value = true
       void nextTick(() => guideBox.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
@@ -204,7 +207,16 @@ function openCcSwitch() {
     markCcSwitchImported()
     emit('close')
   }, keyConsole.ccswitch.launch_detect_ms)
+  stopDetection = () => {
+    window.clearTimeout(timer)
+    window.removeEventListener('blur', onBlur)
+    document.removeEventListener('visibilitychange', onVisibility)
+    stopDetection = () => {}
+  }
+  window.open(deeplink, '_self')
 }
+
+onBeforeUnmount(() => stopDetection())
 </script>
 
 <style scoped>

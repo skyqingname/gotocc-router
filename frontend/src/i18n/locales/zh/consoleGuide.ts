@@ -133,7 +133,7 @@ export default {
         },
         list: {
           title: '密钥都在这里',
-          body: '建好的密钥按平台分组列在这里。点任意一行打开详情，一键导入 CC Switch 和查看日志都在里面；没装 CC Switch 的，页面上方有下载引导。',
+          body: '建好的密钥按平台分组列在这里。点任意一行打开详情，一键导入 CC Switch 和查看日志都在里面。',
         },
         ccswitch: {
           title: '一键导入 CC Switch',

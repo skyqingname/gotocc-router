@@ -133,7 +133,7 @@ export default {
         },
         list: {
           title: 'Your keys live here',
-          body: 'Keys are listed by platform. Click any row for details: one-click CC Switch import and logs are there. No CC Switch yet? The download guide is at the top of the page.',
+          body: 'Keys are listed by platform. Click any row for details: one-click CC Switch import and logs are there.',
         },
         ccswitch: {
           title: 'One-click CC Switch import',
