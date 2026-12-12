@@ -125,7 +125,7 @@ async function copyCommand() {
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 .ccd-close:hover { background: var(--surface-hover); color: var(--surface-text); }
-.ccd-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ccd-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .ccd-actions .btn { gap: 6px; }
 .ccd-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: theme('colors.primary.600'); }
 .dark .ccd-link { color: theme('colors.primary.300'); }
