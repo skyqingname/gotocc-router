@@ -818,9 +818,19 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 				ownerReq.DisableStickyEscape = true
 				ownerReq.RequirePrivacySet = s.openAIGroupRequiresPrivacySet(ctx, req.GroupID)
 				canonical := &defaultOpenAIAccountScheduler{service: s, stats: s.openaiAccountStats}
+				// GoToCC: a request that continues the owner's state has no other
+				// account, so the owner's account+model cooldown seen here yields to it.
+				ownerCooling := owner != nil && !openAISessionRequestCanMove(ctx) && s.isOpenAIAccountModelRuntimeBlocked(owner, req.RequestedModel)
 				selection, _, err = canonical.selectBySessionHash(ctx, ownerReq)
 				if err != nil {
 					return nil, decision, err
+				}
+				if selection == nil && ownerCooling {
+					s.liftOpenAIModelTransientCooldown(owner, req.RequestedModel, "owner_state_continuation")
+					selection, _, err = canonical.selectBySessionHash(ctx, ownerReq)
+					if err != nil {
+						return nil, decision, err
+					}
 				}
 				if selection != nil {
 					decision.Layer = openAIAccountScheduleLayerSessionSticky

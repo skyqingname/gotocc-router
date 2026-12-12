@@ -27,14 +27,18 @@
       >
         {{ step.done ? t(`consoleGuide.start.steps.${step.id}.again`) : t(`consoleGuide.start.steps.${step.id}.action`) }}
       </button>
+      <CcSwitchDownloadGuide v-if="step.id === 'ccswitch' && showCcsDownload" :entry="compact" class="ob-step-download" />
     </li>
   </ol>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import type { OnboardingStepId } from '@/composables/useOnboardingProgress'
+import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{
   steps: Array<{ id: OnboardingStepId; done: boolean }>
@@ -43,6 +47,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ go: [id: OnboardingStepId] }>()
 const { t } = useI18n()
+const appStore = useAppStore()
+/** 下载引导跟一键导入按钮走：公共设置到了、管理员没隐藏一键导入才显示。 */
+const showCcsDownload = computed(() => appStore.cachedPublicSettings?.hide_ccs_import_button === false)
 
 /** 第一个没完成的步骤是「当前」，其余未完成的是「待办」。 */
 function stateOf(index: number): 'done' | 'current' | 'todo' {
@@ -73,6 +80,7 @@ function stateOf(index: number): 'done' | 'current' | 'todo' {
 .ob-step-title { font-size: 14px; font-weight: 650; color: var(--surface-text); }
 .ob-step[data-state='done'] .ob-step-title { color: var(--surface-muted); }
 .ob-step-desc { margin-top: 2px; font-size: 13px; line-height: 1.6; color: var(--surface-muted); }
+.ob-step-download { grid-column: 1 / -1; }
 .ob-steps-compact { gap: 8px; }
 .ob-steps-compact .ob-step { padding: 10px 12px; gap: 12px; background: var(--surface-soft); }
 .ob-steps-compact .ob-step-mark { height: 26px; width: 26px; font-size: 12px; }

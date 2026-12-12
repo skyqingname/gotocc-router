@@ -35,13 +35,21 @@ func openAIAccountSupportsRequestedModel(ctx context.Context, account *Account, 
 
 // openAIAccountServesImagesModel reports whether the account takes an Images
 // request for the model: under the requested name, or under the image model the
-// account's own model mapping names for it.
+// account's own model mapping names for it. An OAuth account draws through
+// Codex, which takes GPT image models only; other providers' image models
+// (Gemini, Grok, nano-banana) are served by API keys.
 func openAIAccountServesImagesModel(account *Account, requestedModel string) bool {
 	if account.IsModelDirectlySupported(requestedModel) {
 		return true
 	}
 	mappedModel, matched := account.ResolveMappedModel(requestedModel)
-	return matched && validateCompatibleImagesModel(mappedModel) == nil
+	if !matched {
+		return false
+	}
+	if account.IsOpenAIApiKey() {
+		return validateCompatibleImagesModel(mappedModel) == nil
+	}
+	return IsGPTImageGenerationModel(mappedModel)
 }
 
 // openAIImagesUpstreamModel is the model name an Images request carries to the

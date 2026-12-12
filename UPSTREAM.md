@@ -6,6 +6,15 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.27+custom.005` (2026-12-12, branch `claude/plaza-refresh`) keeps
+the same upstream baseline and adds owned changes on top of
+`v0.2.27+custom.004` (owned main `634c4e6c5`): refreshed model plaza price
+cards and the 286-model official catalog, the model fingerprint library on
+Ikaleio/dubias `dbd87fd` with 84 identities, the CC Switch download guide on the
+getting-started page, the keys page, key details, the import dialog and the
+create-success page, the recovery generation in the scheduler snapshot, and the
+gateway fixes from the GPT-6.3 Astra review. It has no migration.
+
 GoToCC `0.2.27+custom.004` (2026-12-09, branch `claude/gateway-hotpath`) keeps
 the same upstream baseline and adds owned gateway changes on top of
 `v0.2.27+custom.003` (owned main `09c684284`): gzip request bodies for API-key

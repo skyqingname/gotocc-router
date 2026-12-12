@@ -1,6 +1,9 @@
 <template>
   <BaseDialog :show="show" :title="t('keyConsole.ccs.title')" width="normal" @close="emit('close')">
     <div v-if="apiKey" class="space-y-5" data-test="ccs-dialog">
+      <div ref="guideBox">
+        <CcSwitchDownloadGuide :key="notDetected ? 'missing' : 'entry'" class="gc-reveal" :entry="!notDetected" :title="notDetected ? t('keyConsole.ccs.download.notDetected') : undefined" />
+      </div>
       <fieldset>
         <legend class="input-label">{{ t('keyConsole.ccs.app') }}</legend>
         <div class="ccs-apps" role="radiogroup" :aria-label="t('keyConsole.ccs.app')">
@@ -84,12 +87,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { useAppStore } from '@/stores/app'
 import { useKeyModels } from '@/composables/useKeyModels'
 import { markCcSwitchImported } from '@/composables/useOnboardingProgress'
 import { platformBadgeLightClass } from '@/utils/platformColors'
@@ -115,7 +118,6 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
-const appStore = useAppStore()
 const { models, state: modelState, load, reset } = useKeyModels()
 
 const apps = CC_SWITCH_APPS
@@ -124,6 +126,8 @@ const appId = ref(apps[0].id)
 const name = ref('')
 const nameTouched = ref(false)
 const modelTouched = ref(false)
+const notDetected = ref(false)
+const guideBox = ref<HTMLElement | null>(null)
 const modelValues = reactive<Record<CcSwitchModelField, string>>({ model: '', haikuModel: '', sonnetModel: '', opusModel: '' })
 
 const app = computed(() => ccSwitchApp(appId.value))
@@ -155,12 +159,17 @@ async function loadModels() {
   preselectModel()
 }
 
+// 一次只有一个启动检测：再点导入、关掉弹窗或离开页面时，上一次的检测作废。
+let stopDetection = () => {}
+
 watch(() => props.show, open => {
   if (!open || !props.apiKey) {
+    stopDetection()
     reset()
     return
   }
   appId.value = defaultCcSwitchAppId(platform.value)
+  notDetected.value = false
   name.value = app.value.default_name
   nameTouched.value = false
   for (const field of Object.keys(modelValues) as CcSwitchModelField[]) modelValues[field] = ''
@@ -181,21 +190,33 @@ function openCcSwitch() {
     models: modelValues
   })
   // 拉起客户端时页面会失焦或被切到后台：在 launch_detect_ms（根目录 key-console.json）内看到才算拉起，
-  // 这时才记为「导入 CC Switch」完成；一直没有就提示没检测到 CC Switch。
+  // 这时才记为「导入 CC Switch」完成并关掉弹窗；一直没有就留在弹窗里，顶部换成完整的下载引导。
+  stopDetection()
   let launched = false
   const onBlur = () => { launched = true }
   const onVisibility = () => { if (document.visibilityState === 'hidden') launched = true }
   window.addEventListener('blur', onBlur)
   document.addEventListener('visibilitychange', onVisibility)
-  window.open(deeplink, '_self')
-  window.setTimeout(() => {
+  const timer = window.setTimeout(() => {
+    stopDetection()
+    if (!launched) {
+      notDetected.value = true
+      void nextTick(() => guideBox.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+      return
+    }
+    markCcSwitchImported()
+    emit('close')
+  }, keyConsole.ccswitch.launch_detect_ms)
+  stopDetection = () => {
+    window.clearTimeout(timer)
     window.removeEventListener('blur', onBlur)
     document.removeEventListener('visibilitychange', onVisibility)
-    if (launched) markCcSwitchImported()
-    else appStore.showError(t('keys.ccSwitchNotInstalled'))
-  }, keyConsole.ccswitch.launch_detect_ms)
-  emit('close')
+    stopDetection = () => {}
+  }
+  window.open(deeplink, '_self')
 }
+
+onBeforeUnmount(() => stopDetection())
 </script>
 
 <style scoped>

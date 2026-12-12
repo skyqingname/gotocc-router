@@ -121,7 +121,7 @@
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-between gap-3">
         <a :href="parameters.reference_repository" target="_blank" rel="noopener noreferrer" class="text-xs text-gray-500 hover:text-sky-600 dark:text-dark-400 dark:hover:text-sky-300">
-          {{ t('fingerprint.source') }} · LM Fingerpoint Detector
+          {{ t('fingerprint.source') }} · Dubias
         </a>
         <div class="flex items-center gap-2">
           <button class="btn btn-secondary" type="button" @click="busy ? stop() : close()">{{ busy ? t('fingerprint.stop') : t('common.close') }}</button>

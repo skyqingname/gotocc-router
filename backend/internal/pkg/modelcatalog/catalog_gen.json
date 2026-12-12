@@ -1,6 +1,6 @@
 {
  "source": "https://models.dev/api.json",
- "fetched_at": "2026-11-30T15:27:40+00:00",
+ "fetched_at": "2026-12-12T02:52:37+00:00",
  "vendor_aliases": {
   "zai": [
    "zhipuai"
@@ -15,38 +15,6 @@
    "name": "OpenAI",
    "models": [
     {
-     "id": "chatgpt-image-latest",
-     "name": "chatgpt-image-latest",
-     "description": "图像模型，按提示词生成、编辑图片，适合视觉设计工作",
-     "family": "gpt-image",
-     "reasoning": false,
-     "tool_call": false,
-     "attachment": true,
-     "open_weights": false,
-     "release_date": "2025-12-16",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text",
-       "image"
-      ]
-     },
-     "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 5,
-      "output": 10,
-      "cache_read": 1.25
-     }
-    },
-    {
      "id": "gpt-4.1",
      "name": "GPT-4.1",
      "description": "长期在役的 GPT 主力模型，适合编程、指令遵循和生产应用",
@@ -56,7 +24,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-04",
+     "knowledge": "2024-06",
      "release_date": "2025-04-14",
      "modalities": {
       "input": [
@@ -89,7 +57,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-04",
+     "knowledge": "2024-06",
      "release_date": "2025-04-14",
      "modalities": {
       "input": [
@@ -122,7 +90,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2023-09",
+     "knowledge": "2023-10",
      "release_date": "2024-05-13",
      "modalities": {
       "input": [
@@ -155,7 +123,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2023-09",
+     "knowledge": "2023-10",
      "release_date": "2024-08-06",
      "modalities": {
       "input": [
@@ -187,7 +155,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2023-09",
+     "knowledge": "2023-10",
      "release_date": "2024-11-20",
      "modalities": {
       "input": [
@@ -219,7 +187,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2023-09",
+     "knowledge": "2023-10",
      "release_date": "2024-07-18",
      "modalities": {
       "input": [
@@ -286,7 +254,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-05-30",
+     "knowledge": "2024-05-31",
      "release_date": "2025-08-07",
      "modalities": {
       "input": [
@@ -319,7 +287,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-05-30",
+     "knowledge": "2024-05-31",
      "release_date": "2025-08-07",
      "modalities": {
       "input": [
@@ -757,16 +725,16 @@
      },
      "canonical_model_id": "openai/gpt-5.6-sol",
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.8,
-        "cache_write": 10,
+        "input": 10,
+        "output": 45,
+        "cache_read": 1,
+        "cache_write": 12.5,
         "context_over": 272000
        }
       ]
@@ -845,16 +813,16 @@
      },
      "canonical_model_id": "openai/gpt-5.6-sol",
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.8,
-        "cache_write": 10,
+        "input": 10,
+        "output": 45,
+        "cache_read": 1,
+        "cache_write": 12.5,
         "context_over": 272000
        }
       ]
@@ -1385,6 +1353,51 @@
      }
     },
     {
+     "id": "gpt-6.3-astra",
+     "name": "GPT-6.3 Astra",
+     "description": "OpenAI 旗舰推理模型，适合复杂编程、视觉设计、研究和专业工作，原生支持音频理解",
+     "family": "gpt-astra",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "knowledge": "2026-05-18",
+     "release_date": "2026-12-11",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+     },
+     "canonical_model_id": "openai/gpt-6.3-astra",
+     "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "context_over": 272000
+       }
+      ]
+     }
+    },
+    {
      "id": "gpt-daybreak-blue-latest",
      "name": "Daybreak Blue",
      "description": "旗舰通用模型的别名，带安全防护，用于防御性网络安全工作",
@@ -1411,18 +1424,19 @@
       "input": 922000,
       "output": 128000
      },
+     "status": "deprecated",
      "canonical_model_id": "openai/gpt-5.6-sol",
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.8,
-        "cache_write": 10,
+        "input": 10,
+        "output": 45,
+        "cache_read": 1,
+        "cache_write": 12.5,
         "context_over": 272000
        }
       ]
@@ -1454,72 +1468,13 @@
       "input": 272000,
       "output": 128000
      },
+     "status": "deprecated",
      "canonical_model_id": "openai/gpt-5.6-cyber",
      "cost": {
       "input": 12.5,
       "output": 75,
       "cache_read": 1.25,
       "cache_write": 15.625
-     }
-    },
-    {
-     "id": "gpt-image-1-mini",
-     "name": "gpt-image-1-mini",
-     "description": "图像模型，按提示词生成、编辑图片，适合视觉设计工作",
-     "family": "gpt-image-mini",
-     "reasoning": false,
-     "tool_call": false,
-     "attachment": true,
-     "open_weights": false,
-     "release_date": "2025-09-26",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text",
-       "image"
-      ]
-     },
-     "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-     },
-     "status": "deprecated"
-    },
-    {
-     "id": "gpt-image-1.5",
-     "name": "gpt-image-1.5",
-     "description": "图像模型，按提示词生成、编辑图片，适合视觉设计工作",
-     "family": "gpt-image",
-     "reasoning": false,
-     "tool_call": false,
-     "attachment": true,
-     "open_weights": false,
-     "release_date": "2025-11-25",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text",
-       "image"
-      ]
-     },
-     "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-     },
-     "status": "deprecated",
-     "canonical_model_id": "openai/gpt-image-1.5",
-     "cost": {
-      "input": 5,
-      "output": 10,
-      "cache_read": 1.25
      }
     },
     {
@@ -1564,7 +1519,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-05",
+     "knowledge": "2024-06",
      "release_date": "2025-04-16",
      "modalities": {
       "input": [
@@ -1597,7 +1552,7 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2024-05",
+     "knowledge": "2024-06",
      "release_date": "2025-06-10",
      "modalities": {
       "input": [
@@ -2156,75 +2111,6 @@
      }
     },
     {
-     "id": "claude-sonnet-4-5",
-     "name": "Claude Sonnet 4.5 (latest)",
-     "description": "均衡型 Claude 模型，兼顾编程、分析、智能体任务和成本",
-     "family": "claude-sonnet",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2025-01-31",
-     "release_date": "2025-09-29",
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 200000,
-      "output": 64000
-     },
-     "status": "deprecated",
-     "canonical_model_id": "anthropic/claude-sonnet-4-5",
-     "cost": {
-      "input": 3,
-      "output": 15,
-      "cache_read": 0.3,
-      "cache_write": 3.75
-     }
-    },
-    {
-     "id": "claude-sonnet-4-5-20250929",
-     "name": "Claude Sonnet 4.5",
-     "description": "均衡型 Claude 模型，兼顾编程、分析、智能体任务和成本",
-     "family": "claude-sonnet",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2025-01-31",
-     "release_date": "2025-09-29",
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 200000,
-      "output": 64000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 3,
-      "output": 15,
-      "cache_read": 0.3,
-      "cache_write": 3.75
-     }
-    },
-    {
      "id": "claude-sonnet-4-6",
      "name": "Claude Sonnet 4.6",
      "description": "Claude 主力模型，适合编程智能体、细致分析和生产环境控本",
@@ -2579,17 +2465,9 @@
      "status": "deprecated",
      "canonical_model_id": "google/gemini-2.5-pro",
      "cost": {
-      "input": 1.25,
-      "output": 10,
-      "cache_read": 0.125,
-      "tiers": [
-       {
-        "input": 2.5,
-        "output": 15,
-        "cache_read": 0.25,
-        "context_over": 200000
-       }
-      ]
+      "input": 0.75,
+      "output": 3.75,
+      "cache_read": 0.075
      }
     },
     {
@@ -3170,6 +3048,7 @@
       "context": 1048576,
       "output": 32768
      },
+     "status": "deprecated",
      "canonical_model_id": "google/gemini-4-argon",
      "cost": {
       "input": 4,
@@ -3570,7 +3449,7 @@
   },
   {
    "id": "xai",
-   "name": "xAI",
+   "name": "SpaceXSI",
    "models": [
     {
      "id": "grok-4.20-0309-non-reasoning",
@@ -3878,7 +3757,7 @@
     {
      "id": "grok-imagine-video",
      "name": "Grok Imagine Video",
-     "description": "图像模型，按提示词生成、编辑图片，适合视觉设计工作",
+     "description": "视频模型，支持文生视频、图生视频、视频编辑和续写，原生同步生成音频",
      "family": "grok-imagine-video",
      "reasoning": false,
      "tool_call": false,
@@ -3896,9 +3775,10 @@
       ]
      },
      "limit": {
-      "context": 1024,
+      "context": 0,
       "output": 0
-     }
+     },
+     "canonical_model_id": "xai/grok-imagine-video"
     },
     {
      "id": "grok-imagine-video-1.5",
@@ -4162,7 +4042,7 @@
     {
      "id": "kimi-k2.7-code-highspeed",
      "name": "Kimi K2.7 Code HighSpeed",
-     "description": "专攻编程的 Kimi 模型，更擅长长程代码仓库任务，过度思考更少",
+     "description": "低延迟的 Kimi Code 版本，适合交互式改代码和编程智能体循环",
      "family": "kimi-code",
      "reasoning": true,
      "tool_call": true,
@@ -4186,7 +4066,7 @@
       "output": 262144
      },
      "status": "deprecated",
-     "canonical_model_id": "moonshotai/kimi-k2.7-code",
+     "canonical_model_id": "moonshotai/kimi-k2.7-code-highspeed",
      "cost": {
       "input": 1.9,
       "output": 8,
@@ -4262,7 +4142,7 @@
     {
      "id": "kimi-k3.1-pro-highspeed",
      "name": "Kimi K3.1 Pro Highspeed",
-     "description": "多模态 Kimi 模型，100 万 token 上下文，始终开启推理，适合编程、3D 创作和金融研究",
+     "description": "响应更快的 Kimi K3.1 Pro，100 万 Token 上下文，始终开启推理",
      "family": "kimi-pro",
      "reasoning": true,
      "tool_call": true,
@@ -4284,7 +4164,7 @@
       "context": 1048576,
       "output": 1048576
      },
-     "canonical_model_id": "moonshotai/kimi-k3.1-pro",
+     "canonical_model_id": "moonshotai/kimi-k3.1-pro-highspeed",
      "cost": {
       "input": 4,
       "output": 20,
@@ -4473,7 +4353,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.6",
@@ -4506,7 +4386,7 @@
       ]
      },
      "limit": {
-      "context": 128000,
+      "context": 131072,
       "output": 32768
      },
      "canonical_model_id": "zhipuai/glm-4.6v",
@@ -4538,7 +4418,7 @@
       ]
      },
      "limit": {
-      "context": 128000,
+      "context": 131072,
       "output": 32768
      },
      "canonical_model_id": "zhipuai/glm-4.6v-flash",
@@ -4569,7 +4449,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7",
@@ -4600,7 +4480,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7-flash",
@@ -4631,7 +4511,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7-flashx",
@@ -4661,7 +4541,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5",
@@ -4682,7 +4562,7 @@
      "structured_output": true,
      "attachment": false,
      "open_weights": false,
-     "release_date": "2026-03-16",
+     "release_date": "2026-03-15",
      "modalities": {
       "input": [
        "text"
@@ -4692,7 +4572,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5-turbo",
@@ -4723,7 +4603,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5.1",
@@ -4744,7 +4624,7 @@
      "structured_output": true,
      "attachment": false,
      "open_weights": true,
-     "release_date": "2026-06-13",
+     "release_date": "2026-06-16",
      "modalities": {
       "input": [
        "text"
@@ -4856,7 +4736,7 @@
       "context": 1000000,
       "output": 131072
      },
-     "canonical_model_id": "zhipuai/glm-5.3-flash",
+     "canonical_model_id": "zhipuai/glm-5.3-flashx",
      "cost": {
       "input": 0.37,
       "output": 1.25,
@@ -4899,15 +4779,16 @@
      }
     },
     {
-     "id": "glm-5v-turbo",
-     "name": "GLM-5V-Turbo",
-     "description": "快速 GLM 视觉模型，适合截图、文档和多模态智能体任务",
-     "family": "glmv-turbo",
+     "id": "glm-5.4",
+     "name": "GLM-5.4",
+     "description": "多模态 GLM 旗舰模型，适合编程、智能体和复杂项目交付",
+     "family": "glm",
      "reasoning": true,
      "tool_call": true,
+     "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "release_date": "2026-04-01",
+     "release_date": "2026-11-23",
      "modalities": {
       "input": [
        "text",
@@ -4920,7 +4801,40 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 1000000,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.4",
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26,
+      "cache_write": 0
+     }
+    },
+    {
+     "id": "glm-5v-turbo",
+     "name": "GLM-5V-Turbo",
+     "description": "快速 GLM 视觉模型，适合截图、文档和多模态智能体任务",
+     "family": "glmv-turbo",
+     "reasoning": true,
+     "tool_call": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-04-02",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5v-turbo",
@@ -5101,7 +5015,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.6",
@@ -5134,7 +5048,7 @@
       ]
      },
      "limit": {
-      "context": 128000,
+      "context": 131072,
       "output": 32768
      },
      "canonical_model_id": "zhipuai/glm-4.6v",
@@ -5175,7 +5089,7 @@
       ]
      },
      "limit": {
-      "context": 128000,
+      "context": 131072,
       "output": 32768
      },
      "canonical_model_id": "zhipuai/glm-4.6v-flash",
@@ -5206,7 +5120,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7",
@@ -5246,7 +5160,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7-flash",
@@ -5277,7 +5191,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-4.7-flashx",
@@ -5307,7 +5221,7 @@
       ]
      },
      "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5",
@@ -5347,7 +5261,7 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5.1",
@@ -5377,7 +5291,7 @@
      "structured_output": true,
      "attachment": false,
      "open_weights": true,
-     "release_date": "2026-06-13",
+     "release_date": "2026-06-16",
      "modalities": {
       "input": [
        "text"
@@ -5489,7 +5403,7 @@
       "context": 1000000,
       "output": 131072
      },
-     "canonical_model_id": "zhipuai/glm-5.3-flash",
+     "canonical_model_id": "zhipuai/glm-5.3-flashx",
      "cost": {
       "input": 0.29879,
       "output": 1.04577,
@@ -5532,15 +5446,16 @@
      }
     },
     {
-     "id": "glm-5v-turbo",
-     "name": "GLM-5V-Turbo",
-     "description": "快速 GLM 视觉模型，适合截图、文档和多模态智能体任务",
-     "family": "glmv-turbo",
+     "id": "glm-5.4",
+     "name": "GLM-5.4",
+     "description": "多模态 GLM 旗舰模型，适合编程、智能体和复杂项目交付",
+     "family": "glm",
      "reasoning": true,
      "tool_call": true,
+     "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "release_date": "2026-04-01",
+     "release_date": "2026-11-23",
      "modalities": {
       "input": [
        "text",
@@ -5553,7 +5468,40 @@
       ]
      },
      "limit": {
-      "context": 200000,
+      "context": 1000000,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.4",
+     "cost": {
+      "input": 1.19516,
+      "output": 4.18306,
+      "cache_read": 0.29879,
+      "cache_write": 0
+     }
+    },
+    {
+     "id": "glm-5v-turbo",
+     "name": "GLM-5V-Turbo",
+     "description": "快速 GLM 视觉模型，适合截图、文档和多模态智能体任务",
+     "family": "glmv-turbo",
+     "reasoning": true,
+     "tool_call": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-04-02",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 202752,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5v-turbo",
@@ -5827,6 +5775,37 @@
       "output": 0.6,
       "cache_read": 0.015
      }
+    },
+    {
+     "id": "MiniMax-M4",
+     "name": "MiniMax-M4",
+     "description": "MiniMax 原生多模态旗舰模型，适合长程编程和智能体任务",
+     "family": "minimax-m",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": false,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-12-03",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 262144
+     },
+     "canonical_model_id": "minimax/MiniMax-M4",
+     "cost": {
+      "input": 0.8,
+      "output": 3.1,
+      "cache_read": 0.05
+     }
     }
    ]
   },
@@ -5834,6 +5813,66 @@
    "id": "alibaba",
    "name": "Alibaba",
    "models": [
+    {
+     "id": "ZHIPU/GLM-5.2",
+     "name": "GLM-5.2",
+     "description": "开源 GLM 旗舰模型，适合长程编程智能体和百万 token 上下文任务",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": false,
+     "open_weights": true,
+     "release_date": "2026-06-16",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.2",
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     }
+    },
+    {
+     "id": "ZHIPU/GLM-5.3",
+     "name": "GLM-5.3",
+     "description": "GLM 旗舰模型，适合长程编程、智能体和复杂项目交付",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": false,
+     "open_weights": true,
+     "release_date": "2026-08-14",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.3",
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     }
+    },
     {
      "id": "deepseek-v4-flash-0731",
      "name": "DeepSeek V4 Flash 0731",
@@ -5856,7 +5895,7 @@
      },
      "limit": {
       "context": 1000000,
-      "output": 384000
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4-flash-0731",
      "cost": {
@@ -5875,7 +5914,7 @@
      "structured_output": true,
      "attachment": false,
      "open_weights": true,
-     "release_date": "2026-06-13",
+     "release_date": "2026-06-16",
      "modalities": {
       "input": [
        "text"
@@ -5923,6 +5962,37 @@
       "input": 2.8,
       "output": 8.8,
       "cache_read": 0.56
+     }
+    },
+    {
+     "id": "glm-5.4",
+     "name": "GLM-5.4",
+     "description": "多模态 GLM 旗舰模型，适合编程、智能体和复杂项目交付",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-11-23",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.4",
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.28
      }
     },
     {
@@ -5982,9 +6052,9 @@
      },
      "canonical_model_id": "moonshotai/kimi-k3.1-pro",
      "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.2
+      "input": 1.837,
+      "output": 9.611,
+      "cache_read": 0.184
      }
     },
     {
@@ -6016,6 +6086,37 @@
       "input": 4,
       "output": 20,
       "cache_read": 0.2
+     }
+    },
+    {
+     "id": "kimi/kimi-k3",
+     "name": "Kimi K3",
+     "description": "多模态 Kimi 模型，100 万 token 上下文，始终开启思考，适合长程智能体任务",
+     "family": "kimi",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": true,
+     "release_date": "2026-07-16",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "output": 1048576
+     },
+     "canonical_model_id": "moonshotai/kimi-k3",
+     "cost": {
+      "input": 3,
+      "output": 15,
+      "cache_read": 0.3
      }
     },
     {
@@ -6168,6 +6269,7 @@
       "context": 1000000,
       "output": 32768
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.05,
       "output": 0.4,
@@ -6182,6 +6284,34 @@
         "context_over": 256000
        }
       ]
+     }
+    },
+    {
+     "id": "qwen-flash-character",
+     "name": "Qwen Flash Character",
+     "description": "快速、低成本的通义千问角色扮演模型，适合多语言角色对话",
+     "family": "qwen-flash",
+     "reasoning": false,
+     "tool_call": false,
+     "attachment": false,
+     "open_weights": false,
+     "release_date": "2026-01-13",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 32768,
+      "output": 32768
+     },
+     "cost": {
+      "input": 0.05,
+      "output": 0.4,
+      "cache_read": 0.01
      }
     },
     {
@@ -6208,10 +6338,63 @@
       "context": 32768,
       "output": 8192
      },
+     "status": "deprecated",
      "cost": {
       "input": 1.6,
       "output": 6.4,
       "cache_read": 0.32
+     }
+    },
+    {
+     "id": "qwen-mt-flash",
+     "name": "Qwen-MT Flash",
+     "description": "快速、低成本的翻译模型，覆盖 92 种语言，可控制术语和格式",
+     "reasoning": false,
+     "tool_call": false,
+     "attachment": false,
+     "open_weights": false,
+     "release_date": "2025-11-11",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 16384,
+      "output": 8192
+     },
+     "cost": {
+      "input": 0.16,
+      "output": 0.49
+     }
+    },
+    {
+     "id": "qwen-mt-lite",
+     "name": "Qwen-MT Lite",
+     "description": "轻量翻译模型，覆盖 32 种语言，适合实时、低成本的场景",
+     "reasoning": false,
+     "tool_call": false,
+     "attachment": false,
+     "open_weights": false,
+     "release_date": "2025-11-19",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 16384,
+      "output": 8192
+     },
+     "cost": {
+      "input": 0.12,
+      "output": 0.36
      }
     },
     {
@@ -6266,6 +6449,7 @@
       "context": 1000000,
       "output": 32768
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.4,
       "output": 1.2,
@@ -6280,6 +6464,35 @@
         "context_over": 256000
        }
       ]
+     }
+    },
+    {
+     "id": "qwen-plus-character",
+     "name": "Qwen Plus Character",
+     "description": "通义千问角色扮演模型，人设稳定、对话有共情，适合角色聊天",
+     "family": "qwen-plus",
+     "reasoning": false,
+     "tool_call": false,
+     "structured_output": true,
+     "attachment": false,
+     "open_weights": false,
+     "release_date": "2026-01-30",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 131072,
+      "output": 32768
+     },
+     "cost": {
+      "input": 0.5,
+      "output": 1.4,
+      "cache_read": 0.1
      }
     },
     {
@@ -6362,7 +6575,8 @@
      "limit": {
       "context": 53248,
       "output": 4096
-     }
+     },
+     "status": "deprecated"
     },
     {
      "id": "qwen3-coder-flash",
@@ -6374,7 +6588,6 @@
      "structured_output": true,
      "attachment": false,
      "open_weights": false,
-     "knowledge": "2025-04",
      "release_date": "2025-07-28",
      "modalities": {
       "input": [
@@ -6388,6 +6601,7 @@
       "context": 1000000,
       "output": 65536
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.3,
       "output": 1.5,
@@ -6445,6 +6659,7 @@
       "context": 65536,
       "output": 16384
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.43,
       "output": 1.66
@@ -6459,7 +6674,6 @@
      "tool_call": true,
      "attachment": true,
      "open_weights": true,
-     "knowledge": "2025-04",
      "release_date": "2025-04",
      "modalities": {
       "input": [
@@ -6490,7 +6704,6 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2025-04",
      "release_date": "2025-09-23",
      "modalities": {
       "input": [
@@ -6506,6 +6719,7 @@
       "context": 262144,
       "output": 32768
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.2,
       "output": 1.6,
@@ -6554,6 +6768,7 @@
       "context": 262144,
       "output": 65536
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.4,
       "output": 3.2
@@ -6584,6 +6799,7 @@
       "context": 262144,
       "output": 65536
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.3,
       "output": 2.4
@@ -6614,6 +6830,7 @@
       "context": 262144,
       "output": 65536
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.25,
       "output": 2
@@ -6675,12 +6892,80 @@
       "context": 1000000,
       "output": 65536
      },
+     "status": "deprecated",
      "canonical_model_id": "alibaba/qwen3.5-flash",
      "cost": {
       "input": 0.1,
       "output": 0.4,
       "cache_read": 0.01,
       "cache_write": 0.125
+     }
+    },
+    {
+     "id": "qwen3.5-omni-flash",
+     "name": "Qwen3.5 Omni Flash",
+     "description": "更快、更省的 Qwen3.5 全模态模型，能理解文本、图片、音频和视频，输出文字和语音",
+     "family": "qwen-omni-flash",
+     "reasoning": false,
+     "tool_call": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-03-30",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "audio",
+       "video"
+      ],
+      "output": [
+       "text",
+       "audio"
+      ]
+     },
+     "limit": {
+      "context": 262144,
+      "input": 196608,
+      "output": 65536
+     },
+     "canonical_model_id": "alibaba/qwen3.5-omni-flash",
+     "cost": {
+      "input": 0.4,
+      "output": 2.2
+     }
+    },
+    {
+     "id": "qwen3.5-omni-plus",
+     "name": "Qwen3.5 Omni Plus",
+     "description": "Qwen3.5 全模态模型，能理解文本、图片、音频和视频，输出文字和语音",
+     "family": "qwen-omni",
+     "reasoning": false,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-03-30",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "audio",
+       "video"
+      ],
+      "output": [
+       "text",
+       "audio"
+      ]
+     },
+     "limit": {
+      "context": 262144,
+      "input": 196608,
+      "output": 65536
+     },
+     "canonical_model_id": "alibaba/qwen3.5-omni-plus",
+     "cost": {
+      "input": 1.4,
+      "output": 8.3
      }
     },
     {
@@ -6693,7 +6978,6 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2025-04",
      "release_date": "2026-02-16",
      "modalities": {
       "input": [
@@ -6835,7 +7119,6 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2025-04",
      "release_date": "2026-04-02",
      "modalities": {
       "input": [
@@ -6957,7 +7240,6 @@
      "structured_output": true,
      "attachment": true,
      "open_weights": false,
-     "knowledge": "2025-04",
      "release_date": "2026-06-02",
      "modalities": {
       "input": [
@@ -6974,16 +7256,16 @@
       "output": 131072
      },
      "cost": {
-      "input": 0.4,
-      "output": 1.6,
-      "cache_read": 0.08,
-      "cache_write": 0.5,
+      "input": 0.276,
+      "output": 1.101,
+      "cache_read": 0.056,
+      "cache_write": 0.344,
       "tiers": [
        {
-        "input": 1.2,
-        "output": 4.8,
-        "cache_read": 0.24,
-        "cache_write": 1.5,
+        "input": 0.826,
+        "output": 3.301,
+        "cache_read": 0.166,
+        "cache_write": 1.032,
         "context_over": 256000
        }
       ]
@@ -7016,10 +7298,10 @@
      },
      "canonical_model_id": "alibaba/qwen3.8-flash",
      "cost": {
-      "input": 0.15,
-      "output": 0.47,
-      "cache_read": 0.016,
-      "cache_write": 0.2
+      "input": 0.113,
+      "output": 0.382,
+      "cache_read": 0.014,
+      "cache_write": 0.177
      }
     },
     {
@@ -7090,6 +7372,40 @@
      }
     },
     {
+     "id": "qwen4-35b-a3b",
+     "name": "Qwen4 35B-A3B",
+     "description": "Qwen 4 小型 MoE（总参数 350 亿、激活 30 亿），支持视觉、工具调用和推理",
+     "family": "qwen",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": true,
+     "release_date": "2026-12-04",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "input": 991808,
+      "output": 262144
+     },
+     "canonical_model_id": "alibaba/qwen4-35b-a3b",
+     "cost": {
+      "input": 0.06,
+      "output": 0.36,
+      "cache_read": 0.003,
+      "cache_write": 0.075
+     }
+    },
+    {
      "id": "qwen4-max",
      "name": "Qwen4 Max",
      "description": "旗舰多模态模型，适合编程、办公、前端设计和复杂智能体任务",
@@ -7117,10 +7433,10 @@
      },
      "canonical_model_id": "alibaba/qwen4-max",
      "cost": {
-      "input": 1.5,
-      "output": 4.5,
-      "cache_read": 0.075,
-      "cache_write": 1.875
+      "input": 1.413,
+      "output": 4.24,
+      "cache_read": 0.071,
+      "cache_write": 1.767
      }
     }
    ]
@@ -7144,15 +7460,18 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1000000,
-      "output": 384000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4.1-flash",
      "cost": {
@@ -7176,15 +7495,18 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1000000,
-      "output": 384000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
      "cost": {
@@ -7208,15 +7530,18 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1000000,
-      "output": 384000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
      "cost": {
@@ -7246,8 +7571,9 @@
       ]
      },
      "limit": {
-      "context": 1000000,
-      "output": 384000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4-flash-0731",
      "cost": {
@@ -7276,8 +7602,9 @@
       ]
      },
      "limit": {
-      "context": 1000000,
-      "output": 384000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
      },
      "canonical_model_id": "deepseek/deepseek-v4-pro-0813",
      "cost": {
@@ -7302,15 +7629,16 @@
        "text",
        "image",
        "audio",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 256000,
-      "input": 224000,
+      "context": 262144,
+      "input": 229376,
       "output": 131072
      },
      "canonical_model_id": "bytedance-seed/seed-2.0-lite",
@@ -7323,13 +7651,13 @@
         "input": 0.13359,
         "output": 0.80154,
         "cache_read": 0.02672,
-        "context_over": 32000
+        "context_over": 32768
        },
        {
         "input": 0.26718,
         "output": 1.60308,
         "cache_read": 0.05344,
-        "context_over": 128000
+        "context_over": 131072
        }
       ]
      }
@@ -7350,15 +7678,16 @@
        "text",
        "image",
        "audio",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 256000,
-      "input": 224000,
+      "context": 262144,
+      "input": 229376,
       "output": 131072
      },
      "canonical_model_id": "bytedance-seed/seed-2.0-mini",
@@ -7371,13 +7700,13 @@
         "input": 0.05937,
         "output": 0.59374,
         "cache_read": 0.01187,
-        "context_over": 32000
+        "context_over": 32768
        },
        {
         "input": 0.11875,
         "output": 1.18747,
         "cache_read": 0.02375,
-        "context_over": 128000
+        "context_over": 131072
        }
       ]
      }
@@ -7397,16 +7726,17 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 256000,
-      "input": 224000,
-      "output": 128000
+      "context": 262144,
+      "input": 229376,
+      "output": 131072
      },
      "status": "deprecated",
      "canonical_model_id": "bytedance-seed/seed-2.0-pro",
@@ -7419,13 +7749,13 @@
         "input": 0.71248,
         "output": 3.56241,
         "cache_read": 0.1425,
-        "context_over": 32000
+        "context_over": 32768
        },
        {
         "input": 1.42496,
         "output": 7.12482,
         "cache_read": 0.28499,
-        "context_over": 128000
+        "context_over": 131072
        }
       ]
      }
@@ -7446,15 +7776,17 @@
        "text",
        "image",
        "audio",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1024000,
-      "output": 256000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 262144
      },
      "canonical_model_id": "bytedance-seed/seed-2.1-lite",
      "cost": {
@@ -7478,16 +7810,17 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 256000,
-      "input": 256000,
-      "output": 256000
+      "context": 262144,
+      "input": 262144,
+      "output": 262144
      },
      "canonical_model_id": "bytedance-seed/seed-2.1-pro",
      "cost": {
@@ -7511,15 +7844,17 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1024000,
-      "output": 256000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 262144
      },
      "canonical_model_id": "bytedance-seed/seed-2.1-pro",
      "cost": {
@@ -7543,15 +7878,16 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 256000,
-      "output": 256000
+      "context": 262144,
+      "output": 262144
      },
      "canonical_model_id": "bytedance-seed/seed-2.1-turbo",
      "cost": {
@@ -7575,16 +7911,17 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 128000,
-      "input": 128000,
-      "output": 32000
+      "context": 131072,
+      "input": 131072,
+      "output": 32768
      },
      "canonical_model_id": "bytedance-seed/seed-character",
      "cost": {
@@ -7596,7 +7933,7 @@
         "input": 0.17812,
         "output": 0.8906,
         "cache_read": 0.02375,
-        "context_over": 32000
+        "context_over": 32768
        }
       ]
      }
@@ -7616,15 +7953,17 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
      "limit": {
-      "context": 1024000,
-      "output": 256000
+      "context": 1048576,
+      "input": 1048576,
+      "output": 262144
      },
      "canonical_model_id": "bytedance-seed/seed-evolving",
      "cost": {
@@ -7669,10 +8008,9 @@
      "family": "glm",
      "reasoning": true,
      "tool_call": true,
-     "structured_output": true,
      "attachment": false,
      "open_weights": true,
-     "release_date": "2026-06-13",
+     "release_date": "2026-06-16",
      "modalities": {
       "input": [
        "text"
@@ -7682,7 +8020,8 @@
       ]
      },
      "limit": {
-      "context": 1000000,
+      "context": 1048576,
+      "input": 1048576,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5.2",
@@ -7715,7 +8054,8 @@
       ]
      },
      "limit": {
-      "context": 1000000,
+      "context": 1048576,
+      "input": 1048576,
       "output": 131072
      },
      "canonical_model_id": "zhipuai/glm-5.3-flash",
@@ -7723,6 +8063,40 @@
       "input": 0.11875,
       "output": 0.41563,
       "cache_read": 0.03414
+     }
+    },
+    {
+     "id": "glm-5-4-261123",
+     "name": "GLM-5.4",
+     "description": "多模态 GLM 旗舰模型，适合编程、智能体和复杂项目交付",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-11-23",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "input": 1048576,
+      "output": 131072
+     },
+     "canonical_model_id": "zhipuai/glm-5.4",
+     "cost": {
+      "input": 1.19808,
+      "output": 4.19328,
+      "cache_read": 0.29952
      }
     },
     {
@@ -7740,7 +8114,8 @@
       "input": [
        "text",
        "image",
-       "video"
+       "video",
+       "pdf"
       ],
       "output": [
        "text"
@@ -7748,6 +8123,7 @@
      },
      "limit": {
       "context": 1048576,
+      "input": 1048576,
       "output": 1048576
      },
      "canonical_model_id": "moonshotai/kimi-k3.1-pro",
@@ -7787,6 +8163,7 @@
       "context": 256000,
       "output": 8192
      },
+     "status": "deprecated",
      "canonical_model_id": "mistral/codestral-2508",
      "cost": {
       "input": 0.3,
@@ -7819,6 +8196,7 @@
       "context": 256000,
       "output": 4096
      },
+     "status": "deprecated",
      "cost": {
       "input": 0.3,
       "output": 0.9,
@@ -7856,37 +8234,6 @@
       "input": 0.3,
       "output": 1.2,
       "cache_read": 0.007
-     }
-    },
-    {
-     "id": "glm-5-2",
-     "name": "GLM-5.2",
-     "description": "开源 GLM 旗舰模型，适合长程编程智能体和百万 token 上下文任务",
-     "family": "glm",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": false,
-     "open_weights": true,
-     "release_date": "2026-06-13",
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 1048576,
-      "output": 131072
-     },
-     "status": "deprecated",
-     "canonical_model_id": "zhipuai/glm-5.2",
-     "cost": {
-      "input": 1.4,
-      "output": 4.4,
-      "cache_read": 0.14
      }
     },
     {
@@ -8478,37 +8825,6 @@
      }
     },
     {
-     "id": "zai-glm-5-2",
-     "name": "GLM-5.2",
-     "description": "开源 GLM 旗舰模型，适合长程编程智能体和百万 token 上下文任务",
-     "family": "glm",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": false,
-     "open_weights": true,
-     "release_date": "2026-06-13",
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 1048576,
-      "output": 131072
-     },
-     "status": "deprecated",
-     "canonical_model_id": "zhipuai/glm-5.2",
-     "cost": {
-      "input": 1.4,
-      "output": 4.4,
-      "cache_read": 0.14
-     }
-    },
-    {
      "id": "zai-glm-5-3",
      "name": "GLM-5.3",
      "description": "GLM 旗舰模型，适合长程编程、智能体和复杂项目交付",
@@ -8569,6 +8885,37 @@
       "output": 0.5,
       "cache_read": 0.03
      }
+    },
+    {
+     "id": "zai-glm-5-4",
+     "name": "GLM-5.4",
+     "description": "多模态 GLM 旗舰模型，适合编程、智能体和复杂项目交付",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-11-23",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "output": 128000
+     },
+     "canonical_model_id": "zhipuai/glm-5.4",
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.14
+     }
     }
    ]
   },
@@ -8616,6 +8963,40 @@
         "context_over": 200000
        }
       ]
+     }
+    },
+    {
+     "id": "muse-ember-1.1",
+     "name": "Muse Ember 1.1",
+     "description": "Muse Ember 1.1 是 Meta 的高效推理模型，适合大批量智能体工作：工具调用、编程子任务、路由、信息提取，以及文档和图片理解；智能体任务完成率比 Muse Ember 1.0 更高",
+     "family": "muse-ember",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-12-08",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "output": 524288
+     },
+     "canonical_model_id": "meta/muse-ember-1.1",
+     "cost": {
+      "input": 0.07,
+      "output": 0.35,
+      "cache_read": 0.002
      }
     },
     {

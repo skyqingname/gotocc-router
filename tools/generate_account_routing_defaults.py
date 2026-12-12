@@ -21,6 +21,7 @@ target.write_text(
     f'const TakeoverUpstreamIdleSeconds = {config["takeover_upstream_idle_seconds"]}\n'
     f'const TakeoverTotalWaitSeconds = {config["takeover_total_wait_seconds"]}\n'
     f'const SessionFailedAccountAvoidSeconds = {config["session_failed_account_avoid_seconds"]}\n'
+    f'const SessionOwnerRecordTimeoutSeconds = {config["session_owner_record_timeout_seconds"]}\n'
     f'const OpenAIRelayUpstreamHTTP1 = {json.dumps(config["openai_relay_upstream_http1"])}\n'
     f'const APIKeyRequestGzipMinBytes = {config["api_key_request_gzip_min_bytes"]}\n'
     f'const APIKeyRequestGzipLevel = {config["api_key_request_gzip_level"]}\n\n'

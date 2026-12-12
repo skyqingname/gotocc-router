@@ -7,6 +7,7 @@ const TakeoverHeaderWaitSeconds = 20
 const TakeoverUpstreamIdleSeconds = 60
 const TakeoverTotalWaitSeconds = 180
 const SessionFailedAccountAvoidSeconds = 300
+const SessionOwnerRecordTimeoutSeconds = 3
 const OpenAIRelayUpstreamHTTP1 = true
 const APIKeyRequestGzipMinBytes = 65536
 const APIKeyRequestGzipLevel = 6

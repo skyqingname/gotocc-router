@@ -1,4 +1,4 @@
-// Adapted type-only surface from Ikaleio/lm-detector (MIT; see LICENSE.lm-detector).
+// Adapted type-only surface from Ikaleio/dubias, formerly Ikaleio/lm-detector (MIT; see LICENSE.lm-detector).
 export interface Challenge { id: string; expected_count: number; prompt: string }
 export interface Output { text: string; expected_count: number }
 export interface Bank {
