@@ -25,6 +25,7 @@
             {{ t('keyConsole.detail.copyKey') }}
           </button>
         </div>
+        <CcSwitchDownloadGuide v-if="showCcs && canConfigure" :key="apiKey.id" entry />
         <div class="detail-links">
           <button v-if="canConfigure" type="button" class="detail-link" data-test="key-detail-use" @click="emit('use')">
             <Icon name="terminal" size="xs" />{{ t('keys.useKey') }}
@@ -165,6 +166,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
+import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import Icon from '@/components/icons/Icon.vue'
 import DecodeText from '@/components/gotocc/motion/DecodeText.vue'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'

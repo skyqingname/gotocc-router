@@ -32,6 +32,12 @@
       "grokbuild": "grok_model"
     },
     "launch_detect_ms": 1500,
+    "download": {
+      "official_url": { "zh": "https://ccswitch.io/zh/download", "en": "https://ccswitch.io/en/download" },
+      "github_url": "https://github.com/farion1231/cc-switch/releases",
+      "brew_command": "brew install --cask cc-switch",
+      "keys_banner_storage_prefix": "gotocc_ccswitch_download_hidden_"
+    },
     "apps": [
       { "id": "claude", "label": "Claude Code", "default_name": "My Claude", "api_format": "anthropic", "endpoint": "root", "icon": "anthropic", "model_fields": ["model", "haikuModel", "sonnetModel", "opusModel"] },
       { "id": "codex", "label": "Codex", "default_name": "My Codex", "api_format": "openai_responses", "endpoint": "v1", "icon": "openai", "model_fields": ["model"] },

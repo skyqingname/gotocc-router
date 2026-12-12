@@ -78,6 +78,23 @@ export default {
         geminiNativeOnly: '{app} uses the Gemini native API, which only Gemini groups serve; "{group}" will answer 400.',
         messagesDispatchOff: '{app} uses /v1/messages, and "{group}" has Messages dispatch turned off; requests will be rejected (403).',
       },
+      download: {
+        title: 'Install CC Switch first',
+        lead: 'One-click import needs CC Switch (free and open source) installed on this computer. Install it, open it once, then come back and click "Import"; when the browser asks whether to open CC Switch, choose Allow.',
+        entry: 'No CC Switch yet? One-click import needs it installed on this computer (free and open source).',
+        entryAction: 'Download CC Switch',
+        entryCollapse: 'Hide',
+        official: 'Download from the official site',
+        github: 'Download on GitHub',
+        copyCommand: 'Copy install command',
+        dismiss: 'Hide the download guide',
+        notDetected: 'CC Switch did not open',
+        os: {
+          windows: 'Pick the installer (.msi): x64 for most PCs, ARM64 for ARM PCs.',
+          macos: 'Pick the .dmg; it runs on both Apple silicon and Intel. Or install it from Terminal:',
+          linux: 'Pick the AppImage, or the deb (Ubuntu 22.04+ / Debian 12+) or rpm.',
+        },
+      },
     },
     created: {
       title: 'API key created',

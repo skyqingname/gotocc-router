@@ -27,6 +27,7 @@
       >
         {{ step.done ? t(`consoleGuide.start.steps.${step.id}.again`) : t(`consoleGuide.start.steps.${step.id}.action`) }}
       </button>
+      <CcSwitchDownloadGuide v-if="step.id === 'ccswitch'" :entry="compact" class="ob-step-download" />
     </li>
   </ol>
 </template>
@@ -34,6 +35,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import type { OnboardingStepId } from '@/composables/useOnboardingProgress'
 
 const props = defineProps<{
@@ -73,6 +75,7 @@ function stateOf(index: number): 'done' | 'current' | 'todo' {
 .ob-step-title { font-size: 14px; font-weight: 650; color: var(--surface-text); }
 .ob-step[data-state='done'] .ob-step-title { color: var(--surface-muted); }
 .ob-step-desc { margin-top: 2px; font-size: 13px; line-height: 1.6; color: var(--surface-muted); }
+.ob-step-download { grid-column: 1 / -1; }
 .ob-steps-compact { gap: 8px; }
 .ob-steps-compact .ob-step { padding: 10px 12px; gap: 12px; background: var(--surface-soft); }
 .ob-steps-compact .ob-step-mark { height: 26px; width: 26px; font-size: 12px; }
