@@ -1737,6 +1737,10 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"codex_7d_reset_after_seconds",
 		"codex_usage_updated_at",
 		service.OpenAICodexUsageOwnerGenerationExtraKey,
+		// 账号+模型冷却的键带恢复代际：记失败、兜底复核用完整账号，候选筛选与冷却让路用本投影。
+		// 投影缺这个键时两边算出的键不同，筛选查不到冷却、让路也放不开，只剩兜底复核拒掉，
+		// 表现为分组里唯一的号冷却时整组 selection_order_exhausted。
+		service.RuntimeRecoveryGenerationExtraKey,
 		"auto_pause_5h_threshold",
 		"auto_pause_7d_threshold",
 		"auto_pause_5h_disabled",
