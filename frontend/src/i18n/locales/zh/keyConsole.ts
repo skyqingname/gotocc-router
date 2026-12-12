@@ -81,7 +81,8 @@ export default {
       download: {
         title: '先装好 CC Switch',
         lead: '一键导入要先在电脑上装好 CC Switch（免费开源）。装好后打开一次，再回来点「一键导入」；浏览器问是否打开 CC Switch 时，选「允许」。',
-        entry: '还没装 CC Switch？一键导入要先在电脑上装好它（免费开源）。',
+        entry: '还没装 CC Switch？一键导入要先装好它。',
+        pickPackage: '按系统选安装包',
         entryAction: '先下载 CC Switch',
         entryCollapse: '收起',
         official: '去官网下载',

@@ -39,7 +39,7 @@
           <KeyStatsBar :stats="overviewStats" />
           <div v-if="showCcs" class="gc-collapse" :data-open="!ccsDownloadHidden" :inert="ccsDownloadHidden || undefined">
             <div>
-              <CcSwitchDownloadGuide dismissible data-test="keys-ccs-download" @dismiss="hideCcsDownload" />
+              <CcSwitchDownloadGuide dismissible fold data-test="keys-ccs-download" @dismiss="hideCcsDownload" />
             </div>
           </div>
         </div>

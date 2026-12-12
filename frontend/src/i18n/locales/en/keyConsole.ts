@@ -81,7 +81,8 @@ export default {
       download: {
         title: 'Install CC Switch first',
         lead: 'One-click import needs CC Switch (free and open source) installed on this computer. Install it, open it once, then come back and click "Import"; when the browser asks whether to open CC Switch, choose Allow.',
-        entry: 'No CC Switch yet? One-click import needs it installed on this computer (free and open source).',
+        entry: 'No CC Switch yet? Install it before importing.',
+        pickPackage: 'Which file to pick',
         entryAction: 'Download CC Switch',
         entryCollapse: 'Hide',
         official: 'Download from the official site',
