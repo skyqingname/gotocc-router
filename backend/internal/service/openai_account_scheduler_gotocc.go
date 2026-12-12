@@ -35,13 +35,20 @@ func openAIAccountSupportsRequestedModel(ctx context.Context, account *Account, 
 
 // openAIAccountServesImagesModel reports whether the account takes an Images
 // request for the model: under the requested name, or under the image model the
-// account's own model mapping names for it.
+// account's own model mapping names for it. Compatible providers' image models
+// (Gemini, nano-banana) are served by API keys only.
 func openAIAccountServesImagesModel(account *Account, requestedModel string) bool {
 	if account.IsModelDirectlySupported(requestedModel) {
 		return true
 	}
 	mappedModel, matched := account.ResolveMappedModel(requestedModel)
-	return matched && validateCompatibleImagesModel(mappedModel) == nil
+	if !matched {
+		return false
+	}
+	if account.IsOpenAIApiKey() {
+		return validateCompatibleImagesModel(mappedModel) == nil
+	}
+	return validateOpenAIImagesModel(mappedModel) == nil
 }
 
 // openAIImagesUpstreamModel is the model name an Images request carries to the

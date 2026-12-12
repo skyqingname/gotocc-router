@@ -23,9 +23,10 @@ import (
 type apiKeyRequestCompressionKey struct{}
 
 // markAPIKeyRequestCompression runs in the shared outbound preparation, where
-// the credential account is known; the transport encodes the body later.
+// the credential account is known; the transport encodes the body later. Grok
+// accounts compress by their own gateway.grok switch.
 func markAPIKeyRequestCompression(req *http.Request, account *Account) {
-	if account != nil && account.Type == AccountTypeAPIKey {
+	if account != nil && account.Type == AccountTypeAPIKey && !account.IsGrok() {
 		*req = *req.WithContext(context.WithValue(req.Context(), apiKeyRequestCompressionKey{}, true))
 	}
 }

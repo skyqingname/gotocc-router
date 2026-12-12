@@ -5,6 +5,7 @@
   "takeover_upstream_idle_seconds": 60,
   "takeover_total_wait_seconds": 180,
   "session_failed_account_avoid_seconds": 300,
+  "session_owner_record_timeout_seconds": 3,
   "openai_relay_upstream_http1": true,
   "api_key_request_gzip_min_bytes": 65536,
   "api_key_request_gzip_level": 6,

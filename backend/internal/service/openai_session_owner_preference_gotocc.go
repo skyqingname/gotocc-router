@@ -107,15 +107,20 @@ func settleOpenAISessionOwner(ctx context.Context, selection *AccountSelectionRe
 
 // recordOpenAISessionOwner runs when the attempt's account answers the request.
 // An account that answered in place of the recorded owner becomes the owner,
-// unless another request of the session changed the owner first. Call with the
-// attempt locked.
+// unless another request of the session changed the owner first. An account
+// that answers is off the session's failure list, also after a same-account
+// retry. Call with the attempt locked.
 func (a *openAISessionRouteAttempt) recordOpenAISessionOwner(ctx context.Context) {
+	openAISessionFailedAccounts.forget(openAISessionKey{domain: a.route.AuthzDomain, digest: a.route.SessionDigest}, a.accountID)
 	selected, ok := a.store.(selectedOpenAISessionRoute)
 	if !ok || selected.move == nil {
 		return
 	}
 	store, from := selected.move.store, selected.move.from
-	ctx = context.WithoutCancel(ctx)
+	// The owner change outlives a client that leaves after the first output, and
+	// waits for the database no longer than its budget: the answer goes out either way.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountbalance.SessionOwnerRecordTimeoutSeconds*time.Second)
+	defer cancel()
 	lease := openAISessionRouteLeaseID()
 	if _, err := store.BeginMigration(ctx, from.AuthzDomain, from.SessionDigest, from.Generation, a.accountID, lease, a.reason, time.Minute); err == nil {
 		if moved, err := store.CommitOwner(ctx, from.AuthzDomain, from.SessionDigest, lease, a.accountID); err == nil {
@@ -215,6 +220,15 @@ func (f *openAISessionAccountFailures) note(session openAISessionKey, accountID 
 		f.entries[session] = make(map[int64]time.Time)
 	}
 	f.entries[session][accountID] = now.Add(accountbalance.SessionFailedAccountAvoidSeconds * time.Second)
+}
+
+func (f *openAISessionAccountFailures) forget(session openAISessionKey, accountID int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.entries[session], accountID)
+	if len(f.entries[session]) == 0 {
+		delete(f.entries, session)
+	}
 }
 
 func (f *openAISessionAccountFailures) active(session openAISessionKey, now time.Time) map[int64]struct{} {

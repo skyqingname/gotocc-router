@@ -886,6 +886,7 @@ var grokSameSKUAliases = map[string]string{
 	"grok-4.20-non-reasoning":      "grok-4.20",
 	"grok-composer":                "grok-build-0.1",
 	"grok-composer-2.5-fast":       "grok-build-0.1",
+	"grok-4.7-latest":              "grok-4.7",
 }
 
 func lastPricingSegment(model string) string {
