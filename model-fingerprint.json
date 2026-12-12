@@ -1,6 +1,6 @@
 {
-  "reference_repository": "https://github.com/Ikaleio/lm-detector",
-  "reference_commit": "33fb43f26670be0ed7817ab13e5c4c4731ccb76a",
+  "reference_repository": "https://github.com/Ikaleio/dubias",
+  "reference_commit": "dbd87fdc57e20a7f4409e54f24009154968ee680",
   "reference_website": "https://lm.ikale.io/",
   "challenge_count": 3,
   "max_output_tokens": 8192,
