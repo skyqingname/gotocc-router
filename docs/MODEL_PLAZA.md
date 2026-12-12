@@ -172,3 +172,21 @@ passthrough; GPT-6.2-specific request handling arrives with a later fixed
 upstream release. Sources: [OpenAI pricing](https://developers.openai.com/api/docs/pricing),
 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol),
 [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
+
+The 2026-12-12 snapshot has 286 provider entries: 18 added (among them GPT-6.3
+Astra, GLM-5.4, MiniMax M4, Muse Ember 1.1 and Qwen4 35B A3B), seven retired by
+the source and twelve price changes, none of them on a model with an exact card.
+Fourteen new descriptions have Chinese text. Every text model that production
+groups offer without a channel price was checked against the publisher's page
+on that day. Five exact cards were added, all with `prefer_bundled_pricing`:
+GPT-6.3 Astra 8/40/0.40 with a 10 30-minute write, Fast twice and Batch half the
+Standard rate, above 272K input tokens input and cache doubled and output 1.5
+times (no Ultrafast; 12-hour writes of 20 and 40 billed at the 30-minute rate);
+Claude Fable 5 and Fable 5.1 10/50 with 12.50 5-minute and 20 1-hour writes and
+cache reads of 1.00 and 0.25; Gemini 4 Neon 3/15/0.15 and priority 5.40/27/0.27;
+and Grok 4.7, whose bundled entry lacked the 1.00 cached-input rate at or above
+200K prompt tokens (2/0.50/6 below, 4/1/12 above). Sources:
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
+[Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing),
+[Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-4-neon),
+[xAI models](https://docs.x.ai/docs/models).
