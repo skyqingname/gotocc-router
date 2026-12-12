@@ -95,7 +95,7 @@ export default {
         },
         ccswitch: {
           title: 'Import into CC Switch',
-          desc: 'Write the key and request URL into Claude Code, Codex and more in one click.',
+          desc: 'Write the key and request URL into Claude Code, Codex and more in one click. No CC Switch yet? Download and install it first; the download link is right below.',
           action: 'Import',
           again: 'Import again',
         },
@@ -133,11 +133,11 @@ export default {
         },
         list: {
           title: 'Your keys live here',
-          body: 'Keys are listed by platform. Click any row for details: one-click CC Switch import and logs are there.',
+          body: 'Keys are listed by platform. Click any row for details: one-click CC Switch import and logs are there. No CC Switch yet? The download guide is at the top of the page.',
         },
         ccswitch: {
           title: 'One-click CC Switch import',
-          body: 'In key details, pick a client and model here to write the config into Claude Code, Codex and more at once.',
+          body: 'In key details, pick a client and model here to write the config into Claude Code, Codex and more at once. No CC Switch yet? Click "Download CC Switch" below, install it and open it once, then import.',
         },
         logs: {
           title: 'View logs',

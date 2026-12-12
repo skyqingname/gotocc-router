@@ -37,6 +37,11 @@
             </div>
           </div>
           <KeyStatsBar :stats="overviewStats" />
+          <div v-if="showCcs" class="gc-collapse" :data-open="!ccsDownloadHidden" :inert="ccsDownloadHidden || undefined">
+            <div>
+              <CcSwitchDownloadGuide dismissible fold data-test="keys-ccs-download" @dismiss="hideCcsDownload" />
+            </div>
+          </div>
         </div>
       </template>
 
@@ -736,6 +741,7 @@
       <div class="gc-collapse" :data-open="!!createdKey">
         <div>
           <KeyCreatedPanel v-if="createdKey" :api-key="createdKey" :base-url="endpointBaseUrl" />
+          <CcSwitchDownloadGuide v-if="createdKey && showCcs" entry class="mt-4" data-test="key-created-ccs-download" />
         </div>
       </div>
       <template #footer>
@@ -977,10 +983,12 @@ import KeyStatsBar, { type KeyStat } from '@/components/keys/KeyStatsBar.vue'
 import KeyDetailDialog from '@/components/keys/KeyDetailDialog.vue'
 import KeyCreatedPanel from '@/components/keys/KeyCreatedPanel.vue'
 import CcSwitchImportDialog from '@/components/keys/CcSwitchImportDialog.vue'
+import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import SpotlightTour, { type TourStep } from '@/components/gotocc/onboarding/SpotlightTour.vue'
 import { ccSwitchApp, ccSwitchProtocolIssue, defaultCcSwitchAppId } from '@/utils/ccswitchImport'
 import { useAuthStore } from '@/stores/auth'
 import consoleGuide from '../../../../console-guide.json'
+import keyConsole from '../../../../key-console.json'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import GroupRateSummary from '@/components/keys/GroupRateSummary.vue'
@@ -1842,6 +1850,14 @@ watch(scope, loadScopeStats)
 // 导览，放完再打开。tour=1（头像菜单「密钥页导览」）只放导览。
 const authStore = useAuthStore()
 const tourSeenKey = () => `${consoleGuide.keys_tour.storage_prefix}${authStore.user!.id}`
+
+// 页面上方的「下载 CC Switch」引导：用户收起后按账号记在本地（键名前缀在根目录 key-console.json）。
+const ccsDownloadHiddenKey = `${keyConsole.ccswitch.download.keys_banner_storage_prefix}${authStore.user!.id}`
+const ccsDownloadHidden = ref(localStorage.getItem(ccsDownloadHiddenKey) === '1')
+const hideCcsDownload = () => {
+  localStorage.setItem(ccsDownloadHiddenKey, '1')
+  ccsDownloadHidden.value = true
+}
 const tourOpen = ref(false)
 let tourIntent = ''
 

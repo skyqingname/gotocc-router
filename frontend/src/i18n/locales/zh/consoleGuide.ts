@@ -95,7 +95,7 @@ export default {
         },
         ccswitch: {
           title: '一键导入 CC Switch',
-          desc: '把密钥和请求地址一键写进 Claude Code、Codex 等客户端，不用手动改配置。',
+          desc: '把密钥和请求地址一键写进 Claude Code、Codex 等客户端，不用手动改配置。没装 CC Switch 的先下载安装，下面就有下载入口。',
           action: '去导入',
           again: '再导入一次',
         },
@@ -133,11 +133,11 @@ export default {
         },
         list: {
           title: '密钥都在这里',
-          body: '建好的密钥按平台分组列在这里。点任意一行打开详情，一键导入 CC Switch 和查看日志都在里面。',
+          body: '建好的密钥按平台分组列在这里。点任意一行打开详情，一键导入 CC Switch 和查看日志都在里面；没装 CC Switch 的，页面上方有下载引导。',
         },
         ccswitch: {
           title: '一键导入 CC Switch',
-          body: '在密钥详情里点这里，选好客户端和模型，就能把配置一次写进 Claude Code、Codex 等应用。',
+          body: '在密钥详情里点这里，选好客户端和模型，就能把配置一次写进 Claude Code、Codex 等应用。没装 CC Switch 的先点下面的「先下载 CC Switch」，装好打开一次再来导入。',
         },
         logs: {
           title: '查看日志',
