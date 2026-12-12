@@ -1,18 +1,33 @@
-# GoToCC 0.2.27+custom.004
+# GoToCC 0.2.27+custom.005
 
-本版包含自 0.2.27+custom.003 发布以来的网关改动，上游基线不变，仍为 Plus `v0.2.27+custom.001`。
+本版包含自 0.2.27+custom.004 发布以来的改动，上游基线不变，仍为 Plus `v0.2.27+custom.001`。
 
 ## 本版
 
-- API Key 账号的请求体压缩：所有 API Key 账号（中转站）的对话请求，即 Responses、Chat Completions、Claude Messages、Gemini `generateContent` / `streamGenerateContent`，请求体不小于 64KB 时以 gzip 压缩发出并声明 `Content-Encoding: gzip`。压缩在所有改写和出站观测之后、交给传输层之前进行，上游解开后与原样上传的内容逐字节相同。直连 OpenAI 官方接口（`api.openai.com`、`gov.api.openai.com`）的 API Key 账号原样发送（官方只接受原样或 zstd）；OAuth 账号不变；图片、视频、Embeddings、令牌计数、上下文压缩接口不变；已声明编码的请求（Grok 协商的 zstd）不再压缩。门槛、压缩级别和适用路径是根参数 `account-routing-defaults.json` 的 `api_key_request_gzip_min_bytes`（65536）、`api_key_request_gzip_level`（6）、`api_key_request_gzip_path_suffixes`。现有中转站均已用真实请求确认能解开 gzip；以后接入的 API Key 上游也须能解开 gzip 请求体。
-- 中转站账号经 HTTP/1.1 上传：OpenAI 平台的中转站账号（API Key 且地址不是官方）的 Responses、透传、Chat Completions、图片、Embeddings、令牌计数改经 HTTP/1.1 连上游，OAuth 账号与直连官方的 API Key 账号仍走 HTTP/2。HTTP/2 的 64KB 流窗口在跨洋链路上把大请求体上传卡在约 350KB/秒，9MB 请求体在往返 180 毫秒的复现链路上从 26 秒降到 2.5 秒。连接数上限取默认连接池设置，同时在途的请求由账号并发数限制；开关为根参数 `openai_relay_upstream_http1`。
-- 会话主账号改为偏好：同一会话的下一条请求先试主账号；主账号不能接，或刚在输出开始后让这个会话失败过（按根参数 `session_failed_account_avoid_seconds` 记 300 秒），选号时就交给能接的账号，请求不再因会话路由报 `Session routing is temporarily unavailable`、`Session takeover timed out`。接手的账号答出第一段内容时才把会话记到它名下，没答上来就保留原主账号。依赖主账号上保存的上下文的请求（`previous_response_id`、`item_reference`、缺调用的工具输出）仍留在主账号。
-- 账号+模型连续失败冷却不再拦住最后一个账号：选号因冷却落空时，放开本分组为该模型冷却中的账号再选一次，连续失败次数保留，本次请求已试过的账号不放开。分组只剩一个可用账号时，上游短暂出错后请求不再全部在网关秒回 503 `Service temporarily unavailable`。
-- GPT 图片模型的 `response_format`：API Key 账号发往官方接口时去掉该字段（含空值），客户端要 `url` 时把 base64 结果以 data URL 给出，上游已给 `url` 的原样返回，与 OAuth 账号一致；修复直连官方的账号图片请求带该字段时回 400 `Unknown parameter: 'response_format'`。发往中转站的请求保留该字段，流式不变，计费按上游原始响应。
-- 图片接口认账号自己的模型映射：账号把图片模型映射到另一个图片模型（如 `gpt-image-2.6 → gpt-image-2.6-flare`）时，选号认这个账号，上游收到映射后的型号；使用记录同时记请求模型和上游模型，计费按请求模型。此前这类请求在选号阶段报 503 `No available compatible accounts`。
-- Responses 请求的热路径：内容审核只做记录（观察模式、无哈希预查、无会话拦截）时不再挡在请求前面，在后台对副本照常记录，其余审核配置仍先审再放行；加密推理内容的恢复体与等待上游响应并行准备；Codex 引导改写与文件引用检测先做不解码整个请求体的排除判断。发往上游的请求体和审核记录不变。
+- 模型广场价格：按 2026-12-12 OpenAI、Anthropic、Google、xAI 官方价格页逐个核对内置价卡，在售型号与官方一致的不动，补上缺的价卡（每百万 Token）。分组或渠道里配了价格的，广场照旧显示配置的价格。
+  - GPT-6.3 Astra：输入 $8、输出 $40、缓存读 $0.40、缓存写 $10；优先档 2 倍、Batch 半价；单次输入超过 272K 时输入与缓存 ×2、输出 ×1.5；上下文 922K 输入、128K 输出。
+  - Claude Fable 5 / Fable 5.1：输入 $10、输出 $50、缓存写 $12.50（1 小时 $20）、缓存读分别为 $1 和 $0.25；Batch 半价；1M 上下文。此前这两个型号按程序内置兜底价正确计费，只是广场上没有价卡。
+  - Gemini 4 Neon：输入 $3、输出 $15、缓存读 $0.15；优先档 $5.40 / $27 / $0.27；1M 输入、65K 输出。
+  - Grok 4.7：补上 200K 以上的缓存读价 $1。
+  - 带推理档后缀的 `gpt-6.3-astra-high`、`gemini-4-neon-high` 等，以及 `grok-4.7-latest`，按对应型号的价卡计费，不再落到平台兜底价。
+  - 官方参考价与模型介绍的目录从 275 个型号更新到 286 个，新增型号都有中文介绍。
+- 模型指纹库：参考库换到 Ikaleio/dubias（原 lm-detector）`dbd87fd`，可识别的模型从 72 个增加到 84 个，新增 GPT-6.3 Astra、Gemini 4 Neon、GLM-5.4、Qwen4 Max、Qwen4 35B-A3B、MiniMax M4、Step-5、混元 HY4 / HY4 Flash、SWE-2.1、Ergo 1.0、Muse Ember 1.1。挑战题新增俄、德、西、葡、意、越 6 种语言；修复模型回答被截断时按多出的数字打分导致排名偏差的问题；检测弹窗底部的来源名改为 Dubias。
+- CC Switch 下载引导：一键导入要先在电脑上装好 CC Switch，下载入口现在放在用户找得到的地方。
+  - 开始使用页第 3 步「一键导入 CC Switch」下方、API 密钥页顶部各放一张完整的下载卡片：官网下载、GitHub 下载，以及 Windows / macOS / Linux 各选哪个安装包，macOS 附 `brew install --cask cc-switch` 一键复制。API 密钥页的卡片可以关掉，关掉后按用户记住。
+  - 仪表盘新手引导第 3 步、密钥详情、一键导入弹窗、创建密钥成功页放一行「还没装 CC Switch？」入口，点开就地展开完整卡片。
+  - 点「打开 CC Switch」后没检测到程序时，弹窗不再只弹一句「未安装」，而是把下载卡片放到弹窗顶部。启动检测一次只留一个，再点导入、关掉弹窗或离开页面时上一次检测作废，不会影响下一次打开的弹窗。
+  - 新手教程和页面引导里导入那一步的说明加上「没装先下载」。
+  - 官网地址按界面语言选中文或英文页；链接、安装命令和关闭记录的存储键在根参数 `key-console.json` 的 `ccswitch.download`。管理员隐藏一键导入按钮（`hide_ccs_import_button`）时，下载引导一起隐藏。
+- 网关修复：
+  - 分组里唯一的账号处于账号+模型冷却时，冷却让路没有生效，整组仍报 `selection_order_exhausted`。原因是调度快照缺恢复代际字段，现已补上。
+  - 两条请求同时撞上冷却时，先到的解除了冷却，后到的请求也会再选一次号，不再报无可用账号。
+  - 只能由会话主账号继续的请求（`previous_response_id`、`item_reference`），在主账号只处于网关自己的短暂冷却时直接交给主账号，不再回「请重发完整历史」。
+  - 同账号重试成功后，账号从这个会话的失败名单里移除，下一条请求不再躲开它 300 秒。
+  - 换号后写会话主账号的数据库操作最多等 3 秒（根参数 `account-routing-defaults.json` 的 `session_owner_record_timeout_seconds`），数据库卡住时不再拖住首段输出和并发名额；没写成时另用一份同样的时限放掉这次的迁移租约，下一条请求不会碰上残留租约。
+  - 图片接口：OAuth 账号只接模型映射指向 GPT 图片型号（`gpt-image-*`）的请求；映射到 Gemini、Grok、nano-banana 图片型号的，只交给 API Key 账号。
+  - Grok 账号的请求压缩只听 `gateway.grok` 的开关，关掉后发送原始 JSON，不再被 API Key 账号的 gzip 压缩。
 
 ## 数据库与回退
 
-- 没有数据库迁移，没有新的系统设置键。新增的根参数编译进程序，改动见 `account-routing-defaults.json`。
-- 回退换回 0.2.27+custom.003 即恢复原行为，没有数据需要处理。
+- 没有数据库迁移，没有新的系统设置键。新增的根参数编译进程序，见 `account-routing-defaults.json`、`key-console.json`。
+- 回退换回 0.2.27+custom.004 即恢复原行为，没有数据需要处理；用户浏览器里记下的「已关闭下载卡片」标记留着无害。
