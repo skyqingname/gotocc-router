@@ -153,6 +153,14 @@ could not be verified and decrypted/parsed. Recovery retains the same account
 identity and existing one-retry/lineage rules; unrelated signature errors do
 not trigger this path.
 
+When the OpenAI Chat Completions bridge forwards a request to Responses with
+`X-OpenAI-Internal-Codex-Responses-Lite: true`, it enforces
+`reasoning.context=all_turns` and `parallel_tool_calls=false` after conversion.
+This applies to both Chat messages and Responses-shaped input sent to the
+Chat endpoint. Existing reasoning effort, summary and converted tools are
+preserved. Native Chat forwarding and requests without Lite keep their usual
+behavior.
+
 Chat compatibility preserves `developer` roles, named tool choices and legacy
 function-call/result pairing. Responses refusal output maps to Chat's
 `message.refusal`/`delta.refusal` field separately from ordinary content. Delta,
