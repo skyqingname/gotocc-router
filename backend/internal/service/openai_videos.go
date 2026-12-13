@@ -28,6 +28,7 @@ var openAIVideoAllowedHeaders = map[string]bool{
 
 // OpenAIVideoForwardInput describes the OpenAI-compatible video task surface.
 type OpenAIVideoForwardInput struct {
+	PersistedTask      *OpenAIVideoTask
 	ProviderConfig     *videoprotocol.Config
 	TaskID             string
 	Method             string
@@ -146,6 +147,15 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 	}
 
 	input.Path = normalizeOpenAIVideoForwardPath(input.Path)
+	// Only an authorized, completed download can reuse a missing-file result.
+	// Check before resolving the provider URL, which may itself require a poll.
+	var contentKey string
+	if input.Method == http.MethodGet && strings.HasSuffix(input.Path, "/content") {
+		contentKey = completedVideoContentKey(input.PersistedTask)
+		if status := s.videoContentMissStatus(contentKey); status != 0 {
+			return nil, writeVideoContentUnavailable(c, status)
+		}
+	}
 	if input.UpstreamModel == "" {
 		input.UpstreamModel = input.Model
 	}
@@ -177,6 +187,13 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 	}
 	defer func() { _ = response.Body.Close() }()
 
+	if contentKey != "" && (response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone) {
+		if s.videoContentMisses != nil {
+			s.videoContentMisses.SetDefault(contentKey, response.StatusCode)
+		}
+		setOpsUpstreamError(c, response.StatusCode, videoContentUnavailableMessage, "")
+		return nil, writeVideoContentUnavailable(c, response.StatusCode)
+	}
 	if response.StatusCode >= http.StatusBadRequest {
 		body := s.readUpstreamErrorBody(response)
 		_ = response.Body.Close()

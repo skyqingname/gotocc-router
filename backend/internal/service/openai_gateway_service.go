@@ -24,6 +24,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/util/responseheaders"
 	"github.com/cespare/xxhash/v2"
 	"github.com/gin-gonic/gin"
+	gocache "github.com/patrickmn/go-cache"
 	"go.uber.org/zap"
 )
 
@@ -651,6 +652,7 @@ type OpenAIGatewayService struct {
 	userPlatformQuotaRepo  UserPlatformQuotaRepository
 	liveAttestation        liveattestation.Provider
 	liveAttestationCipher  SecretEncryptor
+	videoContentMisses     *gocache.Cache
 	openAIVideoTaskRepo    OpenAIVideoTaskRepository
 	openAIVideoBillingRepo OpenAIVideoBillingRepository
 	openAIVideoAPIKeyRepo  APIKeyRepository
@@ -749,7 +751,9 @@ func NewOpenAIGatewayService(
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
 	sessionRouteStore OpenAISessionRouteStore,
 ) *OpenAIGatewayService {
+	videoMissTTL := time.Duration(accountbalance.VideoContentUnavailableSeconds) * time.Second
 	svc := &OpenAIGatewayService{
+		videoContentMisses:  gocache.New(videoMissTTL, videoMissTTL),
 		accountRepo:         accountRepo,
 		usageLogRepo:        usageLogRepo,
 		usageBillingRepo:    usageBillingRepo,

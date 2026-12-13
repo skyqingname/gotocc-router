@@ -115,7 +115,7 @@
             <pre class="overflow-auto rounded-xl bg-gray-900 p-4 text-xs leading-5 text-gray-100"><code>{{ statusExample }}</code></pre>
             <button type="button" class="absolute right-3 top-3 rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-white/20" @click="copy(statusExample)">复制</button>
           </div>
-          <p class="text-xs text-gray-500 dark:text-dark-400">查询和下载使用创建时的同一个密钥；任务会固定在创建时的上游账号上，无需再次传模型。</p>
+          <p class="text-xs text-gray-500 dark:text-dark-400">查询和下载使用创建时的同一个密钥；任务会固定在创建时的上游账号上，无需再次传模型。视频完成后请及时下载保存，上游可能只在有限时间内保留文件。</p>
         </section>
 
         <!-- 计费与失败 -->
@@ -202,6 +202,7 @@ const errors: [string, string, string][] = [
   ['403', '余额不足或无权使用', '充值，或确认密钥所属分组包含该模型。'],
   ['429', '请求过快或达到额度上限', '降低并发并指数退避；额度类限制按返回的重置时间再试。'],
   ['404', '任务不存在', '检查任务 id 是否来自同一个密钥。'],
+  ['404 / 410', '已完成的视频文件不可用', '下载返回 video_content_unavailable 时停止自动重试，检查已保存的副本。任务状态和费用保持不变。'],
   ['502 / 503 / 504', '上游暂时不可用', '创建未返回 id 时再谨慎重试；已拿到 id 的继续轮询。'],
 ]
 
