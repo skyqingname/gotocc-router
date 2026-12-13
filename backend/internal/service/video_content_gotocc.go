@@ -31,6 +31,9 @@ func (s *OpenAIGatewayService) videoContentMissStatus(key string) int {
 
 func writeVideoContentUnavailable(c *gin.Context, status int) error {
 	if c != nil && c.Writer != nil && !c.Writer.Written() {
+		// The error is entirely local. No provider message, body or headers
+		// are forwarded, including when serving the cached status.
+		MarkLocalOpenAIError(c)
 		c.Header("Cache-Control", "no-store")
 		c.JSON(status, gin.H{"error": gin.H{
 			"type": "invalid_request_error", "code": "video_content_unavailable",
