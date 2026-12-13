@@ -32,8 +32,8 @@ const mode = computed(() => appStore.cachedPublicSettings!.payment_redeem_purcha
 </script>
 
 <style scoped>
-.wallet-shop { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; border-radius: var(--surface-radius); }
+.wallet-shop { overflow: hidden; border-radius: var(--surface-radius); }
 .wallet-shop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--surface-edge); }
-.wallet-shop-frame { display: block; width: 100%; min-height: 70vh; flex: 1; border: 0; background: #fff; }
+.wallet-shop-frame { display: block; width: 100%; height: max(100dvh, 960px); border: 0; background: #fff; }
 .wallet-shop-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-radius: var(--surface-radius); }
 </style>
