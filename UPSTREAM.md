@@ -6,6 +6,12 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.27+custom.006` (2026-12-13, branch `codex/lite-wallet-20261213`)
+keeps the `LuckyKuang/sub2api-plus v0.2.27+custom.001` baseline and builds on
+owned main `424c5a334` from `v0.2.27+custom.005`. It aligns Chat to Responses
+Lite fields, handles unavailable files for completed videos, and lets the
+wallet balance scroll with the embedded shop. No migration is required.
+
 GoToCC `0.2.27+custom.005` (2026-12-12, branch `claude/plaza-refresh`) keeps
 the same upstream baseline and adds owned changes on top of
 `v0.2.27+custom.004` (owned main `634c4e6c5`): refreshed model plaza price

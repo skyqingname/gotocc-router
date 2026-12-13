@@ -114,7 +114,11 @@ func (s *VideoTaskUserService) List(ctx context.Context, actorUserID int64, filt
 	}
 	data := make([]VideoTaskUserView, 0, len(tasks))
 	for _, task := range tasks {
-		data = append(data, videoTaskUserView(task))
+		view := videoTaskUserView(task)
+		if s.gateway.videoContentMissStatus(completedVideoContentKey(task)) != 0 {
+			view.ContentAvailable = false
+		}
+		data = append(data, view)
 	}
 	return &VideoTaskUserListResponse{Object: "list", Data: data, HasMore: hasMore}, nil
 }
@@ -156,6 +160,7 @@ func (s *VideoTaskUserService) ServeContent(ctx context.Context, c *gin.Context,
 		return ErrVideoTaskUserContentUnavailable.WithCause(err)
 	}
 	_, err = s.gateway.ForwardVideo(ctx, c, account, OpenAIVideoForwardInput{
+		PersistedTask:  task,
 		ProviderConfig: task.ProviderConfig,
 		TaskID:         *task.TaskID,
 		Method:         http.MethodGet,
@@ -163,6 +168,9 @@ func (s *VideoTaskUserService) ServeContent(ctx context.Context, c *gin.Context,
 		Model:          task.RequestedModel,
 		UpstreamModel:  task.UpstreamModel,
 	})
+	if errors.Is(err, ErrVideoContentUnavailable) {
+		return err // ForwardVideo wrote the structured download error.
+	}
 	if err != nil {
 		logger.L().Warn("video_task_user.content_failed", zap.Int64("task_row_id", task.ID), zap.Int64("account_id", task.AccountID), zap.Error(err))
 		return ErrVideoTaskUserContentUnavailable.WithCause(err)

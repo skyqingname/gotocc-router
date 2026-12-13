@@ -49,6 +49,9 @@
             {{ t('gotocc.taskCenter.video.download') }}
           </button>
         </div>
+        <span v-else-if="task.status === 'completed' && task.id" class="max-w-xs text-xs surface-muted">
+          {{ t('gotocc.taskCenter.video.contentErrors.fileMissing') }}
+        </span>
       </div>
     </li>
   </ul>

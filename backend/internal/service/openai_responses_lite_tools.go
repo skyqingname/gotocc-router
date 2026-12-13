@@ -253,6 +253,24 @@ func normalizeOpenAIResponsesLiteToolsPayload(body []byte) ([]byte, bool, error)
 	return rebuilt, true, nil
 }
 
+// Chat has already converted its tools. Keep that catalog intact while
+// enforcing the same reasoning and parallelism as a Lite Responses request.
+func normalizeChatResponsesLiteBody(body []byte) ([]byte, error) {
+	var requestBody map[string]any
+	if err := decodeOpenAIJSONUseNumber(body, &requestBody); err != nil {
+		return nil, fmt.Errorf("decode chat responses Lite request: %w", err)
+	}
+	changed, err := ensureOpenAIResponsesLiteReasoningContext(requestBody)
+	if err != nil {
+		return nil, err
+	}
+	changed, err = ensureOpenAIResponsesLiteParallelToolCalls(requestBody, changed)
+	if err != nil || !changed {
+		return body, err
+	}
+	return marshalOpenAIUpstreamJSON(requestBody)
+}
+
 func normalizeOpenAIResponsesLiteParallelToolCallsPayload(body []byte) ([]byte, bool, error) {
 	var requestBody map[string]any
 	if err := decodeOpenAIJSONUseNumber(body, &requestBody); err != nil {

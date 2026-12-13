@@ -274,6 +274,7 @@ func (h *OpenAIGatewayHandler) handleOpenAIVideoProxy(c *gin.Context, chargeRequ
 	}
 	forwardStart := time.Now()
 	result, forwardErr := h.gatewayService.ForwardVideo(c.Request.Context(), c, account, service.OpenAIVideoForwardInput{
+		PersistedTask:  persistedTask,
 		ProviderConfig: providerConfig,
 		TaskID: func() string {
 			if persistedTask != nil && persistedTask.TaskID != nil {
@@ -304,6 +305,9 @@ func (h *OpenAIGatewayHandler) handleOpenAIVideoProxy(c *gin.Context, chargeRequ
 			account, openAIAccountScheduleModel(c, account, requestModel, false, result),
 			openAIForwardSucceededForScheduling(forwardErr, result), nil, forwardErr,
 		)
+	}
+	if errors.Is(forwardErr, service.ErrVideoContentUnavailable) {
+		return // The content response has already been written.
 	}
 	if forwardErr != nil {
 		if preparedTask != nil {

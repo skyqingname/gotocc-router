@@ -12,6 +12,7 @@ const OpenAIRelayUpstreamHTTP1 = true
 const APIKeyRequestGzipMinBytes = 65536
 const APIKeyRequestGzipLevel = 6
 
+const VideoContentUnavailableSeconds = 300
 const OpenAIUpstreamUnavailableCooldownSeconds = 30
 const OpenAIWSUnavailableFallbackCooldownSeconds = 30
 

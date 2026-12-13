@@ -1,5 +1,5 @@
 <template>
-  <AppLayout appearance="user" workspace>
+  <AppLayout appearance="user" :workspace="!embeddedShop">
     <div class="workspace-page wallet-page">
       <!-- 顶部：可用余额和选项卡。选项卡记在地址栏 ?tab=，刷新、分享、支付回跳都回到同一处。 -->
       <section class="card workspace-fixed wallet-hero">
@@ -73,6 +73,9 @@ const tab = computed<WalletTab>({
   get: () => tabs.value.find(item => item.value === route.query.tab)?.value ?? defaultWalletTab(appStore.cachedPublicSettings),
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
+
+// 内嵌小铺使用主内容区滚动，余额和选项卡随店铺一起上移。
+const embeddedShop = computed(() => tab.value === 'shop' && appStore.cachedPublicSettings?.payment_redeem_purchase_mode === 'iframe')
 
 // 地址栏始终带着当前选项卡：侧栏「充值与订阅」的子项按 ?tab= 高亮，不带 tab 或 tab 不存在时补成实际显示的那个。
 // 公开设置到了才补，免得按没加载完的设置落到别的选项卡。

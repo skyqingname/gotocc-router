@@ -205,7 +205,8 @@ export default {
         previewTitle: '视频预览',
         loadingVideo: '正在加载视频…',
         contentErrors: {
-          notFound: '视频任务不存在',
+          notFound: '未找到视频任务或文件，请先检查已保存的副本。',
+          fileMissing: '视频已生成，但上游文件暂不可用。请检查已保存的副本，稍后可刷新查看。',
           notCompleted: '视频尚未生成完成',
           unavailable: '视频内容暂时无法获取，请稍后再试',
         },

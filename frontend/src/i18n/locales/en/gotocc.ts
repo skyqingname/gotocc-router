@@ -205,7 +205,8 @@ export default {
         previewTitle: 'Video preview',
         loadingVideo: 'Loading video…',
         contentErrors: {
-          notFound: 'Video task not found',
+          notFound: 'Video task or file not found. Check your saved copy.',
+          fileMissing: 'The video was generated, but the file is unavailable upstream. Check your saved copy or refresh later.',
           notCompleted: 'The video is not completed yet',
           unavailable: 'The video is temporarily unavailable; please try again later',
         },
