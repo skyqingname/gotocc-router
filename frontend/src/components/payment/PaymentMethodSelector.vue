@@ -1,8 +1,6 @@
 <template>
   <div class="method-selector">
-    <label class="mb-3 block text-sm font-medium surface-muted">
-      {{ t('payment.paymentMethod') }}
-    </label>
+    <span class="method-label">{{ t('payment.paymentMethod') }}</span>
     <div
       data-testid="payment-method-grid"
       class="method-grid"
@@ -18,19 +16,23 @@
         :aria-pressed="method.available && selected === method.type"
         @click="method.available && emit('select', method.type)"
       >
-        <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-        <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
-          <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
-            {{ methodLabel(method) }}
+        <span class="keycap-shadow"></span>
+        <span class="keycap-edge"></span>
+        <span class="keycap-face method-key-face">
+          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
+          <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
+            <span data-testid="payment-method-label" class="block w-full truncate text-base font-bold">
+              {{ methodLabel(method) }}
+            </span>
+            <span
+              v-if="method.fee_rate > 0"
+              class="text-[10px] tracking-wide surface-muted"
+            >
+              {{ t('payment.fee') }} {{ method.fee_rate }}%
+            </span>
           </span>
-          <span
-            v-if="method.fee_rate > 0"
-            class="text-[10px] tracking-wide surface-muted"
-          >
-            {{ t('payment.fee') }} {{ method.fee_rate }}%
-          </span>
+          <span v-if="method.available && selected === method.type" class="keycap-check" aria-hidden="true"><Icon name="check" size="xs" :stroke-width="3" /></span>
         </span>
-        <span v-if="method.available && selected === method.type" class="keycap-check" aria-hidden="true"><Icon name="check" size="xs" :stroke-width="3" /></span>
       </button>
     </div>
   </div>
@@ -105,17 +107,12 @@ function methodAccent(type: string): string | undefined {
 </script>
 
 <style scoped>
-/* 支付方式按键：所在卡片窄时两列（宽屏充值页右栏、手机），宽时三到四列。 */
+/* 支付方式键：所在区域窄时两列（充值台、手机），宽时三到四列。 */
 .method-selector { container: method-selector / inline-size; }
-.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@container method-selector (min-width: 520px) { .method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container method-selector (min-width: 720px) { .method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.method-key {
-  display: flex;
-  height: 60px;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 26px;
-}
+.method-label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 700; color: var(--surface-text); }
+.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+@container method-selector (min-width: 560px) { .method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container method-selector (min-width: 760px) { .method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.method-key { --keycap-depth: 8px; height: 60px; }
+.method-key-face { gap: 10px; padding: 0 30px; }
 </style>

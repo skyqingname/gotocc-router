@@ -1,29 +1,5 @@
-/* 充值与订阅页：顶部选项卡与说明，以及各选项卡里共用的小节标题和空状态。
-   余额在页头常驻（窄屏在头像菜单里），这里不再重复。颜色、圆角、时长都取 console-glass.css / surfaces.css 的令牌。 */
-
-.wallet-hero {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 24px;
-  padding: 10px 20px;
-  overflow: hidden;
-  border-radius: var(--surface-radius);
-}
-.wallet-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background:
-    radial-gradient(26rem 10rem at 0% 0%, rgb(99 102 241 / 13%), transparent 70%),
-    radial-gradient(18rem 9rem at 100% 0%, rgb(56 189 248 / 11%), transparent 70%);
-}
-.wallet-hero-lead { position: relative; max-width: 34rem; font-size: 13px; line-height: 1.7; color: var(--surface-muted); }
-.wallet-tabs { position: relative; margin-inline: -8px; }
+/* 充值与订阅页：各选项卡里共用的小节标题和空状态。没有顶部选项卡，每页从侧栏进入；
+   余额在页头常驻（窄屏在头像菜单里）。颜色、圆角、时长都取 console-glass.css / surfaces.css 的令牌。 */
 
 .wallet-body { min-width: 0; }
 .wallet-scroll { gap: var(--shell-zone-gap); }
@@ -59,9 +35,4 @@
   border-radius: var(--surface-radius-control);
   background: var(--surface-soft);
   color: var(--console-accent-readable);
-}
-
-@media (max-width: 640px) {
-  .wallet-hero { padding: 8px 14px; }
-  .wallet-tabs { margin-inline: -4px; }
 }

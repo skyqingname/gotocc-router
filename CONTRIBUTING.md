@@ -228,7 +228,12 @@ tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 container classes. Square icon tiles up to 40px take the control radius.
 `rounded-full` is reserved for avatars, status dots, switches, progress tracks
 and spinners and never wraps text. Stylesheets declare radii only through the
-ladder tokens. Buttons, fields, select and date triggers and tabs share
+ladder tokens. The one exception is the recharge console (`styles/keycap.css`,
+`AmountInput.vue`, the recharge stage in `PaymentView.vue`): it is drawn as a
+game-console device with chunky 3D keys, so its body, screen and keys scale a
+ladder token (`calc(var(--surface-radius) * 2)`,
+`calc(var(--surface-radius-card) * 1.5)`) instead of taking a step as is, and the
+key height there follows the device, not `--control-height`. Buttons, fields, select and date triggers and tabs share
 `--control-height` (36px), with `-sm` 32px, `-xs` 26px and `-lg` 44px variants;
 button labels break only between words, never inside one. Status labels
 use `.badge` (20px tag). Dialogs, menus and popovers use `--surface-panel`,

@@ -42,64 +42,75 @@
             <div v-if="enabledMethods.length === 0" class="card workspace-shell py-16 text-center">
               <p class="surface-muted">{{ t('payment.notAvailable') }}</p>
             </div>
-            <!-- 宽屏左边金额键盘，右边支付方式和金额明细；窄屏上下排 -->
-            <div v-else class="recharge-layout">
-            <div class="card workspace-shell p-6">
-              <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
-              <div
-                v-if="renderedBonusNotice"
-                class="mb-5 rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
-                data-testid="recharge-bonus-notice"
-                v-html="renderedBonusNotice"
-              ></div>
-              <AmountInput
-                v-model="amount"
-                :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
-                :min="globalMinAmount"
-                :max="globalMaxAmount"
-                :bonus-tiers="rechargeBonusTiers"
-                :bonus-mode="rechargeBonusMode"
-                :currency="selectedCurrency"
-              />
-              <p v-if="amountError" class="mt-2 text-xs text-amber-600 dark:text-amber-300">{{ amountError }}</p>
-            </div>
-            <div class="recharge-side">
-            <div v-if="enabledMethods.length >= 1" class="card workspace-shell p-6">
-              <PaymentMethodSelector
-                :methods="methodOptions"
-                :selected="selectedMethod"
-                @select="selectedMethod = $event"
-              />
-            </div>
-            <div v-if="validAmount > 0" class="card workspace-shell p-6">
-              <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                  <span class="surface-muted">{{ t('payment.paymentAmount') }}</span>
-                  <span :class="discountAmount > 0 ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-white'">{{ formatSelectedPaymentAmount(validAmount) }}</span>
+            <!-- 充值台：屏幕、金额键、明细、支付方式和支付键做成一台游戏机 -->
+            <div v-else class="recharge-stage">
+              <div class="recharge-console">
+                <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
+                <div
+                  v-if="renderedBonusNotice"
+                  class="recharge-notice text-sm leading-relaxed text-amber-900 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
+                  data-testid="recharge-bonus-notice"
+                  v-html="renderedBonusNotice"
+                ></div>
+                <AmountInput
+                  v-model="amount"
+                  :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
+                  :min="globalMinAmount"
+                  :max="globalMaxAmount"
+                  :bonus-tiers="rechargeBonusTiers"
+                  :bonus-mode="rechargeBonusMode"
+                  :currency="selectedCurrency"
+                >
+                  <template #readout>
+                    <div class="recharge-readout" data-testid="recharge-credited-row">
+                      <span class="recharge-readout-label">{{ t('payment.creditedBalance') }}</span>
+                      <strong class="recharge-lcd" :class="{ 'is-idle': validAmount <= 0 }">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</strong>
+                    </div>
+                  </template>
+                </AmountInput>
+                <p v-if="amountError" class="recharge-error">{{ amountError }}</p>
+                <!-- 有优惠、赠送或手续费时才列明细；到账在屏幕上，实付在支付键上 -->
+                <div v-if="validAmount > 0 && (showActualPay || showBonusRow)" class="recharge-ledger">
+                  <div class="recharge-ledger-item">
+                    <span>{{ t('payment.paymentAmount') }}</span>
+                    <strong :class="{ 'line-through opacity-50': discountAmount > 0 }">{{ formatSelectedPaymentAmount(validAmount) }}</strong>
+                  </div>
+                  <div v-if="discountAmount > 0" class="recharge-ledger-item" data-testid="recharge-discount-row">
+                    <span>{{ t('payment.rechargeBonus.discountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
+                    <strong class="text-red-600 dark:text-red-400">-{{ formatSelectedPaymentAmount(discountAmount) }}</strong>
+                  </div>
+                  <div v-if="feeRate > 0" class="recharge-ledger-item">
+                    <span>{{ t('payment.fee') }} ({{ feeRate }}%)</span>
+                    <strong>{{ formatSelectedPaymentAmount(feeAmount) }}</strong>
+                  </div>
+                  <div v-if="showBonusRow" class="recharge-ledger-item" data-testid="recharge-bonus-row">
+                    <span>{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
+                    <strong class="text-red-600 dark:text-red-400">+{{ withCreditUnit(bonusQuote.bonus.toFixed(2)) }}</strong>
+                  </div>
+                  <div v-if="showActualPay" class="recharge-ledger-item">
+                    <span>{{ t('payment.actualPay') }}</span>
+                    <strong>{{ formatSelectedPaymentAmount(totalAmount) }}</strong>
+                  </div>
                 </div>
-                <div v-if="discountAmount > 0" class="flex justify-between" data-testid="recharge-discount-row">
-                  <span class="surface-muted">{{ t('payment.rechargeBonus.discountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
-                  <span class="font-medium text-red-600 dark:text-red-400">-{{ formatSelectedPaymentAmount(discountAmount) }}</span>
-                </div>
-                <div v-if="feeRate > 0" class="flex justify-between">
-                  <span class="surface-muted">{{ t('payment.fee') }} ({{ feeRate }}%)</span>
-                  <span class="text-gray-900 dark:text-white">{{ formatSelectedPaymentAmount(feeAmount) }}</span>
-                </div>
-                <div v-if="showActualPay" class="flex justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-                  <span class="font-medium surface-muted">{{ t('payment.actualPay') }}</span>
-                  <span class="text-lg font-bold text-primary-600 dark:text-primary-400">{{ formatSelectedPaymentAmount(totalAmount) }}</span>
-                </div>
-                <div v-if="showBonusRow" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay }" data-testid="recharge-bonus-row">
-                  <span class="surface-muted">{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
-                  <span class="font-medium text-red-600 dark:text-red-400">+{{ withCreditUnit(bonusQuote.bonus.toFixed(2)) }}</span>
-                </div>
-                <div class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow }" data-testid="recharge-credited-row">
-                  <span class="surface-muted">{{ t('payment.creditedBalance') }}</span>
-                  <span :class="bonusQuote.percent > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</span>
+                <div class="recharge-pay-row" data-testid="recharge-checkout-action">
+                  <PaymentMethodSelector
+                    :methods="methodOptions"
+                    :selected="selectedMethod"
+                    @select="selectedMethod = $event"
+                  />
+                  <button v-support-readonly type="button" class="keycap keycap-ink payment-pay-key recharge-pay-key" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
+                    <span class="keycap-shadow"></span>
+                    <span class="keycap-edge"></span>
+                    <span class="keycap-face">
+                      <span v-if="submitting" class="flex items-center justify-center gap-2">
+                        <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                        {{ t('common.processing') }}
+                      </span>
+                      <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
+                    </span>
+                  </button>
                 </div>
               </div>
-            </div>
-            </div>
             </div>
           </template>
           <!-- Subscribe Tab -->
@@ -215,29 +226,20 @@
         </div>
         </div>
         <div
-          v-if="paymentPhase === 'select' && tabs.length > 0 && activeTab === 'recharge' && enabledMethods.length > 0"
-          class="card workspace-shell workspace-fixed payment-checkout-action p-4"
-          data-testid="recharge-checkout-action"
-        >
-          <button v-support-readonly class="keycap keycap-ink payment-pay-key" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
-            <span v-if="submitting" class="flex items-center justify-center gap-2">
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-              {{ t('common.processing') }}
-            </span>
-            <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
-          </button>
-        </div>
-        <div
-          v-else-if="paymentPhase === 'select' && activeTab === 'subscription' && selectedPlan"
+          v-if="paymentPhase === 'select' && activeTab === 'subscription' && selectedPlan"
           class="card workspace-shell workspace-fixed payment-checkout-action flex flex-col gap-2 p-4"
           data-testid="subscription-checkout-action"
         >
-          <button v-support-readonly class="keycap keycap-ink payment-pay-key" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
-            <span v-if="submitting" class="flex items-center justify-center gap-2">
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-              {{ t('common.processing') }}
+          <button v-support-readonly type="button" class="keycap keycap-ink payment-pay-key" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
+            <span class="keycap-shadow"></span>
+            <span class="keycap-edge"></span>
+            <span class="keycap-face">
+              <span v-if="submitting" class="flex items-center justify-center gap-2">
+                <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                {{ t('common.processing') }}
+              </span>
+              <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
             </span>
-            <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
           </button>
           <button class="btn btn-secondary w-full" @click="cancelPlan">{{ t('common.cancel') }}</button>
         </div>
@@ -1276,24 +1278,108 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 <style scoped>
 .payment-activity { border-radius: var(--surface-radius); }
 
-.recharge-layout { display: grid; gap: var(--shell-zone-gap); align-items: start; }
-.recharge-side { display: grid; min-width: 0; gap: var(--shell-zone-gap); }
-@media (min-width: 1280px) {
-  .recharge-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-}
+/* 支付键：整行的墨色游戏机键 */
+.payment-pay-key { width: 100%; height: 60px; font-size: 17px; font-weight: 800; letter-spacing: .04em; }
 
-/* 支付按钮：整行的墨色实体键 */
-.payment-pay-key {
-  display: flex;
-  width: 100%;
-  min-height: 52px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 20px;
-  font-size: 16px;
+/* 充值台：一台带厚度的机身，背后两道虚线弧当陈设 */
+.recharge-stage { position: relative; padding: 46px 6px 28px; container: recharge-stage / inline-size; }
+.recharge-stage::before {
+  content: '';
+  position: absolute;
+  inset: 10px 1% 38%;
+  border: 2px dashed rgb(150 128 98 / 24%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.dark .recharge-stage::before { border-color: rgb(255 255 255 / 10%); }
+.recharge-console {
+  position: relative;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 28px 30px;
+  border-radius: calc(var(--surface-radius) * 2);
+  background: linear-gradient(180deg, #fdfaf6 0%, #f4ede3 100%);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 0 rgb(160 136 104 / 16%),
+    0 0 0 1px rgb(150 128 98 / 18%),
+    0 14px 0 #ddd1bf,
+    0 14px 0 1px rgb(150 128 98 / 26%),
+    0 34px 48px -14px rgb(80 58 30 / 34%);
+}
+.dark .recharge-console {
+  background: linear-gradient(180deg, #35312d 0%, #282522 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 -3px 0 rgb(0 0 0 / 25%),
+    0 0 0 1px rgb(255 255 255 / 6%),
+    0 14px 0 #131110,
+    0 14px 0 1px rgb(0 0 0 / 55%),
+    0 34px 48px -14px rgb(0 0 0 / 65%);
+}
+.recharge-notice {
+  margin-bottom: 16px;
+  padding: 10px 16px;
+  border: 1px solid rgb(245 158 11 / 30%);
+  border-radius: var(--surface-radius-card);
+  background: rgb(254 243 199 / 55%);
+}
+.dark .recharge-notice { background: rgb(245 158 11 / 10%); }
+
+/* 屏幕右边的到账读数：小液晶屏，琥珀色数字 */
+.recharge-readout { display: flex; flex: 0 1 auto; align-items: center; gap: 14px; }
+.recharge-readout-label { font-size: 14px; font-weight: 700; color: var(--surface-text); white-space: nowrap; }
+.recharge-lcd {
+  min-width: 190px;
+  padding: 8px 16px;
+  border-radius: var(--surface-radius-card);
+  background: linear-gradient(180deg, #171513, #24211d);
+  color: #ffd257;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 30px;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: right;
   letter-spacing: .02em;
+  text-shadow: 0 0 10px rgb(255 190 40 / 60%);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 75%);
 }
+.recharge-lcd.is-idle { color: rgb(255 210 87 / 35%); text-shadow: none; }
+.dark .recharge-lcd { box-shadow: inset 0 2px 6px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 8%); }
 
+.recharge-error { margin-top: 14px; text-align: center; font-size: 13px; font-weight: 600; color: #b45309; }
+.dark .recharge-error { color: #fcd34d; }
+
+/* 明细：虚线隔开的一行读数 */
+.recharge-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 2px dashed rgb(150 128 98 / 24%);
+}
+.dark .recharge-ledger { border-top-color: rgb(255 255 255 / 10%); }
+.recharge-ledger-item { display: flex; align-items: baseline; gap: 10px; padding: 2px 22px; font-size: 14px; color: var(--surface-muted); }
+.recharge-ledger-item + .recharge-ledger-item { border-left: 1px solid rgb(150 128 98 / 28%); }
+.recharge-ledger-item strong { font-size: 17px; font-weight: 800; color: var(--surface-text); font-variant-numeric: tabular-nums; }
+
+/* 最后一排：左边支付方式，右边大支付键 */
+.recharge-pay-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: end;
+  gap: 18px 24px;
+  margin-top: 26px;
+}
+.recharge-pay-key { height: 64px; font-size: 20px; }
+@container recharge-stage (max-width: 760px) {
+  .recharge-stage { padding: 40px 0 22px; }
+  .recharge-stage::before { display: none; }
+  .recharge-console { padding: 18px 14px 22px; }
+  .recharge-pay-row { grid-template-columns: minmax(0, 1fr); }
+  .recharge-readout { flex: 1 1 100%; justify-content: space-between; }
+  .recharge-lcd { min-width: 0; font-size: 24px; }
+  .recharge-ledger-item { padding: 2px 12px; }
+}
 </style>

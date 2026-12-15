@@ -2,8 +2,6 @@
 export default {
   walletCenter: {
     description: '充值余额、查看订阅和订单、兑换卡密',
-    leadPayment: '在线充值即时到账；买过的套餐在「订阅」里看用量，所有付款记录在「订单」。',
-    leadRedeem: '在线支付暂未开放，可以用兑换码给余额充值；生效中的订阅也在这里看。',
     tabs: {
       shop: '小铺充值',
       recharge: '充值',

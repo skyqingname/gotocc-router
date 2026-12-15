@@ -2,8 +2,6 @@
 export default {
   walletCenter: {
     description: 'Top up your balance, view subscriptions and orders, redeem codes',
-    leadPayment: 'Online top-ups arrive instantly. Track plan usage under Subscriptions and every payment under Orders.',
-    leadRedeem: 'Online payment is not available yet. Top up with a redeem code; active subscriptions are listed here too.',
     tabs: {
       shop: 'Shop',
       recharge: 'Top up',
