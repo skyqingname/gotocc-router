@@ -15,13 +15,13 @@ function mountInput(value: number | null = null) {
 }
 
 describe('recharge amount input', () => {
-  it('keeps every quick amount available in the four-column desktop grid and marks the chosen amount', async () => {
+  it('keeps every quick amount available on the keypad and marks the chosen amount', async () => {
     const wrapper = mountInput(10)
     const amounts = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
     const choices = wrapper.findAll('button')
     expect(choices).toHaveLength(amounts.length)
-    expect(choices.map(choice => Number(choice.text()))).toEqual(amounts)
-    expect(choices[0].element.parentElement?.classList).toContain('lg:grid-cols-4')
+    expect(choices.map(choice => choice.attributes('data-testid'))).toEqual(amounts.map(amount => `quick-amount-${amount}`))
+    expect(choices[0].element.parentElement?.classList).toContain('amount-keypad')
     expect(choices[0].attributes('aria-pressed')).toBe('true')
     await choices[4].trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([[200]])

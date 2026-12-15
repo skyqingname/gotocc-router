@@ -1,23 +1,16 @@
 <template>
-  <div class="space-y-4">
-    <!-- Quick Amount Buttons -->
+  <div class="amount-input space-y-4">
+    <!-- Quick Amount Buttons：实体按键，选中的压下并发光 -->
     <div>
-      <label class="mb-2 block text-sm font-medium surface-muted">
+      <label class="mb-3 block text-sm font-medium surface-muted">
         {{ t('payment.quickAmounts') }}
       </label>
-      <div class="grid grid-cols-3 gap-x-4 gap-y-4 pt-2 lg:grid-cols-4">
+      <div class="amount-keypad">
         <button
           v-for="amt in filteredAmounts"
           :key="amt"
           type="button"
-          :class="[
-            'relative rounded-lg border-2 px-3 py-3 text-center font-medium transition-colors',
-            modelValue === amt
-              ? 'border-primary-500 bg-primary-50/[0.15] text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
-              : quoteFor(amt).percent > 0
-                ? 'border-red-200 surface-inset text-gray-700 hover:border-red-300 dark:border-red-500/40 dark:surface-inset dark:text-gray-200 dark:hover:border-red-400/60'
-                : 'border-gray-200 surface-inset text-gray-700 hover:border-gray-300 dark:border-dark-600 dark:surface-inset dark:text-gray-200 dark:hover:border-dark-500',
-          ]"
+          :class="['keycap amount-key', { 'is-selected': modelValue === amt }]"
           :data-testid="`quick-amount-${amt}`"
           :aria-pressed="modelValue === amt"
           @click="selectAmount(amt)"
@@ -35,27 +28,28 @@
               <span class="console-data-mark h-1 w-1 shrink-0 rounded-full bg-white"></span>
             </span>
           </span>
-          <span class="block">{{ amt }}</span>
+          <span class="amount-key-value gc-num"><span class="amount-key-symbol">{{ currencySymbol(currency) }}</span>{{ amt.toLocaleString() }}</span>
           <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致：赠金显示到账积分，折扣显示折后实付 -->
           <span
             v-if="showSecondLine"
             :class="[
-              'mt-0.5 block text-[11px] font-normal leading-tight',
+              'amount-key-note',
               quoteFor(amt).percent > 0 ? 'text-red-600 dark:text-red-300' : 'surface-muted',
             ]"
             data-testid="quick-amount-credited"
           >{{ secondLine(amt) }}</span>
+          <span v-if="modelValue === amt" class="keycap-check" aria-hidden="true"><Icon name="check" size="xs" :stroke-width="3" /></span>
         </button>
       </div>
     </div>
 
-    <!-- Custom Amount Input -->
+    <!-- Custom Amount Input：凹进去的输入槽 -->
     <div>
       <label class="mb-2 block text-sm font-medium surface-muted">
         {{ t('payment.customAmount') }}
       </label>
       <div class="relative">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
+        <span class="amount-custom-symbol">
           {{ currencySymbol(currency) }}
         </span>
         <input
@@ -63,7 +57,7 @@
           inputmode="decimal"
           :value="customText"
           :placeholder="placeholderText"
-          class="input w-full py-3 pl-8 pr-4"
+          class="input amount-custom-input"
           @input="handleInput"
         />
       </div>
@@ -72,6 +66,8 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/keycap.css'
+import Icon from '@/components/icons/Icon.vue'
 import { withCreditUnit } from '@/utils/credits'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -184,3 +180,66 @@ watch(() => props.modelValue, (v) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+/* 金额键盘：卡片窄时三列（宽屏充值页左栏、手机），整行铺开时五列。 */
+.amount-input { container: amount-input / inline-size; }
+.amount-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+  padding-top: 6px;
+}
+@container amount-input (min-width: 760px) {
+  .amount-keypad { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.amount-key {
+  display: flex;
+  min-width: 0;
+  min-height: 80px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 10px;
+  text-align: center;
+}
+.amount-key-value {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.amount-key-symbol { margin-right: 2px; font-size: .68em; font-weight: 700; }
+.amount-key-note { display: block; font-size: 11px; font-weight: 500; line-height: 1.3; }
+.amount-key.is-selected .amount-key-value { color: var(--console-accent-readable, var(--surface-text)); }
+@container amount-input (max-width: 420px) {
+  .amount-key { min-height: 68px; padding: 12px 6px; }
+  .amount-key-value { font-size: 19px; }
+}
+
+/* 自定义金额：比普通输入框高一号，内阴影做出凹槽 */
+.amount-custom-symbol {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--surface-muted);
+  pointer-events: none;
+}
+.amount-custom-input {
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: 10px 16px 10px 34px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 8%);
+}
+.dark .amount-custom-input { box-shadow: inset 0 2px 5px rgb(0 0 0 / 40%); }
+</style>

@@ -1,11 +1,11 @@
 <template>
-  <div>
-    <label class="mb-2 block text-sm font-medium surface-muted">
+  <div class="method-selector">
+    <label class="mb-3 block text-sm font-medium surface-muted">
       {{ t('payment.paymentMethod') }}
     </label>
     <div
       data-testid="payment-method-grid"
-      class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+      class="method-grid"
     >
       <button
         v-for="method in sortedMethods"
@@ -13,36 +13,31 @@
         type="button"
         :title="methodLabel(method)"
         :disabled="!method.available"
-        :class="[
-          'relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
-          !method.available
-            ? 'cursor-not-allowed border-gray-200 surface-inset opacity-50 dark:border-dark-700 dark:surface-inset'
-            : selected === method.type
-              ? methodSelectedClass(method.type)
-              : 'border-gray-300 surface-inset text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:surface-inset dark:text-gray-200 dark:hover:border-dark-500',
-        ]"
+        :class="['keycap method-key min-w-0', { 'is-selected': method.available && selected === method.type }]"
+        :style="{ '--keycap-accent': methodAccent(method.type) }"
+        :aria-pressed="method.available && selected === method.type"
         @click="method.available && emit('select', method.type)"
       >
-        <span class="flex w-full min-w-0 items-center justify-center gap-2">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start leading-none">
-            <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
-              {{ methodLabel(method) }}
-            </span>
-            <span
-              v-if="method.fee_rate > 0"
-              class="text-[10px] tracking-wide surface-muted"
-            >
-              {{ t('payment.fee') }} {{ method.fee_rate }}%
-            </span>
+        <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
+        <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
+          <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
+            {{ methodLabel(method) }}
+          </span>
+          <span
+            v-if="method.fee_rate > 0"
+            class="text-[10px] tracking-wide surface-muted"
+          >
+            {{ t('payment.fee') }} {{ method.fee_rate }}%
           </span>
         </span>
+        <span v-if="method.available && selected === method.type" class="keycap-check" aria-hidden="true"><Icon name="check" size="xs" :stroke-width="3" /></span>
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import '@/styles/keycap.css'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
@@ -51,6 +46,7 @@ import wxpayIcon from '@/assets/icons/wxpay.svg'
 import stripeIcon from '@/assets/icons/stripe.svg'
 import airwallexIcon from '@/assets/icons/airwallex.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
+import Icon from '@/components/icons/Icon.vue'
 
 export interface PaymentMethodOption {
   type: string
@@ -98,11 +94,28 @@ function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
 
-function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50/[0.15] text-gray-900 shadow-sm dark:bg-blue-950 dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50/[0.15] text-gray-900 shadow-sm dark:bg-green-950 dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50/[0.15] text-gray-900 shadow-sm dark:bg-indigo-950 dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50/[0.15] text-gray-900 shadow-sm dark:border-[#FF8E3C] dark:bg-orange-950 dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50/[0.15] text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
+// 选中时按键的描边、发光和勾用各支付方式的品牌色（RGB 三元组）；其他方式跟主题色。
+function methodAccent(type: string): string | undefined {
+  if (isBuiltInAlipayMethod(type)) return '2 169 241'
+  if (isBuiltInWxpayMethod(type)) return '9 187 7'
+  if (type === 'stripe') return '103 107 229'
+  if (type === 'airwallex') return '255 107 61'
+  return undefined
 }
 </script>
+
+<style scoped>
+/* 支付方式按键：所在卡片窄时两列（宽屏充值页右栏、手机），宽时三到四列。 */
+.method-selector { container: method-selector / inline-size; }
+.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container method-selector (min-width: 520px) { .method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container method-selector (min-width: 720px) { .method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.method-key {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 26px;
+}
+</style>

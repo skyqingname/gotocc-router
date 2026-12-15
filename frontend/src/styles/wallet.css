@@ -1,12 +1,14 @@
-/* 充值与订阅页：顶部余额与选项卡，以及各选项卡里共用的小节标题和空状态。
-   颜色、圆角、时长都取 console-glass.css / surfaces.css 的令牌。 */
+/* 充值与订阅页：顶部选项卡与说明，以及各选项卡里共用的小节标题和空状态。
+   余额在页头常驻（窄屏在头像菜单里），这里不再重复。颜色、圆角、时长都取 console-glass.css / surfaces.css 的令牌。 */
 
 .wallet-hero {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 10px 20px;
   overflow: hidden;
   border-radius: var(--surface-radius);
 }
@@ -20,27 +22,7 @@
     radial-gradient(26rem 10rem at 0% 0%, rgb(99 102 241 / 13%), transparent 70%),
     radial-gradient(18rem 9rem at 100% 0%, rgb(56 189 248 / 11%), transparent 70%);
 }
-.wallet-hero-main {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 24px;
-}
-.wallet-balance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
-.wallet-balance-label { width: 100%; font-size: 12px; font-weight: 500; color: var(--surface-muted); }
-.wallet-balance-value { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--surface-text); }
-.wallet-balance-frozen {
-  border-radius: var(--surface-radius-tag);
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: theme('colors.amber.700');
-  background: rgb(245 158 11 / 12%);
-}
-.dark .wallet-balance-frozen { color: theme('colors.amber.300'); }
-.wallet-hero-lead { max-width: 34rem; font-size: 13px; line-height: 1.7; color: var(--surface-muted); }
+.wallet-hero-lead { position: relative; max-width: 34rem; font-size: 13px; line-height: 1.7; color: var(--surface-muted); }
 .wallet-tabs { position: relative; margin-inline: -8px; }
 
 .wallet-body { min-width: 0; }
@@ -80,7 +62,6 @@
 }
 
 @media (max-width: 640px) {
-  .wallet-hero { padding: 16px 14px 8px; }
-  .wallet-balance-value { font-size: 26px; }
+  .wallet-hero { padding: 8px 14px; }
   .wallet-tabs { margin-inline: -4px; }
 }

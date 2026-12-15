@@ -1,22 +1,10 @@
 <template>
   <AppLayout appearance="user" :workspace="!embeddedShop">
     <div class="workspace-page wallet-page">
-      <!-- 顶部：可用余额和选项卡。选项卡记在地址栏 ?tab=，刷新、分享、支付回跳都回到同一处。 -->
+      <!-- 顶部：选项卡和一句说明。余额在页头常驻（窄屏在头像菜单里），这里不重复。选项卡记在地址栏 ?tab=，刷新、分享、支付回跳都回到同一处。 -->
       <section class="card workspace-fixed wallet-hero">
-        <div class="wallet-hero-main">
-          <div class="wallet-balance" :data-tip="balanceTip">
-            <span class="wallet-balance-label">{{ t('walletCenter.balance') }}</span>
-            <strong class="wallet-balance-value gc-num">
-              <span aria-hidden="true">{{ money(animatedBalance) }}</span>
-              <span class="sr-only">{{ money(available) }}</span>
-            </strong>
-            <span v-if="frozen > 0" class="wallet-balance-frozen" :data-tip="t('walletCenter.tips.frozen', { amount: exactCredit(frozen) })">
-              {{ t('walletCenter.frozen', { amount: money(frozen) }) }}
-            </span>
-          </div>
-          <p class="wallet-hero-lead">{{ paymentEnabled ? t('walletCenter.leadPayment') : t('walletCenter.leadRedeem') }}</p>
-        </div>
         <WorkspaceTabs v-model="tab" embedded class="wallet-tabs" :tabs="tabs" :label="t('nav.wallet')" />
+        <p class="wallet-hero-lead">{{ paymentEnabled ? t('walletCenter.leadPayment') : t('walletCenter.leadRedeem') }}</p>
       </section>
 
       <div :key="tab" class="workspace-body wallet-body gc-reveal">
@@ -46,11 +34,7 @@ import UserOrdersView from './UserOrdersView.vue'
 import RedeemView from './RedeemView.vue'
 import WalletShopTab from '@/components/gotocc/wallet/WalletShopTab.vue'
 import { useUserView } from '@/composables/useUserView'
-import { useCountUp } from '@/components/gotocc/dashboard/useCountUp'
-import { COUNT_UP_MS } from '@/components/gotocc/dashboard/motion'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { exactCredit } from '@/utils/consoleTips'
-import { withCreditUnit } from '@/utils/credits'
 import { defaultWalletTab, walletTabs, type WalletTab } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
@@ -74,7 +58,7 @@ const tab = computed<WalletTab>({
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
 
-// 内嵌小铺使用主内容区滚动，余额和选项卡随店铺一起上移。
+// 内嵌小铺使用主内容区滚动，选项卡随店铺一起上移。
 const embeddedShop = computed(() => tab.value === 'shop' && appStore.cachedPublicSettings?.payment_redeem_purchase_mode === 'iframe')
 
 // 地址栏始终带着当前选项卡：侧栏「充值与订阅」的子项按 ?tab= 高亮，不带 tab 或 tab 不存在时补成实际显示的那个。
@@ -85,15 +69,6 @@ watch(() => appStore.publicSettingsLoaded && route.path === walletPath && route.
   if (stale) void router.replace({ path: walletPath, query: { ...route.query, tab: tab.value }, hash: route.hash })
 }, { immediate: true })
 
-const available = computed(() => Number(view.user?.balance ?? 0))
-const frozen = computed(() => Number(view.user?.frozen_balance ?? 0))
-const animatedBalance = useCountUp(available, COUNT_UP_MS)
-const money = (value: number) => withCreditUnit(value.toFixed(2))
-const balanceTip = computed(() => t('consoleTips.header.balance', {
-  available: exactCredit(available.value),
-  frozen: exactCredit(frozen.value),
-  total: exactCredit(available.value + frozen.value),
-}))
-
+// 进页面刷新一次用户，页头的余额跟着更新。
 onMounted(() => { void view.refreshUser() })
 </script>

@@ -2,8 +2,6 @@
 export default {
   walletCenter: {
     description: '充值余额、查看订阅和订单、兑换卡密',
-    balance: '可用余额',
-    frozen: '冻结 {amount}',
     leadPayment: '在线充值即时到账；买过的套餐在「订阅」里看用量，所有付款记录在「订单」。',
     leadRedeem: '在线支付暂未开放，可以用兑换码给余额充值；生效中的订阅也在这里看。',
     tabs: {
@@ -19,7 +17,6 @@ export default {
       subscription: '看生效中的套餐和用量，也可以买新套餐',
       orders: '充值和购买订阅的付款记录，可以取消或申请退款',
       redeem: '输入兑换码给余额充值',
-      frozen: '进行中的任务暂扣 {amount}，结束后按实际用量结算',
       subscriptionCount: '生效中和已过期的订阅都算在内',
     },
     shop: {

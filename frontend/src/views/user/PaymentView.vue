@@ -42,7 +42,8 @@
             <div v-if="enabledMethods.length === 0" class="card workspace-shell py-16 text-center">
               <p class="surface-muted">{{ t('payment.notAvailable') }}</p>
             </div>
-            <template v-else>
+            <!-- 宽屏左边金额键盘，右边支付方式和金额明细；窄屏上下排 -->
+            <div v-else class="recharge-layout">
             <div class="card workspace-shell p-6">
               <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
               <div
@@ -62,6 +63,7 @@
               />
               <p v-if="amountError" class="mt-2 text-xs text-amber-600 dark:text-amber-300">{{ amountError }}</p>
             </div>
+            <div class="recharge-side">
             <div v-if="enabledMethods.length >= 1" class="card workspace-shell p-6">
               <PaymentMethodSelector
                 :methods="methodOptions"
@@ -97,7 +99,8 @@
                 </div>
               </div>
             </div>
-            </template>
+            </div>
+            </div>
           </template>
           <!-- Subscribe Tab -->
           <template v-else-if="activeTab === 'subscription'">
@@ -216,9 +219,9 @@
           class="card workspace-shell workspace-fixed payment-checkout-action p-4"
           data-testid="recharge-checkout-action"
         >
-          <button v-support-readonly :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
+          <button v-support-readonly class="keycap keycap-ink payment-pay-key" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
             <span v-if="submitting" class="flex items-center justify-center gap-2">
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
               {{ t('common.processing') }}
             </span>
             <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
@@ -229,9 +232,9 @@
           class="card workspace-shell workspace-fixed payment-checkout-action flex flex-col gap-2 p-4"
           data-testid="subscription-checkout-action"
         >
-          <button v-support-readonly :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
+          <button v-support-readonly class="keycap keycap-ink payment-pay-key" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
             <span v-if="submitting" class="flex items-center justify-center gap-2">
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
               {{ t('common.processing') }}
             </span>
             <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
@@ -268,6 +271,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/keycap.css'
 import { withCreditUnit } from '@/utils/credits'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -292,7 +296,7 @@ import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderTy
 import { formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import { METHOD_ORDER, getPaymentPopupFeatures } from '@/components/payment/providerConfig'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   buildCreateOrderPayload,
@@ -730,17 +734,6 @@ watch(() => [payBaseAmount.value, selectedMethod.value] as const, ([amt, method]
   if (amt <= 0 || amountFitsMethod(amt, method)) return
   const available = enabledMethods.value.find((m) => amountFitsMethod(amt, m))
   if (available) selectedMethod.value = available
-})
-
-// Payment button class: follows selected payment method color
-const paymentButtonClass = computed(() => {
-  const m = selectedMethod.value
-  if (!m) return 'btn-primary'
-  if (isBuiltInAlipayMethod(m)) return 'btn-alipay'
-  if (isBuiltInWxpayMethod(m)) return 'btn-wxpay'
-  if (m === 'stripe') return 'btn-stripe'
-  if (m === 'airwallex') return 'btn-airwallex'
-  return 'btn-primary'
 })
 
 // Subscription confirm: platform accent colors (clean card, no gradient)
@@ -1282,5 +1275,25 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 
 <style scoped>
 .payment-activity { border-radius: var(--surface-radius); }
+
+.recharge-layout { display: grid; gap: var(--shell-zone-gap); align-items: start; }
+.recharge-side { display: grid; min-width: 0; gap: var(--shell-zone-gap); }
+@media (min-width: 1280px) {
+  .recharge-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+/* 支付按钮：整行的墨色实体键 */
+.payment-pay-key {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
 
 </style>

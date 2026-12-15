@@ -2,8 +2,6 @@
 export default {
   walletCenter: {
     description: 'Top up your balance, view subscriptions and orders, redeem codes',
-    balance: 'Available balance',
-    frozen: '{amount} reserved',
     leadPayment: 'Online top-ups arrive instantly. Track plan usage under Subscriptions and every payment under Orders.',
     leadRedeem: 'Online payment is not available yet. Top up with a redeem code; active subscriptions are listed here too.',
     tabs: {
@@ -19,7 +17,6 @@ export default {
       subscription: 'See active plans and their usage, or buy a new plan',
       orders: 'Top-up and plan payments; cancel or request a refund here',
       redeem: 'Enter a redeem code to add balance',
-      frozen: '{amount} is held by running tasks and settles at actual usage',
       subscriptionCount: 'Includes active and expired subscriptions',
     },
     shop: {
