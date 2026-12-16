@@ -5,10 +5,21 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
+## v0.2.29 import requirements
+
+- Manually selected Codex `rust-v0.177.3`: owner/global/default precedence,
+  four managed binary targets and the official catalog. Exercise HTTP, WS,
+  retries, owner changes, custom relays and missing credentials. The installation
+  header must agree with mapped metadata; see
+  `TestMappedInstallationNativeAPIKeyHTTPAndWS` and `tools/test_codex_cli_wire.py`.
+- Exercise the 15 concrete platforms, including Ollama Cloud as a compatible
+  supplier, with per-platform cards, quotas and Composite candidate selection.
+  The seven official agents remain the same.
+
 ## v0.2.27 import requirements
 
 - OpenAI identity and catalog. The selected official-agent baseline remains
-  Codex `rust-v0.172.0`; no account/global/default identity source, fingerprint or
+  Codex `rust-v0.174.0`; no account/global/default identity source, fingerprint or
   pinned catalog byte changes. `TestCodexResponseMetadataModelsETagIsTranslatedOverWebSocket`,
   `TestCodexResponseMetadataUnknownModelsETagIsRemovedOverWebSocket` and
   `TestCodexResponseMetadataETagNotRewrittenAfterConfiguredManifestOverWebSocket`
@@ -57,7 +68,7 @@ runtime instructions or proof for a changed source tree.
 
 ## v0.2.26 import requirements
 
-- OpenAI. `TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire`
+- OpenAI. `TestCodexManualUpgradePreservesSourceAndFingerprintOnWire`
   verifies the compiled default and explicit account/global pins on HTTP/WS for
   OAuth/API Key. The pinned CLI archive manifest and runtime upgrade tests
   require explicit installation. Run the official CLI wire gate in

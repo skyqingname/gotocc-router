@@ -53,6 +53,10 @@
             <p class="text-sm surface-muted">{{ t('affiliate.stats.invitedUsers') }}</p>
             <p class="mt-2 text-2xl font-semibold">{{ formatCount(detail.aff_count) }}</p>
           </div>
+          <div v-if="detail.order_required" class="card p-5">
+            <p class="text-sm surface-muted">{{ t('affiliate.stats.successfulInvites') }}</p>
+            <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.successful_invitee_count ?? 0) }}</p>
+          </div>
           <div class="card gc-stat p-5" :data-tip="`${t('affiliate.tips.availableTip')}\n${exactCredit(detail.aff_quota)}`">
             <p class="text-sm surface-muted">{{ t('affiliate.stats.availableQuota') }}</p>
             <p class="mt-2 text-2xl font-semibold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(detail.aff_quota) }}</p>
@@ -139,6 +143,7 @@
                   <th class="px-3 py-2 font-medium" :data-tip="t('affiliate.tips.columns.level')">{{ t('affiliate.invitees.columns.level') }}</th>
                   <th class="px-3 py-2 font-medium" :data-tip="t('affiliate.tips.columns.email')">{{ t('affiliate.invitees.columns.email') }}</th>
                   <th class="px-3 py-2 font-medium" :data-tip="t('affiliate.tips.columns.username')">{{ t('affiliate.invitees.columns.username') }}</th>
+                  <th v-if="detail.order_required" class="px-3 py-2 font-medium">{{ t('common.status') }}</th>
                   <th class="px-3 py-2 font-medium text-right" :data-tip="t('affiliate.tips.columns.rebate')">{{ t('affiliate.invitees.columns.rebate') }}</th>
                   <th class="px-3 py-2 font-medium" :data-tip="t('affiliate.tips.columns.joinedAt')">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
                 </tr>
@@ -148,6 +153,7 @@
                   <td class="px-3 py-3">{{ t('affiliate.invitees.generation', { level: item.level }) }}</td>
                   <td class="px-3 py-3">{{ item.email || '-' }}</td>
                   <td class="px-3 py-3 surface-muted">{{ item.username || '-' }}</td>
+                  <td v-if="detail.order_required" class="px-3 py-3">{{ t(item.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder') }}</td>
                   <td class="px-3 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400" :data-tip="exactCredit(item.total_rebate)">{{ formatCurrency(item.total_rebate) }}</td>
                   <td class="px-3 py-3 surface-muted">{{ formatDateTime(item.created_at) || '-' }}</td>
                 </tr>

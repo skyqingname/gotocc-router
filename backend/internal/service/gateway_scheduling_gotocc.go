@@ -11,8 +11,8 @@ func gatewayAccountSupportsModel(ctx context.Context, account *Account, requeste
 	if account == nil {
 		return false
 	}
-	if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount {
-		if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !explicitModelMappingClaims(*account, publicModel) {
+	if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount && !compositeMixedSchedulingExpandedAccount(ctx, account) {
+		if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !CompositeAccountMeetsClaimTier(ctx, account, publicModel) {
 			return false
 		}
 	}

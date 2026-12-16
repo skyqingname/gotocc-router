@@ -208,10 +208,12 @@ their workspace layout (currently the live requests bar and the channel status
 matrix toolbar) keep their own compact widths.
 
 Keep fields and `.filter-actions` in one wrapping `.filter-bar`; use
-`.filter-bar--inline` on intermediate component wrappers so they do not reserve
-a separate lane. Actions follow the final field, align to the control bottoms,
-and use their natural widths with the group aligned right. A label displayed
-beside its control stays with it in `.filter-pair`. Embedded `WorkspaceTabs`
+`.filter-bar--inline` only on intermediate component wrappers whose parent is
+already a `.filter-bar`, so they do not reserve a separate lane. Standalone
+expanded filter rows must use `.filter-bar` themselves. Actions follow the final
+field, align to the control bottoms, and use their natural widths with the group
+aligned right. A label displayed beside its control stays with it in
+`.filter-pair`. Embedded `WorkspaceTabs`
 use `.workspace-tabs--embedded` so the owning card supplies the only frame and
 padding.
 
@@ -228,7 +230,14 @@ tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 container classes. Square icon tiles up to 40px take the control radius.
 `rounded-full` is reserved for avatars, status dots, switches, progress tracks
 and spinners and never wraps text. Stylesheets declare radii only through the
-ladder tokens. Buttons, fields, select and date triggers and tabs share
+ladder tokens. The one exception is the recharge console (`styles/keycap.css`,
+`AmountInput.vue`, `PaymentMethodSelector.vue` and the recharge stage and pay
+keys in `PaymentView.vue`): it is drawn as a physical tray of sculpted keycaps,
+so its tray, screen, field and keys scale a ladder token (for example
+`calc(var(--surface-radius) * 2.25)` or
+`calc(var(--surface-radius-card) * var(--keycap-round))`) instead of taking a
+step as is, and the key heights there follow the keycaps, not `--control-height`.
+Buttons, fields, select and date triggers and tabs share
 `--control-height` (36px), with `-sm` 32px, `-xs` 26px and `-lg` 44px variants;
 button labels break only between words, never inside one. Status labels
 use `.badge` (20px tag). Dialogs, menus and popovers use `--surface-panel`,

@@ -39,6 +39,15 @@ const (
 	bypassRedeemRateLimit
 )
 
+type ctxKeySkipRedeemAffiliate struct{}
+
+// ContextSkipRedeemAffiliate returns a context that suppresses the redeem-level
+// affiliate rebate. Used by payment fulfillment which handles rebate separately
+// on the original payment order.
+func ContextSkipRedeemAffiliate(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ctxKeySkipRedeemAffiliate{}, true)
+}
+
 // RedeemCache defines cache operations for redeem service
 type RedeemCache interface {
 	GetRedeemAttemptCount(ctx context.Context, userID int64) (int, error)
@@ -152,6 +161,7 @@ type RedeemService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	affiliateService     *AffiliateService
+	groupBalanceRepo     GroupBalanceRepository
 }
 
 // NewRedeemService 创建兑换码服务实例
@@ -164,6 +174,7 @@ func NewRedeemService(
 	entClient *dbent.Client,
 	authCacheInvalidator APIKeyAuthCacheInvalidator,
 	affiliateService *AffiliateService,
+	groupBalanceRepo GroupBalanceRepository,
 ) *RedeemService {
 	redeemUserRepo, _ := userRepo.(RedeemUserAdjustmentRepository)
 	redeemShareRepo, _ := redeemRepo.(RedeemCodeShareRepository)
@@ -178,7 +189,23 @@ func NewRedeemService(
 		entClient:            entClient,
 		authCacheInvalidator: authCacheInvalidator,
 		affiliateService:     affiliateService,
+		groupBalanceRepo:     groupBalanceRepo,
 	}
+}
+
+// simpleModeEnabled 简易模式下不发行也不核销分组余额码。
+func (s *RedeemService) simpleModeEnabled() bool {
+	return s.billingCacheService != nil && s.billingCacheService.SimpleModeEnabled()
+}
+
+// groupBalanceExpiresAt 把余额有效天数换算为到期时刻；0 表示永久（返回 nil）。
+// 限期余额从实际核销时刻起算，每一天为 24 小时。
+func groupBalanceExpiresAt(validityDays int, redeemedAt time.Time) *time.Time {
+	if validityDays <= 0 {
+		return nil
+	}
+	expires := redeemedAt.Add(time.Duration(validityDays) * 24 * time.Hour).UTC()
+	return &expires
 }
 
 // GenerateRandomCode 生成随机兑换码
@@ -472,6 +499,13 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		if redeemCode.GroupID == nil {
 			return nil, infraerrors.BadRequest("REDEEM_CODE_INVALID", "invalid subscription redeem code: missing group_id")
 		}
+	case RedeemTypeGroupBalance:
+		if redeemCode.GroupID == nil {
+			return nil, ErrGroupBalanceGroupRequired
+		}
+		if s.simpleModeEnabled() {
+			return nil, ErrGroupBalanceSimpleMode
+		}
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
@@ -480,6 +514,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	_, err = s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
+	}
+
+	var affiliatePolicy affiliateOrderPolicy
+	if (redeemCode.GenerateOrder || redeemCode.Type == RedeemTypeBalance) && ctx.Value(ctxKeySkipRedeemAffiliate{}) == nil {
+		affiliatePolicy, err = s.affiliateService.orderPolicy(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// 使用数据库事务保证兑换码标记与权益发放的原子性
@@ -504,7 +546,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		if err != nil {
 			return nil, fmt.Errorf("resolve redeem payment source: %w", err)
 		}
-		standaloneBalance = !paymentBacked
+		standaloneBalance = !paymentBacked && ctx.Value(ctxKeySkipRedeemAffiliate{}) == nil
 	}
 
 	if redeemCode.Type == RedeemTypeBalance {
@@ -551,8 +593,10 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			return nil, fmt.Errorf("update user balance: %w", err)
 		}
 		if standaloneBalance {
-			if _, err := s.affiliateService.AccrueInviteRebateForRedeem(txCtx, userID, amount); err != nil {
-				return nil, fmt.Errorf("accrue redeem affiliate rebate: %w", err)
+			if !affiliatePolicy.orderRequired {
+				if _, err := s.affiliateService.AccrueInviteRebateForRedeem(txCtx, userID, amount); err != nil {
+					return nil, fmt.Errorf("accrue redeem affiliate rebate: %w", err)
+				}
 			}
 			cashbackAmount, err = creditBalanceCashback(txCtx, tx.Client(), userID, redeemCode)
 			if err != nil {
@@ -596,20 +640,48 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			}
 		}
 
+	case RedeemTypeGroupBalance:
+		if s.groupBalanceRepo == nil {
+			return nil, ErrGroupBalanceServiceUnavailable
+		}
+		if redeemCode.GroupID == nil {
+			return nil, ErrGroupBalanceGroupRequired
+		}
+		grant, grantErr := s.groupBalanceRepo.IssueGrant(txCtx, &GroupBalanceGrant{
+			UserID:             userID,
+			GroupID:            *redeemCode.GroupID,
+			SourceRedeemCodeID: &redeemCode.ID,
+			SourceCode:         redeemCode.Code,
+			Amount:             redeemCode.Value,
+			ExpiresAt:          groupBalanceExpiresAt(redeemCode.ValidityDays, time.Now().UTC()),
+		})
+		if grantErr != nil {
+			return nil, fmt.Errorf("issue group balance: %w", grantErr)
+		}
+		redeemCode.BalanceExpiresAt = grant.ExpiresAt
+
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
 
-	if err := createRedeemOrder(txCtx, tx, redeemCode, userID); err != nil {
+	order, err := createRedeemOrder(txCtx, tx, redeemCode, userID)
+	if err != nil {
 		return nil, err
+	}
+	if affiliatePolicy.orderRequired {
+		if err := s.affiliateService.settleOrderRebate(txCtx, tx.Client(), order, affiliatePolicy); err != nil {
+			return nil, fmt.Errorf("settle redeem order rebate: %w", err)
+		}
 	}
 
 	// 在事务内回读已核销的记录，确保响应与核销、权益发放一起提交。
 	// 提交后再查询会让已到账的兑换因一次读取失败而向用户报错。
+	balanceExpiresAt := redeemCode.BalanceExpiresAt
 	redeemCode, err = s.redeemRepo.GetByID(txCtx, redeemCode.ID)
 	if err != nil {
 		return nil, fmt.Errorf("get updated redeem code: %w", err)
 	}
+	redeemCode.BalanceExpiresAt = balanceExpiresAt
 	redeemCode.CashbackAmount = cashbackAmount
 
 	// 提交事务
@@ -619,7 +691,6 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 
 	// 事务提交成功后失效缓存
 	s.invalidateRedeemCaches(ctx, userID, redeemCode)
-
 
 	return redeemCode, nil
 }
@@ -732,6 +803,7 @@ func (s *RedeemService) GetUserHistory(ctx context.Context, userID int64, limit 
 	if err != nil {
 		return nil, fmt.Errorf("get user redeem history: %w", err)
 	}
+	s.attachGroupBalanceExpiry(ctx, codes)
 	return codes, nil
 }
 
@@ -791,5 +863,54 @@ func (s *RedeemService) reduceOrCancelSubscription(ctx context.Context, userID, 
 
 // GetUserHistoryPaginated returns all redemption types for the authenticated user.
 func (s *RedeemService) GetUserHistoryPaginated(ctx context.Context, userID int64, params pagination.PaginationParams) ([]RedeemCode, *pagination.PaginationResult, error) {
-	return s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+	codes, result, err := s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	s.attachGroupBalanceExpiry(ctx, codes)
+	return codes, result, nil
+}
+
+// GetUserGroupBalances 返回当前访问主体按分组汇总的可用分组余额与各批次期限。
+func (s *RedeemService) GetUserGroupBalances(ctx context.Context, userID int64) ([]GroupBalanceSummary, error) {
+	if s.groupBalanceRepo == nil {
+		return nil, ErrGroupBalanceServiceUnavailable
+	}
+	return s.groupBalanceRepo.Summaries(ctx, userID)
+}
+
+// EnrichGroupBalanceExpiry 为分组余额码补充发放批次的到期时间，供管理端列表、
+// 详情与导出复用同一份持久化事实。
+func (s *RedeemService) EnrichGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
+	s.attachGroupBalanceExpiry(ctx, codes)
+}
+
+// attachGroupBalanceExpiry 为分组余额码补充发放批次的到期时间。
+// 到期时间以持久化记录为准，不从码期限或当前时间重新推算。
+func (s *RedeemService) attachGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
+	if s.groupBalanceRepo == nil || len(codes) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(codes))
+	for i := range codes {
+		if codes[i].Type == RedeemTypeGroupBalance {
+			ids = append(ids, codes[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	expiries, err := s.groupBalanceRepo.ExpiriesByRedeemCodeIDs(ctx, ids)
+	if err != nil {
+		logger.LegacyPrintf("service.redeem", "[Redeem] load group balance expiry failed: %v", err)
+		return
+	}
+	for i := range codes {
+		if codes[i].Type != RedeemTypeGroupBalance {
+			continue
+		}
+		if expiresAt, ok := expiries[codes[i].ID]; ok {
+			codes[i].BalanceExpiresAt = expiresAt
+		}
+	}
 }

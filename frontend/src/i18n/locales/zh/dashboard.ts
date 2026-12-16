@@ -421,6 +421,11 @@ export default {
     ccsClientSelect: {
       title: '选择客户端',
       description: '请选择您要导入到 CC-Switch 的客户端类型：',
+      transportTitle: '选择 Codex 传输方式',
+      codexHttp: 'Codex CLI (HTTP)',
+      codexHttpDesc: '使用 HTTP 流式传输',
+      codexWebSocket: 'Codex CLI (WebSocket)',
+      codexWebSocketDesc: '需要网关及所用反向代理支持 WebSocket',
       claudeCode: 'Claude Code',
       claudeCodeDesc: '导入为 Claude Code 配置',
       geminiCli: 'Gemini CLI',
@@ -477,11 +482,11 @@ export default {
     fastDisabled: '未开启',
     fastUnrecorded: '未记录',
     fastStateHint: '最终请求是否启用 Fast；不表示上游实际响应档位或计费。',
-    billingServiceTier: '服务档位',
-    billingServiceTierFast: 'Fast',
-    billingServiceTierStandard: 'Standard',
-    billingServiceTierFlex: 'Flex',
-    billingServiceTierUltrafast: 'Ultra Fast',
+    serviceTier: '服务档位',
+    serviceTierPriority: 'Fast',
+    serviceTierStandard: 'Standard',
+    serviceTierFlex: 'Flex',
+    serviceTierUltrafast: 'Ultra Fast',
     title: '使用记录',
     description: '查看和分析您的 API 使用历史',
     costDetails: '费用明细',
@@ -538,7 +543,7 @@ export default {
     mapping: '映射',
     path: '路径',
     inboundEndpoint: '入站端点',
-    inboundDomain: '入口域名',
+    ingress: '入口',
     upstreamEndpoint: '上游端点',
     type: '类型',
     tokens: 'Token',
@@ -706,7 +711,8 @@ export default {
       deepseek: 'DeepSeek',
       minimax: 'MiniMax',
       stepfun: 'StepFun',
-      opencode_go: 'OpenCode'
+      opencode_go: 'OpenCode',
+      ollama_cloud: 'Ollama Cloud'
     },
     // 检查模式（监控条目的工作方式）
     checkMode: {
@@ -1014,6 +1020,7 @@ export default {
       rebateRate: "一代 / 二代 / 三代比例",
       rebateRateHint: "按你与每笔充值账户的邀请距离确定代次",
       invitedUsers: "直接邀请人数",
+      successfulInvites: '成功邀请人数',
       availableQuota: '可转返利额度',
       frozenQuota: '冻结中',
       frozenQuotaHint: '新产生的返利正在冻结期中',
@@ -1030,6 +1037,8 @@ export default {
     invitees: {
       generation: "第 {level} 代",
       title: '最近三代邀请用户',
+      successful: '邀请成功',
+      pendingOrder: '待完成首笔有效订单',
       empty: '暂无邀请记录',
       columns: {
         level: "邀请代次",
@@ -1136,6 +1145,10 @@ export default {
     historyLoadFailed: '加载兑换记录失败，请重试。',
     userRefreshFailed: '兑换成功，但账户信息刷新失败。',
     subscriptionRefreshFailed: '兑换成功，但订阅状态刷新失败。',
+    groupBalances: '分组余额',
+    groupBalanceAdded: '分组余额到账',
+    balanceExpiresAt: '余额到期时间',
+    permanentBalance: '永久有效',
     pleaseEnterCode: '请输入兑换码'
   },
 

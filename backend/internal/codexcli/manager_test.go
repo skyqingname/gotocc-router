@@ -87,7 +87,7 @@ func fixtureManager(t *testing.T, archive []byte) *Manager {
 		Name: "pinned-fixture.tar.gz", SHA256: hex.EncodeToString(digest[:]), Size: int64(len(archive)), Entry: testEntry,
 	}}
 	m.lookPath = func(string) (string, error) { return "", exec.ErrNotFound }
-	m.version = func(context.Context, string) (string, error) { return "0.172.0", nil }
+	m.version = func(context.Context, string) (string, error) { return "0.177.3", nil }
 	m.client = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		if req.URL.String() != releaseURL+"pinned-fixture.tar.gz" {
 			t.Errorf("unexpected download URL %s", req.URL)
@@ -127,14 +127,14 @@ func assertNoInstallTemps(t *testing.T, m *Manager) {
 }
 
 func TestReviewedManifestUsesOnlyPinnedOfficialAssets(t *testing.T) {
-	if TargetVersion() != "0.172.0" || releaseURL != "https://github.com/openai/codex/releases/download/rust-v0.172.0/" {
+	if TargetVersion() != "0.177.3" || releaseURL != "https://github.com/openai/codex/releases/download/rust-v0.177.3/" {
 		t.Fatal("target version and official release URL changed without a reviewed baseline")
 	}
 	want := map[string]artifact{
-		"darwin/arm64": {Name: "codex-aarch64-apple-darwin.tar.gz", SHA256: "bd121f8abd6b28b3fc476da04a348e25a83e89eda19d39107f68f8e966053092", BinarySHA256: "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6", Size: 120160776, Entry: "codex-aarch64-apple-darwin"},
-		"darwin/amd64": {Name: "codex-x86_64-apple-darwin.tar.gz", SHA256: "10a0972a1535206305e7b0ce2b096ddb4253542b4ac1599265b2d0c0898d278a", BinarySHA256: "1464635556e3092fc8a4a341013106491a6d38c024443a8c407129544f45686d", Size: 130339745, Entry: "codex-x86_64-apple-darwin"},
-		"linux/arm64":  {Name: "codex-aarch64-unknown-linux-musl.tar.gz", SHA256: "0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e", BinarySHA256: "28c24ad7fb3bf29c95cd66a12e72d2219f06170efefae8b02002ceb50e2866b9", Size: 127043934, Entry: "codex-aarch64-unknown-linux-musl"},
-		"linux/amd64":  {Name: "codex-x86_64-unknown-linux-musl.tar.gz", SHA256: "a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392", BinarySHA256: "ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d", Size: 125369335, Entry: "codex-x86_64-unknown-linux-musl"},
+		"darwin/arm64": {Name: "codex-aarch64-apple-darwin.tar.gz", SHA256: "f6b0aa9a547a3e51c160103e7bc75d5070842e8986d9b134b52d25ee4b70ba34", BinarySHA256: "cc8389183181e651fcab5c92413918be51dfaf8fda5b03fb610dd52546fff377", Size: 115004227, Entry: "codex-aarch64-apple-darwin"},
+		"darwin/amd64": {Name: "codex-x86_64-apple-darwin.tar.gz", SHA256: "01a5ec94887b2ae908799de10a68f9f7e5555e725a970e7b255f3eb74adcbef4", BinarySHA256: "c55dde71aca623ba749c57dd0ef70415d7d0f64a952ba4c247b42ccde6306a97", Size: 124798406, Entry: "codex-x86_64-apple-darwin"},
+		"linux/arm64":  {Name: "codex-aarch64-unknown-linux-musl.tar.gz", SHA256: "88db59695c8cf9637ae9ac9978e037d969d11c1d862f7e26847af44803746080", BinarySHA256: "84ca8a7c07da3efff57c517d4e7936b73c6297d6be744c2281acebcd48de82f8", Size: 121820841, Entry: "codex-aarch64-unknown-linux-musl"},
+		"linux/amd64":  {Name: "codex-x86_64-unknown-linux-musl.tar.gz", SHA256: "bd983f2a0525cef736287e86eccc741b51867252eea891ecc2967ad6c83e191a", BinarySHA256: "09896056e5ecc23fa753f5bc300cdde6bf0226f5d09aa2fe9f3e7271bfc72d5e", Size: 120040306, Entry: "codex-x86_64-unknown-linux-musl"},
 	}
 	if len(reviewedArtifacts) != len(want) {
 		t.Fatalf("supported platforms = %d", len(reviewedArtifacts))
@@ -213,7 +213,7 @@ func TestUnverifiedSystemCLIDetectionNeverExecutesVersionProbe(t *testing.T) {
 				}
 			}
 			marker := filepath.Join(root, "version-probe-started")
-			script := fmt.Sprintf("#!/bin/sh\n: > %q\nprintf 'codex-cli 0.172.0\\n'\n", marker)
+			script := fmt.Sprintf("#!/bin/sh\n: > %q\nprintf 'codex-cli 0.177.3\\n'\n", marker)
 			if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -247,10 +247,10 @@ func TestSystemNativeCLINeedsReviewedBinaryDigestAndExactVersion(t *testing.T) {
 		name, pin, version, code string
 		verified                 bool
 	}{
-		{name: "official_native", pin: "fixture", version: "0.172.0", verified: true},
+		{name: "official_native", pin: "fixture", version: "0.177.3", verified: true},
 		{name: "official_wrong_version", pin: "fixture", version: "0.164.0", code: "version_mismatch", verified: true},
-		{name: "counterfeit_same_version", pin: strings.Repeat("0", 64), version: "0.172.0", code: "source_unverified"},
-		{name: "missing_reviewed_pin", version: "0.172.0", code: "source_unverified"},
+		{name: "counterfeit_same_version", pin: strings.Repeat("0", 64), version: "0.177.3", code: "source_unverified"},
+		{name: "missing_reviewed_pin", version: "0.177.3", code: "source_unverified"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := fixtureManager(t, validFixture(t))
@@ -274,7 +274,7 @@ func TestSystemNativeCLINeedsReviewedBinaryDigestAndExactVersion(t *testing.T) {
 				return tc.version, nil
 			}
 			s := m.Status(t.Context())
-			if s.Source != "system" || !s.Installed || s.SourceVerified != tc.verified || s.ExecutionAvailable != (tc.verified && tc.version == "0.172.0") || s.UnavailableCode != tc.code {
+			if s.Source != "system" || !s.Installed || s.SourceVerified != tc.verified || s.ExecutionAvailable != (tc.verified && tc.version == "0.177.3") || s.UnavailableCode != tc.code {
 				t.Fatalf("wrong system provenance status: %+v", s)
 			}
 			if s.ExecutionAvailable && (s.proof == nil || !equalDigest(s.proof.executableSHA256, digest[:])) {
@@ -320,7 +320,7 @@ func TestVerifiedManagedCLIHasPrecedenceAndReviewedTaskAndProxyCapabilities(t *t
 		if path != filepath.Join(m.installDir(), "codex") {
 			t.Errorf("wrong executable: %s", path)
 		}
-		return "0.172.0", nil
+		return "0.177.3", nil
 	}
 	s := m.Status(context.Background())
 	if !s.Installed || s.Source != "managed" || !s.SourceVerified || !s.VersionMatch || !s.ExecutionAvailable || s.UnavailableCode != "" {
@@ -372,7 +372,7 @@ func TestManagedIntegrityMustBeCheckedBeforeExecutingVersionProbe(t *testing.T) 
 			}
 			m.version = func(context.Context, string) (string, error) {
 				t.Error("unverified executable was invoked")
-				return "0.172.0", nil
+				return "0.177.3", nil
 			}
 			status := m.Status(context.Background())
 			if status.SourceVerified || status.ExecutionAvailable || status.UnavailableCode != "integrity_check_failed" {
@@ -429,7 +429,7 @@ func TestInstallPublishesPinnedArchiveAndReusesHealthyTarget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !status.ExecutionAvailable || status.Source != "managed" || status.InstalledVersion != "0.172.0" {
+		if !status.ExecutionAvailable || status.Source != "managed" || status.InstalledVersion != "0.177.3" {
 			t.Fatalf("install did not enable reviewed task mode: %+v", status)
 		}
 	}
@@ -447,7 +447,7 @@ func TestInstallPublishesPinnedArchiveAndReusesHealthyTarget(t *testing.T) {
 }
 
 // Requirement: settings can upgrade the previous 0.170.0 runtime to the
-// reviewed 0.172.0 release. An old executable is never run to discover its
+// reviewed 0.177.3 release. An old executable is never run to discover its
 // version, and a failed update must leave its files untouched for active work.
 func TestInstallUpgradesPreviousRuntimeOnlyAfterExplicitRequest(t *testing.T) {
 	for _, failFirst := range []bool{false, true} {
@@ -467,12 +467,12 @@ func TestInstallUpgradesPreviousRuntimeOnlyAfterExplicitRequest(t *testing.T) {
 				if path == oldPath {
 					t.Fatal("old unverified executable was run")
 				}
-				return "0.172.0", nil
+				return "0.177.3", nil
 			}
 			downloads := 0
 			m.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				downloads++
-				if req.URL.String() != "https://github.com/openai/codex/releases/download/rust-v0.172.0/pinned-fixture.tar.gz" || req.Header.Get("Authorization") != "" {
+				if req.URL.String() != "https://github.com/openai/codex/releases/download/rust-v0.177.3/pinned-fixture.tar.gz" || req.Header.Get("Authorization") != "" {
 					t.Fatal("installer changed release or carried provider credentials")
 				}
 				if failFirst && downloads == 1 {
@@ -481,7 +481,7 @@ func TestInstallUpgradesPreviousRuntimeOnlyAfterExplicitRequest(t *testing.T) {
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(archive)), ContentLength: int64(len(archive))}, nil
 			})
 			status := m.Status(t.Context())
-			if status.TargetVersion != "0.172.0" || status.ExecutionAvailable || downloads != 0 {
+			if status.TargetVersion != "0.177.3" || status.ExecutionAvailable || downloads != 0 {
 				t.Fatal("status installed or authorized an old runtime")
 			}
 			if failFirst {
@@ -494,7 +494,7 @@ func TestInstallUpgradesPreviousRuntimeOnlyAfterExplicitRequest(t *testing.T) {
 				assertNoInstallTemps(t, m)
 			}
 			status, err := m.Install(t.Context())
-			if err != nil || !status.ExecutionAvailable || !status.SourceVerified || status.InstalledVersion != "0.172.0" || status.Path != filepath.Join(m.root, "versions", "0.172.0", "linux-amd64", "codex") {
+			if err != nil || !status.ExecutionAvailable || !status.SourceVerified || status.InstalledVersion != "0.177.3" || status.Path != filepath.Join(m.root, "versions", "0.177.3", "linux-amd64", "codex") {
 				t.Fatalf("reviewed upgrade failed: status=%+v err=%v", status, err)
 			}
 			if got, err := os.ReadFile(oldPath); err != nil || string(got) != "previous running executable" {
@@ -540,7 +540,7 @@ func TestInstallFailuresPreservePreviousFilesAndRemoveStages(t *testing.T) {
 			case "version_error":
 				m.version = func(context.Context, string) (string, error) { return "", errors.New("not executable") }
 			case "cancel_before_publish":
-				m.version = func(context.Context, string) (string, error) { cancel(); return "0.172.0", nil }
+				m.version = func(context.Context, string) (string, error) { cancel(); return "0.177.3", nil }
 			}
 			if _, err := m.Install(ctx); err == nil {
 				t.Fatal("unsafe or incomplete installation succeeded")
@@ -700,7 +700,7 @@ func TestVersionGrammarRejectsUnrelatedOrAmbiguousVersions(t *testing.T) {
 		input string
 		valid bool
 	}{
-		{"0.172.0", true}, {"1.0.0", true}, {"0.165", false}, {"0.172.0-beta.1", false}, {"latest", false}, {"0.172.0\n", false}, {"0..0", false}, {"-1.165.0", false},
+		{"0.177.3", true}, {"1.0.0", true}, {"0.165", false}, {"0.177.3-beta.1", false}, {"latest", false}, {"0.177.3\n", false}, {"0..0", false}, {"-1.165.0", false},
 	} {
 		if got := validVersion(tc.input); got != tc.valid {
 			t.Errorf("validVersion(%q) = %v", tc.input, got)

@@ -39,6 +39,7 @@ const (
 type BatchImageAccountSelectionRepository interface {
 	GetByID(ctx context.Context, id int64) (*Account, error)
 	ListSchedulableByPlatform(ctx context.Context, platform string) ([]Account, error)
+	ListSchedulableUngroupedByPlatform(ctx context.Context, platform string) ([]Account, error)
 	ListSchedulableByGroupIDAndPlatform(ctx context.Context, groupID int64, platform string) ([]Account, error)
 }
 
@@ -123,6 +124,8 @@ type BatchImagePricingSnapshot struct {
 	EstimatedCost           float64
 	HoldAmount              float64
 	BillingRateSnapshot     map[string]any
+	// GroupID 是本次计费归属分组；0 表示无分组，沿用原通用余额语义。
+	GroupID int64
 }
 
 type BatchImagePublicBatch struct {
@@ -299,13 +302,13 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 	job, err := s.Repo.CreateBatchImageJob(ctx, CreateBatchImageJobParams{
 		TeamWallet:              owner.TeamID != nil,
 		ResellerSnapshot:        ResellerPriceForOptionalGroup(ctx, owner.EffectiveBillingUserID(), owner.GroupID),
-		GroupID:                 owner.GroupID,
 		BatchID:                 batchID,
 		UserID:                  owner.UserID,
 		BillingUserID:           owner.EffectiveBillingUserID(),
 		TeamID:                  owner.TeamID,
 		APIKeyID:                &apiKeyID,
 		AccountID:               &accountID,
+		GroupID:                 optionalPositiveInt64(pricingSnapshot.GroupID),
 		Provider:                provider.Name(),
 		Model:                   normalized.Model,
 		TaskName:                taskName,
@@ -1095,6 +1098,9 @@ func (s *BatchImagePublicService) listCandidateAccounts(ctx context.Context, gro
 	if groupID != nil && *groupID > 0 {
 		return s.AccountRepo.ListSchedulableByGroupIDAndPlatform(ctx, *groupID, platform)
 	}
+	if s.Config.SimpleModeGroupIsolationEnabled() {
+		return s.AccountRepo.ListSchedulableUngroupedByPlatform(ctx, platform)
+	}
 	return s.AccountRepo.ListSchedulableByPlatform(ctx, platform)
 }
 
@@ -1130,6 +1136,10 @@ func (s *BatchImagePublicService) batchImagePricingGroup(ctx context.Context, gr
 
 func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, owner BatchImageOwner, req BatchImageSubmitRequest, provider string, account *Account) (*BatchImagePricingSnapshot, error) {
 	unit := -1.0
+	groupID := int64(0)
+	if owner.GroupID != nil && *owner.GroupID > 0 {
+		groupID = *owner.GroupID
+	}
 	groupMultiplier := 1.0
 	discountMultiplier := defaultBatchImageDiscountMultiplier
 	holdMultiplier := defaultBatchImageHoldMultiplier
@@ -1230,6 +1240,7 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		EstimatedCost:           billableUnitPrice * float64(len(req.Items)),
 		HoldAmount:              holdUnitPrice * float64(len(req.Items)),
 		BillingRateSnapshot:     rateSnapshot,
+		GroupID:                 groupID,
 	}, nil
 }
 

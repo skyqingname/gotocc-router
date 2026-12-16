@@ -22,6 +22,18 @@ const (
 
 var affiliateCodeCharset = []byte(service.InvitationCodeCharset)
 
+const affiliateRefundHold = `COALESCE((SELECT SUM(l.available_amount)
+    FROM user_affiliate_ledger l JOIN payment_orders po ON po.id = l.source_order_id
+    WHERE l.user_id = ua.user_id AND l.strict_order_rebate AND l.action = 'accrue'
+      AND l.frozen_until IS NULL AND po.status IN ('REFUNDING', 'REFUND_PENDING')), 0)`
+
+const affiliateSuccessfulOrder = `EXISTS (SELECT 1 FROM payment_orders po
+    WHERE po.user_id = ua.user_id AND po.completed_at IS NOT NULL
+      AND po.order_source IN ('payment', 'redeem') AND po.order_type IN ('balance', 'subscription')
+      AND po.status IN ('COMPLETED', 'REFUND_REQUESTED', 'REFUNDING', 'REFUND_PENDING', 'REFUND_FAILED', 'PARTIALLY_REFUNDED'))`
+
+const affiliateSuccessCheck = `(NOT EXISTS (SELECT 1 FROM settings WHERE key = 'affiliate_order_required' AND value = 'true') OR ` + affiliateSuccessfulOrder + `)`
+
 const affiliateUserOverviewSQL = `
 SELECT ua.user_id,
        COALESCE(u.email, ''),
@@ -30,8 +42,9 @@ SELECT ua.user_id,
        COALESCE(ua.aff_rebate_rate_percent, 0)::double precision,
        (ua.aff_rebate_rate_percent IS NOT NULL) AS has_custom_rate,
        ua.aff_count,
+       (SELECT COUNT(*) FROM user_affiliates ua WHERE ua.inviter_id = u.id AND ` + affiliateSuccessCheck + `),
        COALESCE(rebated.rebated_invitee_count, 0),
-       (ua.aff_quota + COALESCE(matured.matured_frozen_quota, 0))::double precision,
+       GREATEST(ua.aff_quota - ` + affiliateRefundHold + ` + GREATEST(COALESCE(matured.matured_frozen_quota, 0) - ua.aff_rebate_debt, 0), 0)::double precision,
        ua.aff_history_quota::double precision
 FROM user_affiliates ua
 JOIN users u ON u.id = ua.user_id
@@ -42,9 +55,9 @@ LEFT JOIN (
     GROUP BY user_id
 ) rebated ON rebated.user_id = ua.user_id
 LEFT JOIN (
-    SELECT user_id, COALESCE(SUM(amount), 0)::double precision AS matured_frozen_quota
-    FROM user_affiliate_ledger
-    WHERE action = 'accrue' AND frozen_until IS NOT NULL AND frozen_until <= NOW()
+    SELECT user_id, COALESCE(SUM(amount - reversed_amount), 0)::double precision AS matured_frozen_quota
+    FROM user_affiliate_ledger l
+    WHERE NOT (strict_order_rebate AND EXISTS (SELECT 1 FROM payment_orders po WHERE po.id = l.source_order_id AND po.status IN ('REFUNDING', 'REFUND_PENDING'))) AND action = 'accrue' AND frozen_until IS NOT NULL AND frozen_until <= NOW()
     GROUP BY user_id
 ) matured ON matured.user_id = ua.user_id
 WHERE ua.user_id = $1
@@ -140,6 +153,11 @@ WHERE user_id = $2 AND inviter_id IS NULL AND user_id <> $1
 	return bound, nil
 }
 
+func lockRebateQuota(ctx context.Context, client affiliateQueryExecer, userID int64) error {
+	_, err := client.ExecContext(ctx, "SELECT user_id FROM user_affiliates WHERE user_id = $1 FOR UPDATE", userID)
+	return err
+}
+
 func (r *affiliateRepository) AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64, snapshot ...service.AffiliateRebateSnapshot) (bool, error) {
 	if amount <= 0 {
 		return false, nil
@@ -154,35 +172,34 @@ func (r *affiliateRepository) AccrueQuota(ctx context.Context, inviterID, invite
 	}
 	var applied bool
 	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
-		// Claim the recipient's ledger entry before adding quota. A repeated payment
-		// callback cannot add a second share for the same order and recipient.
+		// A payment can credit three different recipients. Claim each ledger row
+		// before changing its owner's quota, including when a callback is retried.
 		res, err := txClient.ExecContext(txCtx, `
-INSERT INTO user_affiliate_ledger
- (user_id, action, amount, source_user_id, source_order_id, frozen_until,
-  rebate_level, rebate_rate_percent, rebate_base_amount, rebate_source, created_at, updated_at)
-VALUES ($1, 'accrue', $2, $3, $4,
- CASE WHEN $5::integer > 0 THEN NOW() + make_interval(hours => $5::integer) ELSE NULL END,
- $6, $7, $8, $9, NOW(), NOW())
-ON CONFLICT (source_order_id, user_id) WHERE action = 'accrue' AND source_order_id IS NOT NULL
-DO NOTHING`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), freezeHours, level, rate, base, sourceType)
+WITH locked AS (
+    SELECT user_id, aff_rebate_debt FROM user_affiliates WHERE user_id = $1 FOR UPDATE
+), claimed AS (
+    INSERT INTO user_affiliate_ledger
+        (user_id, action, amount, source_user_id, source_order_id, frozen_until,
+         rebate_level, rebate_rate_percent, rebate_base_amount, rebate_source,
+         strict_order_rebate, available_amount, created_at, updated_at)
+    SELECT user_id, 'accrue', $2, $3, $4, CASE WHEN $5::integer > 0 THEN NOW() + make_interval(hours => $5) END,
+           $6, $7, $8, $9, $10, CASE WHEN $10 AND $5 = 0 THEN GREATEST($2 - aff_rebate_debt, 0) ELSE 0 END, NOW(), NOW()
+    FROM locked
+    ON CONFLICT (source_order_id, user_id) WHERE action = 'accrue' AND source_order_id IS NOT NULL DO NOTHING
+    RETURNING user_id
+)
+UPDATE user_affiliates a
+SET aff_quota = a.aff_quota + CASE WHEN $5 > 0 THEN 0 ELSE GREATEST($2 - a.aff_rebate_debt, 0) END,
+    aff_frozen_quota = a.aff_frozen_quota + CASE WHEN $5 > 0 THEN $2 ELSE 0 END,
+    aff_rebate_debt = CASE WHEN $5 > 0 THEN a.aff_rebate_debt ELSE GREATEST(a.aff_rebate_debt - $2, 0) END,
+    aff_history_quota = a.aff_history_quota + $2, updated_at = NOW()
+FROM claimed WHERE a.user_id = claimed.user_id`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID),
+			max(freezeHours, 0), level, rate, base, sourceType, len(snapshot) > 0 && snapshot[0].OrderRequired)
 		if err != nil {
-			return fmt.Errorf("insert affiliate accrue ledger: %w", err)
+			return fmt.Errorf("accrue affiliate quota: %w", err)
 		}
-		count, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return nil
-		}
-		column := "aff_quota"
-		if freezeHours > 0 {
-			column = "aff_frozen_quota"
-		}
-		if _, err := txClient.ExecContext(txCtx, "UPDATE user_affiliates SET "+column+" = "+column+" + $1, aff_history_quota = aff_history_quota + $1, updated_at = NOW() WHERE user_id = $2", amount, inviterID); err != nil {
-			return err
-		}
-		applied = true
+		affected, _ := res.RowsAffected()
+		applied = affected > 0
 		return nil
 	})
 	return applied, err
@@ -191,7 +208,7 @@ DO NOTHING`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), 
 func (r *affiliateRepository) GetAccruedRebateFromInvitee(ctx context.Context, inviterID, inviteeUserID int64) (float64, error) {
 	client := clientFromContext(ctx, r.client)
 	rows, err := client.QueryContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0)::double precision FROM user_affiliate_ledger WHERE user_id = $1 AND source_user_id = $2 AND action = 'accrue'`,
+		`SELECT COALESCE(SUM(amount - reversed_amount), 0)::double precision FROM user_affiliate_ledger WHERE user_id = $1 AND source_user_id = $2 AND action = 'accrue'`,
 		inviterID, inviteeUserID)
 	if err != nil {
 		return 0, fmt.Errorf("query accrued rebate from invitee: %w", err)
@@ -218,14 +235,27 @@ func (r *affiliateRepository) ThawFrozenQuota(ctx context.Context, userID int64)
 
 // thawFrozenQuotaTx moves matured frozen quota to available quota within an existing tx.
 func thawFrozenQuotaTx(txCtx context.Context, txClient *dbent.Client, userID int64) (float64, error) {
+	if err := lockRebateQuota(txCtx, txClient, userID); err != nil {
+		return 0, err
+	}
 	rows, err := txClient.QueryContext(txCtx, `
-WITH matured AS (
-    UPDATE user_affiliate_ledger
-    SET frozen_until = NULL, updated_at = NOW()
-    WHERE user_id = $1
+WITH eligible AS (
+    SELECT id, amount - reversed_amount AS net,
+           SUM(amount - reversed_amount) OVER (ORDER BY frozen_until, id) AS net_to_date
+    FROM user_affiliate_ledger
+    WHERE user_id = $1 AND action = 'accrue'
       AND frozen_until IS NOT NULL
       AND frozen_until <= NOW()
-    RETURNING amount
+      AND NOT (strict_order_rebate AND EXISTS (
+          SELECT 1 FROM payment_orders po WHERE po.id = source_order_id AND po.status IN ('REFUNDING', 'REFUND_PENDING')
+      ))
+), matured AS (
+    UPDATE user_affiliate_ledger l
+    SET frozen_until = NULL, updated_at = NOW(), available_amount = CASE WHEN strict_order_rebate THEN
+        LEAST(e.net, GREATEST(e.net_to_date - ua.aff_rebate_debt, 0)) ELSE 0 END
+    FROM eligible e, user_affiliates ua
+    WHERE l.id = e.id AND ua.user_id = $1
+    RETURNING e.net AS amount
 )
 SELECT COALESCE(SUM(amount), 0) FROM matured`, userID)
 	if err != nil {
@@ -248,7 +278,8 @@ SELECT COALESCE(SUM(amount), 0) FROM matured`, userID)
 
 	_, err = txClient.ExecContext(txCtx, `
 UPDATE user_affiliates
-SET aff_quota = aff_quota + $1,
+SET aff_quota = aff_quota + GREATEST($1 - aff_rebate_debt, 0),
+    aff_rebate_debt = GREATEST(aff_rebate_debt - $1, 0),
     aff_frozen_quota = GREATEST(aff_frozen_quota - $1, 0),
     updated_at = NOW()
 WHERE user_id = $2`, thawed, userID)
@@ -274,21 +305,21 @@ func (r *affiliateRepository) TransferQuotaToBalance(ctx context.Context, userID
 
 		rows, err := txClient.QueryContext(txCtx, `
 WITH claimed AS (
-	SELECT aff_quota::double precision AS amount
-	FROM user_affiliates
+	SELECT GREATEST(aff_quota - `+affiliateRefundHold+`, 0) AS amount
+	FROM user_affiliates ua
 	WHERE user_id = $1
-	  AND aff_quota > 0
+	  AND aff_quota > `+affiliateRefundHold+`
 	FOR UPDATE
 ),
 cleared AS (
 	UPDATE user_affiliates ua
-	SET aff_quota = 0,
+	SET aff_quota = ua.aff_quota - c.amount,
 	    updated_at = NOW()
 	FROM claimed c
 	WHERE ua.user_id = $1
 	RETURNING c.amount
 )
-SELECT amount
+SELECT amount::double precision
 FROM cleared`, userID)
 		if err != nil {
 			return fmt.Errorf("claim affiliate quota: %w", err)
@@ -310,6 +341,9 @@ FROM cleared`, userID)
 		}
 		if transferred <= 0 {
 			return service.ErrAffiliateQuotaEmpty
+		}
+		if err := consumeAffiliateOrderQuota(txCtx, txClient, userID, transferred); err != nil {
+			return err
 		}
 
 		affected, err := txClient.User.Update().
@@ -400,11 +434,11 @@ func (r *affiliateRepository) WithdrawQuota(ctx context.Context, userID int64, a
 		}
 
 		res, err := txClient.ExecContext(txCtx, `
-UPDATE user_affiliates
+UPDATE user_affiliates ua
 SET aff_quota = aff_quota - $1,
     updated_at = NOW()
 WHERE user_id = $2
-  AND aff_quota >= $1`, amount, userID)
+  AND aff_quota - `+affiliateRefundHold+` >= $1`, amount, userID)
 		if err != nil {
 			return fmt.Errorf("deduct affiliate quota: %w", err)
 		}
@@ -414,6 +448,9 @@ WHERE user_id = $2
 		}
 		if affected == 0 {
 			return service.ErrAffiliateQuotaInsufficient
+		}
+		if err := consumeAffiliateOrderQuota(txCtx, txClient, userID, amount); err != nil {
+			return err
 		}
 
 		snapshot, err := queryAffiliateTransferSnapshot(txCtx, txClient, userID)
@@ -532,6 +569,13 @@ WHERE operation_id = $1`, operationID, userID, amount)
 	return result, nil
 }
 
+func (r *affiliateRepository) CountSuccessfulInvitees(ctx context.Context, inviterID int64) (int, error) {
+	client := clientFromContext(ctx, r.client)
+	count, err := queryAffiliateRecordCount(ctx, client, `SELECT COUNT(*) FROM user_affiliates ua
+WHERE ua.inviter_id = $1 AND `+affiliateSuccessCheck, inviterID)
+	return int(count), err
+}
+
 func (r *affiliateRepository) ListInvitees(ctx context.Context, inviterID int64, limit int) ([]service.AffiliateInvitee, error) {
 	if limit <= 0 {
 		limit = 100
@@ -546,14 +590,14 @@ WITH RECURSIVE invited AS (
  FROM user_affiliates ua JOIN invited i ON ua.inviter_id = i.user_id
  WHERE i.level < $3 AND NOT ua.user_id = ANY(i.path)
 )
-SELECT i.user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
- i.created_at, COALESCE(SUM(ual.amount), 0)::double precision, i.level
-FROM invited i
-JOIN users u ON u.id = i.user_id
+SELECT ua.user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
+ ua.created_at, COALESCE(SUM(ual.amount - ual.reversed_amount), 0)::double precision, ua.level, `+affiliateSuccessCheck+`
+FROM invited ua
+JOIN users u ON u.id = ua.user_id
 LEFT JOIN user_affiliate_ledger ual ON ual.user_id = $1
- AND ual.source_user_id = i.user_id AND ual.action = 'accrue'
-GROUP BY i.user_id, u.email, u.username, i.created_at, i.level
-ORDER BY i.level, i.created_at DESC
+ AND ual.source_user_id = ua.user_id AND ual.action = 'accrue'
+GROUP BY ua.user_id, u.email, u.username, ua.created_at, ua.level
+ORDER BY ua.level, ua.created_at DESC
 LIMIT $2`, inviterID, limit, service.AffiliateRebateGenerations)
 	if err != nil {
 		return nil, err
@@ -564,7 +608,7 @@ LIMIT $2`, inviterID, limit, service.AffiliateRebateGenerations)
 	for rows.Next() {
 		var item service.AffiliateInvitee
 		var createdAt time.Time
-		if err := rows.Scan(&item.UserID, &item.Email, &item.Username, &createdAt, &item.TotalRebate, &item.Level); err != nil {
+		if err := rows.Scan(&item.UserID, &item.Email, &item.Username, &createdAt, &item.TotalRebate, &item.Level, &item.Successful); err != nil {
 			return nil, err
 		}
 		item.CreatedAt = &createdAt
@@ -610,8 +654,9 @@ SELECT ua.inviter_id,
        COALESCE(invitee.email, ''),
        COALESCE(invitee.username, ''),
        ua.attribution_code,
-       COALESCE(SUM(ual.amount), 0)::double precision AS total_rebate,
-       ua.created_at
+       COALESCE(SUM(ual.amount - ual.reversed_amount), 0)::double precision AS total_rebate,
+       ua.created_at,
+       `+affiliateSuccessCheck+` AS successful
 FROM user_affiliates ua
 JOIN users invitee ON invitee.id = ua.user_id
 JOIN users inviter ON inviter.id = ua.inviter_id
@@ -642,6 +687,7 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 			&item.AffCode,
 			&item.TotalRebate,
 			&item.CreatedAt,
+			&item.Successful,
 		); err != nil {
 			return nil, 0, err
 		}
@@ -699,6 +745,8 @@ SELECT po.id,
        COALESCE(invitee.username, ''),
        po.amount::double precision,
        po.pay_amount::double precision,
+       COALESCE(NULLIF(po.currency, ''), po.provider_snapshot->>'currency', ''),
+       ual.reversed_amount::double precision,
        ual.amount::double precision,
        ual.rebate_level, ual.rebate_rate_percent::double precision, ual.rebate_base_amount::double precision,
        COALESCE(po.payment_type, ''),
@@ -731,6 +779,8 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 			&item.InviteeUsername,
 			&orderAmount,
 			&payAmount,
+			&item.OrderCurrency,
+			&item.ReversedAmount,
 			&item.RebateAmount,
 			&item.RebateLevel, &item.RebateRatePercent, &item.RebateBaseAmount,
 			&item.PaymentType,
@@ -867,6 +917,7 @@ func (r *affiliateRepository) GetAffiliateUserOverview(ctx context.Context, user
 		&customRate,
 		&hasCustomRate,
 		&overview.InvitedCount,
+		&overview.SuccessfulInviteeCount,
 		&overview.RebatedInviteeCount,
 		&overview.AvailableQuota,
 		&overview.HistoryQuota,
@@ -1013,12 +1064,12 @@ SELECT user_id,
        aff_rebate_rate_percent,
        inviter_id,
        aff_count,
-       aff_quota::double precision,
+       GREATEST(aff_quota - `+affiliateRefundHold+`, 0)::double precision,
        aff_frozen_quota::double precision,
        aff_history_quota::double precision,
        created_at,
        updated_at
-FROM user_affiliates
+FROM user_affiliates ua
 WHERE user_id = $1`, userID)
 	if err != nil {
 		return nil, err
@@ -1067,12 +1118,12 @@ SELECT user_id,
        aff_rebate_rate_percent,
        inviter_id,
        aff_count,
-       aff_quota::double precision,
+       GREATEST(aff_quota - `+affiliateRefundHold+`, 0)::double precision,
        aff_frozen_quota::double precision,
        aff_history_quota::double precision,
        created_at,
        updated_at
-FROM user_affiliates
+FROM user_affiliates ua
 WHERE aff_code = $1
 LIMIT 1`, strings.ToUpper(strings.TrimSpace(code)))
 	if err != nil {

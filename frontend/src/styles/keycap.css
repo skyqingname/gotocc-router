@@ -1,0 +1,196 @@
+/* 实体键帽：充值金额、支付方式和支付按钮共用。
+   一个键两层：底下是裙边（.keycap-skirt），用透视往后倒一点，做成上窄下宽，像真键帽的四面斜壁；
+   上面是顶面（.keycap-face），左右比裙边内收，下面露出一截前壁。
+   悬停时顶面微微抬起；按住时顶面下沉、前壁变短；选中的键停在半按下，整颗变成金色并发光。
+   键的高度、前壁高度（--keycap-wall）和圆角倍数（--keycap-round）由各组件设定。圆角是 CONTRIBUTING 里登记的充值台例外。
+   背景只在渐变里引用颜色变量：构建时的卡片透明度插件会把整条 background: var(...) 包进 color-mix，渐变放进去就失效。 */
+.keycap {
+  --keycap-round: 1.5;
+  --keycap-wall: 20px;
+  --keycap-inset: 6px;
+  --keycap-press: 0px;
+  --keycap-face-top: #fffefc;
+  --keycap-face-mid: #fbf8f3;
+  --keycap-face-bottom: #f4eee5;
+  --keycap-face-gloss: #ffffff;
+  --keycap-face-rim: rgb(255 255 255 / 55%);
+  --keycap-face-dish: rgb(150 118 76 / 24%);
+  --keycap-face-drop: rgb(112 82 44 / 30%);
+  --keycap-skirt-top: #f5eee4;
+  --keycap-skirt-mid: #ebe0d0;
+  --keycap-skirt-bottom: #d9c9b1;
+  --keycap-skirt-side: rgb(126 96 58 / 16%);
+  --keycap-skirt-lip: rgb(110 80 42 / 26%);
+  --keycap-floor: rgb(92 66 32 / 26%);
+  --keycap-glow: 0 0 0 0 transparent;
+  --keycap-ink: #1b1611;
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--keycap-ink);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.keycap-skirt {
+  position: absolute;
+  inset: 4px 0 0;
+  border-radius: calc(var(--surface-radius-card) * var(--keycap-round) + 4px);
+  background:
+    linear-gradient(90deg, var(--keycap-skirt-side) 0%, transparent 6%, transparent 94%, var(--keycap-skirt-side) 100%),
+    linear-gradient(180deg, var(--keycap-skirt-top) 0%, var(--keycap-skirt-mid) 64%, var(--keycap-skirt-bottom) 100%);
+  box-shadow:
+    inset 0 -2px 1px var(--keycap-skirt-lip),
+    inset 0 1px 0 rgb(255 255 255 / 35%),
+    0 2px 2px var(--keycap-floor),
+    0 12px 20px -8px var(--keycap-floor),
+    var(--keycap-glow);
+  transform: perspective(420px) rotateX(16deg);
+  transform-origin: 50% 100%;
+  transition: box-shadow 200ms;
+  pointer-events: none;
+}
+.keycap-face {
+  position: absolute;
+  top: 0;
+  left: var(--keycap-inset);
+  right: var(--keycap-inset);
+  bottom: var(--keycap-wall);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--surface-radius-card) * var(--keycap-round));
+  background: linear-gradient(180deg, var(--keycap-face-top) 0%, var(--keycap-face-mid) 50%, var(--keycap-face-bottom) 100%);
+  color: var(--keycap-ink);
+  box-shadow:
+    inset 0 1.5px 0 var(--keycap-face-gloss),
+    inset 0 0 0 1px var(--keycap-face-rim),
+    inset 0 -10px 16px -12px var(--keycap-face-dish),
+    0 1px 1px var(--keycap-face-drop),
+    0 6px 8px -4px var(--keycap-face-drop);
+  transform: translateY(var(--keycap-press));
+  transition: transform 160ms cubic-bezier(.3, .7, .4, 1), box-shadow 200ms;
+}
+.keycap:not(:disabled):not(.is-selected):hover { --keycap-press: -1px; }
+.keycap:not(:disabled):active { --keycap-press: 6px; }
+.keycap:not(:disabled):active .keycap-face { transition-duration: 50ms; }
+.keycap:focus-visible { outline: 3px solid rgb(245 166 0 / 70%); outline-offset: 4px; border-radius: calc(var(--surface-radius-card) * var(--keycap-round)); }
+.keycap:disabled { cursor: not-allowed; opacity: .5; }
+
+/* 选中：半按下，整颗变金色，四周一圈金光。深色主题的写法压过下面的深色底色。 */
+.keycap.is-selected,
+.dark .keycap.is-selected {
+  z-index: 1;
+  --keycap-press: 4px;
+  --keycap-face-top: #fffaea;
+  --keycap-face-mid: #fff2cc;
+  --keycap-face-bottom: #ffe7a3;
+  --keycap-face-gloss: #ffffff;
+  --keycap-face-rim: rgb(240 168 0 / 55%);
+  --keycap-face-dish: rgb(214 140 0 / 30%);
+  --keycap-face-drop: rgb(186 112 0 / 40%);
+  --keycap-skirt-top: #ffe596;
+  --keycap-skirt-mid: #ffca3a;
+  --keycap-skirt-bottom: #f0a000;
+  --keycap-skirt-side: rgb(200 120 0 / 28%);
+  --keycap-skirt-lip: rgb(160 90 0 / 40%);
+  --keycap-floor: rgb(214 136 0 / 42%);
+  --keycap-glow: 0 0 0 1.5px rgb(255 190 30 / 55%), 0 10px 34px -6px rgb(255 170 0 / 60%);
+  --keycap-ink: #1b1306;
+}
+
+.dark .keycap {
+  --keycap-face-top: #4b4743;
+  --keycap-face-mid: #3d3a36;
+  --keycap-face-bottom: #33302d;
+  --keycap-face-gloss: rgb(255 255 255 / 16%);
+  --keycap-face-rim: rgb(255 255 255 / 5%);
+  --keycap-face-dish: rgb(0 0 0 / 40%);
+  --keycap-face-drop: rgb(0 0 0 / 55%);
+  --keycap-skirt-top: #302d2a;
+  --keycap-skirt-mid: #23211f;
+  --keycap-skirt-bottom: #151413;
+  --keycap-skirt-side: rgb(0 0 0 / 35%);
+  --keycap-skirt-lip: rgb(0 0 0 / 50%);
+  --keycap-floor: rgb(0 0 0 / 60%);
+  --keycap-ink: #f6f2ec;
+}
+
+/* 安静选中：支付方式这类选项只压下去、描一圈金边，不整颗变色，让金额键保持唯一的主角。 */
+.keycap.keycap-quiet.is-selected {
+  --keycap-face-top: #fffefc;
+  --keycap-face-mid: #fdf8ef;
+  --keycap-face-bottom: #f8eedd;
+  --keycap-face-rim: rgb(240 168 0 / 60%);
+  --keycap-skirt-top: #f3e6cf;
+  --keycap-skirt-mid: #ead6b4;
+  --keycap-skirt-bottom: #d9b985;
+  --keycap-glow: 0 0 0 1.5px rgb(245 170 0 / 50%), 0 8px 18px -8px rgb(240 160 0 / 45%);
+}
+.dark .keycap.keycap-quiet.is-selected {
+  --keycap-face-top: #514b43;
+  --keycap-face-mid: #433e37;
+  --keycap-face-bottom: #39342e;
+  --keycap-face-gloss: rgb(255 255 255 / 16%);
+  --keycap-face-dish: rgb(0 0 0 / 40%);
+  --keycap-face-drop: rgb(0 0 0 / 55%);
+  --keycap-skirt-top: #3a3227;
+  --keycap-skirt-mid: #2b251d;
+  --keycap-skirt-bottom: #1b1712;
+  --keycap-floor: rgb(0 0 0 / 60%);
+  --keycap-ink: #f6f2ec;
+}
+
+/* 墨色键：支付按钮。深色主题反过来是奶白键。 */
+.keycap.keycap-ink {
+  --keycap-face-top: #403e3a;
+  --keycap-face-mid: #2a2926;
+  --keycap-face-bottom: #1b1a18;
+  --keycap-face-gloss: rgb(255 255 255 / 30%);
+  --keycap-face-rim: rgb(255 255 255 / 6%);
+  --keycap-face-dish: rgb(0 0 0 / 50%);
+  --keycap-face-drop: rgb(0 0 0 / 60%);
+  --keycap-skirt-top: #2b2926;
+  --keycap-skirt-mid: #141312;
+  --keycap-skirt-bottom: #050505;
+  --keycap-skirt-side: rgb(0 0 0 / 40%);
+  --keycap-skirt-lip: rgb(255 255 255 / 10%);
+  --keycap-floor: rgb(30 20 8 / 45%);
+  --keycap-ink: #ffffff;
+}
+.dark .keycap.keycap-ink {
+  --keycap-face-top: #fffefc;
+  --keycap-face-mid: #f7f2ea;
+  --keycap-face-bottom: #ece4d8;
+  --keycap-face-gloss: #ffffff;
+  --keycap-face-rim: rgb(255 255 255 / 70%);
+  --keycap-face-dish: rgb(150 118 76 / 26%);
+  --keycap-face-drop: rgb(0 0 0 / 45%);
+  --keycap-skirt-top: #e9dfd0;
+  --keycap-skirt-mid: #d3c4ad;
+  --keycap-skirt-bottom: #a8977d;
+  --keycap-skirt-side: rgb(90 66 30 / 25%);
+  --keycap-skirt-lip: rgb(70 50 20 / 35%);
+  --keycap-floor: rgb(0 0 0 / 65%);
+  --keycap-ink: #17130e;
+}
+
+/* 选中键右侧居中的勾（支付方式键用；金额键靠金色区分，不加勾） */
+.keycap-check {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  margin-top: -11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffb21a, #f59300);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgb(220 120 0 / 50%);
+  pointer-events: none;
+}

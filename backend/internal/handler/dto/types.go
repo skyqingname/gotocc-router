@@ -550,6 +550,10 @@ type RedeemCode struct {
 	GroupID      *int64 `json:"group_id"`
 	ValidityDays int    `json:"validity_days"`
 
+	// BalanceExpiresAt 是 group_balance 发放批次的余额到期时间（永久批次为 null），
+	// 与码自身的 expires_at（码截止时间）语义独立。
+	BalanceExpiresAt *time.Time `json:"balance_expires_at,omitempty"`
+
 	// Notes is only populated for admin_balance/admin_concurrency types
 	// so users can see why they were charged or credited
 	Notes *string `json:"notes,omitempty"`
@@ -558,17 +562,34 @@ type RedeemCode struct {
 	Group *Group `json:"group,omitempty"`
 }
 
+// GroupBalanceBatch 是一笔分组余额批次的可用金额与到期时间（永久批次为 null）。
+type GroupBalanceBatch struct {
+	AvailableBalance float64    `json:"available_balance"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+}
+
+// GroupBalanceSummary 是用户在某分组的可用分组余额汇总。
+type GroupBalanceSummary struct {
+	GroupID          int64               `json:"group_id"`
+	GroupName        string              `json:"group_name"`
+	AvailableBalance float64             `json:"available_balance"`
+	Batches          []GroupBalanceBatch `json:"grants"`
+}
+
 // AdminRedeemCode 是管理员接口使用的 redeem code DTO（包含 notes 等字段）。
 // 注意：普通用户接口不得返回 notes 等内部信息。
 type AdminRedeemCode struct {
 	RedeemCode
-	GenerateOrder bool    `json:"generate_order"`
-	OrderCurrency string  `json:"order_currency"`
-	OrderAmount   float64 `json:"order_amount"`
-	OrderPlanID   *int64  `json:"order_plan_id"`
-	OrderPlanName string  `json:"order_plan_name"`
-	MaxUses       *int    `json:"max_uses,omitempty"`
-	UsedCount     int     `json:"used_count"`
+	AffiliatePrincipal   *float64 `json:"affiliate_principal,omitempty"`
+	AffiliateCurrency    string   `json:"affiliate_currency,omitempty"`
+	AffiliateConfirmedBy *int64   `json:"affiliate_confirmed_by,omitempty"`
+	GenerateOrder        bool     `json:"generate_order"`
+	OrderCurrency        string   `json:"order_currency"`
+	OrderAmount          float64  `json:"order_amount"`
+	OrderPlanID          *int64   `json:"order_plan_id"`
+	OrderPlanName        string   `json:"order_plan_name"`
+	MaxUses              *int     `json:"max_uses,omitempty"`
+	UsedCount            int      `json:"used_count"`
 
 	Notes string `json:"notes"`
 }
@@ -674,11 +695,17 @@ type UsageLog struct {
 	// RequestFastEnabled describes only the recorded final outbound request tier.
 	// Nil means absent, unspecified, or unrecognized; it is not a billing verdict.
 	RequestFastEnabled *bool `json:"request_fast_enabled"`
+	// ServiceTier is the billable tier recorded at settlement. The console uses
+	// the upstream-compatible formatter, including its Standard fallback.
+	ServiceTier *string `json:"service_tier,omitempty"`
 	// BillingServiceTier is the normalized tier used to price this record:
 	// "fast", "standard", "flex" or "ultrafast". Nil means a historical record,
 	// a captured absence, or an unrecognized value; it is never inferred from
 	// the model, the request Fast state, cost, or current configuration.
 	BillingServiceTier *string `json:"billing_service_tier"`
+	// EffectivePlatform is the concrete platform selected for this record.
+	// Composite groups resolve to the account platform; unknown values stay nil.
+	EffectivePlatform *string `json:"effective_platform"`
 	// InboundEndpoint is the client-facing API endpoint path, e.g. /v1/chat/completions.
 	InboundEndpoint *string `json:"inbound_endpoint,omitempty"`
 	InboundDomain   *string `json:"inbound_domain,omitempty"`
@@ -768,7 +795,6 @@ type AdminUsageLog struct {
 	OutboundTransport string            `json:"outbound_transport"`
 	OutboundMetadata  *OutboundMetadata `json:"outbound_metadata,omitempty"`
 	UsageLog
-	ServiceTier          *string `json:"service_tier,omitempty"`
 	RequestedServiceTier *string `json:"requested_service_tier"`
 	ResponseServiceTier  *string `json:"response_service_tier"`
 	ServiceHost          *string `json:"service_host"`

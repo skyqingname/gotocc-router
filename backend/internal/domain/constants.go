@@ -40,8 +40,10 @@ const (
 	// 另有 ClinePass 订阅）。
 	PlatformCline = "cline"
 	// PlatformVideo 是 GoToCC 自有 Video 平台；不登记进平台清单，按调用点显式放行。
-	PlatformVideo     = "video"
-	PlatformComposite = "composite"
+	PlatformVideo = "video"
+	// PlatformOllamaCloud 是 Ollama Cloud 订阅制聚合上游（多协议 API Key 网关）。
+	PlatformOllamaCloud = "ollama_cloud"
+	PlatformComposite   = "composite"
 )
 
 // ConcretePlatforms lists credential-owning platforms, excluding composite groups.
@@ -51,11 +53,17 @@ func ConcretePlatforms() []string {
 
 // Account mode constants 区分国产供应商的「按量付费（余额）」与「Coding Plan」两种接入方式。
 // 存储于 credentials["account_mode"]，决定 base_url 预设与额度监控方式。
+// ollama_cloud 的两代额度语义同存于此键：legacy 是 5h/7d 滚动窗口（与 Go 订阅同类，
+// 受阈值停调保护）；credits 是 2026-08-31 新定价后的月度美元信用池（无滚动窗口，
+// 用完不硬停，不走阈值停调）。
 const (
 	AccountModePayG   = "payg"   // 按量付费：消耗余额，做余额检测冷却
 	AccountModeCoding = "coding" // Coding Plan：滚动用量窗口冷却（5h / weekly）
 	AccountModeZen    = "zen"    // OpenCode Zen：按量付费，https://opencode.ai/zen/v1
 	AccountModeGo     = "go"     // OpenCode Go：订阅额度窗口，https://opencode.ai/zen/go/v1
+
+	AccountModeOllamaLegacy  = "ollama_legacy"  // Ollama Cloud legacy：5h / 7d 滚动窗口
+	AccountModeOllamaCredits = "ollama_credits" // Ollama Cloud 月度美元信用池
 )
 
 // API protocol constants 国产供应商的上游 API 协议维度。存储于
@@ -84,6 +92,9 @@ const (
 	RedeemTypeConcurrency  = "concurrency"
 	RedeemTypeSubscription = "subscription"
 	RedeemTypeInvitation   = "invitation"
+	// RedeemTypeGroupBalance 发放一笔限定消费分组的余额，可由 validity_days 指定到期时间。
+	// 该类型复用 group_id 与 validity_days 字段：validity_days 为 0 表示永久余额。
+	RedeemTypeGroupBalance = "group_balance"
 )
 
 // PromoCode status constants

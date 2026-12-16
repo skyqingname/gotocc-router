@@ -4,7 +4,7 @@ import { group, offer } from '../src/components/channels/__tests__/catalogFixtur
 
 // Acceptance source: the approved Chrome user-page audit requires fixed page
 // chrome, independent record/card scrolling, aligned rounded panels, 10 invited
-// users per page, and a three-column/nine-card subscription page. These tests
+// users per page, and a responsive nine-card subscription page. These tests
 // mount production views and intercept only their HTTP boundary; they never
 // inject CSS or replacement DOM to obtain the expected geometry.
 const user = {
@@ -56,6 +56,40 @@ test('image task cards fit phones and gate creation while preserving history', a
     await page.keyboard.press('Enter')
     await expect(ordinary).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('view-task-imgtask_history')).toBeVisible()
+  }
+})
+
+test('ordinary image tasks show generation duration in table and card layouts', async ({ page }, info) => {
+  const { theme, locale } = presentation(info)
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    let data: unknown = []
+    if (path === '/api/v1/image-tasks/modes') data = {
+      ordinary: { enabled: true, can_view: true, can_submit: false },
+      batch: { enabled: false, can_view: false, can_submit: false },
+    }
+    else if (path === '/api/v1/image-tasks/filters') data = { platforms: [], models: [] }
+    else if (path === '/api/v1/image-tasks') data = { object: 'list', has_more: false, data: [{
+      id: 'imgtask_duration', task_id: 'imgtask_duration', object: 'image.generation.task',
+      model: 'gpt-image-1', prompt_preview: 'Duration preview', status: 'completed',
+      created_at: 1790000000, completed_at: 1790000065, expires_at: 1790086400,
+      archive_status: 'unarchived', read_status: 'unarchived', thumbnail_urls: [], download_available: false,
+    }] }
+    else if (path === '/api/v1/keys') data = { items: [], pages: 1 }
+    else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
+    await route.fulfill({ json: { code: 0, data } })
+  })
+
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=image-tasks&product=1&theme=${theme}&locale=${locale}`)
+    await expect(page.getByTestId('view-task-imgtask_duration')).toBeVisible({ timeout: 60_000 })
+    const durationLabel = locale === 'zh' ? '生图耗时' : 'Generation time'
+    const durationHeading = page.locator('thead th[data-field="duration"]:visible')
+    if (await durationHeading.count()) await expect(durationHeading).toHaveText(durationLabel)
+    else await expect(page.locator('[data-field="duration"]:visible')).toContainText(durationLabel)
+    await expect(page.locator('[data-testid="task-duration-imgtask_duration"]:visible')).toHaveText('1m 5s')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
 })
 
@@ -470,7 +504,9 @@ for (const width of [1440, 2560]) {
     expect(writes).toEqual([])
   })
 
-  test(`real subscriptions keep three columns, nine cards, aligned transparent scroll and fixed footer at ${width}px`, async ({ page }, info) => {
+  // The wide desktop grid has two full rows of four and one final card.
+  // Scrolling and paging must keep the header/footer aligned and reachable.
+  test(`real subscriptions keep four columns, nine cards, aligned transparent scroll and fixed footer at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     const { theme, locale } = presentation(info)
     await page.setViewportSize({ width, height: width === 2560 ? 1205 : 900 })
@@ -488,9 +524,10 @@ for (const width of [1440, 2560]) {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top }
     }))
-    expect(cardBoxes.slice(0, 3).every(rect => Math.abs(rect.top - cardBoxes[0]!.top) <= 1)).toBe(true)
-    expect(cardBoxes[3]!.top).toBeGreaterThan(cardBoxes[0]!.top)
-    expect(cardBoxes[6]!.top).toBeGreaterThan(cardBoxes[3]!.top)
+    expect(cardBoxes.slice(0, 4).every(rect => Math.abs(rect.top - cardBoxes[0]!.top) <= 1)).toBe(true)
+    expect(cardBoxes[4]!.top).toBeGreaterThan(cardBoxes[0]!.top)
+    expect(cardBoxes.slice(4, 8).every(rect => Math.abs(rect.top - cardBoxes[4]!.top) <= 1)).toBe(true)
+    expect(cardBoxes[8]!.top).toBeGreaterThan(cardBoxes[4]!.top)
     const headingBox = (await header.boundingBox())!
     expect(Math.abs(cardBoxes[0]!.left - headingBox.x)).toBeLessThanOrEqual(1)
     // The scroll viewport widens itself by its scrollbar so the reserved gutter
@@ -499,13 +536,13 @@ for (const width of [1440, 2560]) {
     await expect.poll(async () => {
       const heading = (await header.boundingBox())!
       const rights = await cards.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().right))
-      return Math.abs(rights[2]! - heading.x - heading.width)
+      return Math.abs(rights[3]! - heading.x - heading.width)
     }).toBeLessThanOrEqual(1)
     const settled = await cards.evaluateAll(elements => elements.map(el => {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right }
     }))
-    expect(Math.abs(settled[2]!.right - headingBox.x - headingBox.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(settled[3]!.right - headingBox.x - headingBox.width)).toBeLessThanOrEqual(1)
     const frameBox = (await frame.boundingBox())!
     expect(Math.abs(frameBox.x - headingBox.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(frameBox.width - headingBox.width)).toBeLessThanOrEqual(1)
@@ -528,9 +565,52 @@ for (const width of [1440, 2560]) {
   })
 }
 
+// Approved subscription history sits below the current cards. Tight screens
+// keep the complete history name and expiration reachable. History paging
+// keeps current cards in place and never triggers renewal or an API write.
+for (const width of [320, 1280]) {
+  test(`subscription history fits below current cards and pages independently at ${width}px`, async ({ page }, info) => {
+    const { writes } = await interceptAuditAPI(page)
+    const longName = `ExpiredPlan${'LongGroupLabel'.repeat(7)}`
+    const historyRows = subscriptions.slice(0, 10).map((subscription, index) => ({
+      ...subscription,
+      status: 'expired',
+      expires_at: `2026-03-${String(index + 1).padStart(2, '0')}T12:00:00Z`,
+      group: { ...subscription.group, name: index === 9 ? longName : subscription.group.name },
+    }))
+    await page.route(url => url.pathname === '/api/v1/subscriptions', route => route.fulfill({
+      json: { code: 0, data: [subscriptions[27], ...historyRows] },
+    }))
+    await openAuditPage(page, 'subscriptions', info, width)
+
+    const currentCard = page.getByTestId('subscription-card')
+    const history = page.getByTestId('subscription-history')
+    const latestName = history.getByText(longName, { exact: true }).filter({ visible: true })
+    const latestExpiry = history.locator('time[datetime="2026-03-10T12:00:00Z"]').filter({ visible: true })
+    await expect(currentCard).toHaveCount(1)
+    await expect(currentCard).toContainText('Audit plan 28')
+    await expect(latestName).toBeVisible()
+    await expect(latestExpiry).toBeVisible()
+    await expect(history.locator('time').filter({ visible: true })).toHaveCount(9)
+    expect((await history.boundingBox())!.y).toBeGreaterThan((await currentCard.boundingBox())!.y)
+    const historyBounds = (await history.boundingBox())!
+    const nameBounds = (await latestName.boundingBox())!
+    expect(nameBounds.x).toBeGreaterThanOrEqual(historyBounds.x)
+    expect(nameBounds.x + nameBounds.width).toBeLessThanOrEqual(historyBounds.x + historyBounds.width + 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+
+    const next = presentation(info).locale === 'zh' ? '下一页' : 'Next'
+    await history.getByRole('button', { name: next, exact: true }).filter({ visible: true }).click()
+    await expect(history.locator('time').filter({ visible: true })).toHaveCount(1)
+    await expect(history).toContainText('Audit plan 01')
+    await expect(currentCard).toContainText('Audit plan 28')
+    expect(writes).toEqual([])
+  })
+}
+
 // Acceptance source: the desktop page audit requires subscription titles to use
 // the card's available width, with complete renewal actions below them and an
-// unbroken expiration label. Three cards per row remain part of UI_INTERACTION.
+// unbroken expiration label. Long names must fit the current desktop grid.
 for (const width of [1280, 1920]) {
   test(`desktop subscription titles use the available card width without squeezing their actions at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
@@ -552,7 +632,7 @@ for (const width of [1280, 1920]) {
       const buttonRect = button.getBoundingClientRect()
       const header = heading.closest('.border-b')!
       const headerRect = header.getBoundingClientRect()
-      const expiryRow = element.querySelector('.space-y-4.p-4')!.firstElementChild!
+      const expiryRow = element.querySelector('[data-testid="subscription-expiration"]')!
       const label = expiryRow.firstElementChild!
       const labelRect = label.getBoundingClientRect()
       return {

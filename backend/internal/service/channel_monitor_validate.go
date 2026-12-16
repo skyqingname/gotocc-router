@@ -25,6 +25,7 @@ var monitorProviders = map[string]struct{}{
 	MonitorProviderMiniMax:     {},
 	MonitorProviderStepFun:     {},
 	MonitorProviderOpenCodeGo:  {},
+	MonitorProviderOllamaCloud: {},
 }
 
 // probeCapableProviders 支持探活（probe / quota_probe）的 provider。
@@ -32,16 +33,17 @@ var monitorProviders = map[string]struct{}{
 //
 //nolint:gochecknoglobals // 静态查表，初始化后不变。
 var probeCapableProviders = map[string]struct{}{
-	MonitorProviderOpenAI:     {},
-	MonitorProviderAnthropic:  {},
-	MonitorProviderGemini:     {},
-	MonitorProviderGrok:       {},
-	MonitorProviderKimi:       {},
-	MonitorProviderZhipu:      {},
-	MonitorProviderDeepseek:   {},
-	MonitorProviderMiniMax:    {},
-	MonitorProviderStepFun:    {},
-	MonitorProviderOpenCodeGo: {},
+	MonitorProviderOpenAI:      {},
+	MonitorProviderAnthropic:   {},
+	MonitorProviderGemini:      {},
+	MonitorProviderGrok:        {},
+	MonitorProviderKimi:        {},
+	MonitorProviderZhipu:       {},
+	MonitorProviderDeepseek:    {},
+	MonitorProviderMiniMax:     {},
+	MonitorProviderStepFun:     {},
+	MonitorProviderOpenCodeGo:  {},
+	MonitorProviderOllamaCloud: {},
 }
 
 // validateProvider 校验 provider 字符串。
@@ -223,11 +225,16 @@ func normalizeMonitorPrimaryModel(provider, checkMode, model string) string {
 func monitorAccountQuotaCapability(account *Account) error {
 	switch account.Platform {
 	case PlatformStepFun:
-		if stepFunPlanUsageSupported(account) {
+		if stepFunOAuthPlanUsageSupported(account) {
 			return nil
 		}
 		return ErrChannelMonitorAccountNotSupportable
 	case PlatformOpenCodeGo:
+		return nil
+	case PlatformOllamaCloud:
+		if ollamaCloudUsageEligibilityReason(account) != "" {
+			return ErrChannelMonitorAccountNotSupportable
+		}
 		return nil
 	case PlatformKimi, PlatformZhipu, PlatformDeepseek, PlatformMiniMax:
 		if account.IsCodingPlan() {

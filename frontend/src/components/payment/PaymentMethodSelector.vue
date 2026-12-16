@@ -1,11 +1,9 @@
 <template>
-  <div>
-    <label class="mb-2 block text-sm font-medium surface-muted">
-      {{ t('payment.paymentMethod') }}
-    </label>
+  <div class="method-selector">
+    <span class="method-label">{{ t('payment.paymentMethod') }}</span>
     <div
       data-testid="payment-method-grid"
-      class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+      class="method-grid"
     >
       <button
         v-for="method in sortedMethods"
@@ -13,20 +11,15 @@
         type="button"
         :title="methodLabel(method)"
         :disabled="!method.available"
-        :class="[
-          'relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
-          !method.available
-            ? 'cursor-not-allowed border-gray-200 surface-inset opacity-50 dark:border-dark-700 dark:surface-inset'
-            : selected === method.type
-              ? methodSelectedClass(method.type)
-              : 'border-gray-300 surface-inset text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:surface-inset dark:text-gray-200 dark:hover:border-dark-500',
-        ]"
+        :class="['keycap keycap-quiet method-key min-w-0', { 'is-selected': method.available && selected === method.type }]"
+        :aria-pressed="method.available && selected === method.type"
         @click="method.available && emit('select', method.type)"
       >
-        <span class="flex w-full min-w-0 items-center justify-center gap-2">
+        <span class="keycap-skirt"></span>
+        <span class="keycap-face method-key-face">
           <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start leading-none">
-            <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
+          <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
+            <span data-testid="payment-method-label" class="block w-full truncate text-base font-bold">
               {{ methodLabel(method) }}
             </span>
             <span
@@ -36,6 +29,7 @@
               {{ t('payment.fee') }} {{ method.fee_rate }}%
             </span>
           </span>
+          <span v-if="method.available && selected === method.type" class="keycap-check" aria-hidden="true"><Icon name="check" size="xs" :stroke-width="3" /></span>
         </span>
       </button>
     </div>
@@ -43,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/keycap.css'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
@@ -51,6 +46,7 @@ import wxpayIcon from '@/assets/icons/wxpay.svg'
 import stripeIcon from '@/assets/icons/stripe.svg'
 import airwallexIcon from '@/assets/icons/airwallex.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
+import Icon from '@/components/icons/Icon.vue'
 
 export interface PaymentMethodOption {
   type: string
@@ -97,12 +93,19 @@ function methodIcon(type: string): string {
 function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
-
-function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50/[0.15] text-gray-900 shadow-sm dark:bg-blue-950 dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50/[0.15] text-gray-900 shadow-sm dark:bg-green-950 dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50/[0.15] text-gray-900 shadow-sm dark:bg-indigo-950 dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50/[0.15] text-gray-900 shadow-sm dark:border-[#FF8E3C] dark:bg-orange-950 dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50/[0.15] text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
-}
 </script>
+
+<style scoped>
+/* 支付方式键：所在区域窄时两列（充值台、手机），宽时三到四列。选中只压下、描金边、右侧加勾。 */
+.method-selector { container: method-selector / inline-size; }
+.method-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--surface-text); }
+.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@container method-selector (min-width: 560px) { .method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container method-selector (min-width: 760px) { .method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.method-key { --keycap-wall: 12px; --keycap-inset: 4px; --keycap-round: 1.25; height: 64px; }
+.method-key-face { gap: 10px; padding: 0 34px; }
+@container method-selector (max-width: 420px) {
+  .method-key-face { gap: 8px; padding: 0 30px 0 10px; }
+  .method-key-face .keycap-check { right: 8px; }
+}
+</style>

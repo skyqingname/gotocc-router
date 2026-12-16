@@ -80,7 +80,9 @@ func (s *OpenAIGatewayService) doOpenAIUpstreamPrepared(request *http.Request, _
 	if bridgeEnabled {
 		return s.doOpenAICodexCLIBridge(request, ownerProxyURL, credentialAccount, account)
 	}
-	return s.doOpenAIPreparedTransport(request, ownerProxyURL, credentialAccount, account)
+	response, responseErr = s.doOpenAIPreparedTransport(request, ownerProxyURL, credentialAccount, account)
+	s.cnProviderQuotaService.watchStepFunInference(request, credentialAccount, response)
+	return response, responseErr
 }
 
 func (s *OpenAIGatewayService) doOpenAIPreparedTransport(request *http.Request, ownerProxyURL string, owner, selected *Account) (*http.Response, error) {
@@ -93,6 +95,13 @@ func (s *OpenAIGatewayService) doOpenAIPreparedTransport(request *http.Request, 
 	}
 	// Credentials and routing belong to the owner; resource accounting retains
 	// the logically selected account, including a shadow's own concurrency.
+	// The handshake template follows the credential owner too: an account that
+	// resolved a compatible client must send it here, because this is the path
+	// real /v1/responses traffic takes. Accounts without a template keep the
+	// plain transport, unchanged.
+	if profile := s.resolveTLSProfile(owner); profile != nil {
+		return s.httpUpstream.DoWithTLS(request, ownerProxyURL, selected.ID, selected.Concurrency, profile)
+	}
 	return s.httpUpstream.Do(request, ownerProxyURL, selected.ID, selected.Concurrency)
 }
 

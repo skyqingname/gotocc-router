@@ -25,7 +25,7 @@ describe('PaymentMethodSelector', () => {
     })
 
     const grid = wrapper.get('[data-testid="payment-method-grid"]')
-    expect(grid.classes()).toEqual(expect.arrayContaining(['grid', 'sm:grid-cols-3', 'lg:grid-cols-4']))
+    expect(grid.classes()).toContain('method-grid')
     expect(grid.classes()).not.toContain('sm:flex')
 
     const buttons = wrapper.findAll('button')
@@ -46,18 +46,5 @@ describe('PaymentMethodSelector', () => {
     expect(wrapper.text()).toContain('LDC Pay')
     expect(wrapper.text()).not.toContain('ldc')
     expect(wrapper.text()).not.toContain('payment.methods.ldc')
-  })
-
-  it('uses the generic selected style for custom methods that contain built-in names', () => {
-    const wrapper = mount(PaymentMethodSelector, {
-      props: {
-        selected: 'card_alipay',
-        methods: [{ type: 'card_alipay', display_name: 'Card Pay', fee_rate: 0, available: true }],
-      },
-    })
-
-    const button = wrapper.get('button')
-    expect(button.classes()).toContain('border-primary-500')
-    expect(button.classes()).not.toContain('border-[#02A9F1]')
   })
 })

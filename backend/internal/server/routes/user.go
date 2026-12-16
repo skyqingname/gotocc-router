@@ -177,6 +177,7 @@ func RegisterUserRoutes(
 			redeem.GET("/canvas-cards", h.CanvasCard.Overview)
 			redeem.POST("/canvas-cards", h.CanvasCard.Exchange)
 			redeem.GET("/activity", h.CanvasCard.Activity)
+			redeem.GET("/group-balances", h.Redeem.GetGroupBalances)
 		}
 
 		// 用户订阅

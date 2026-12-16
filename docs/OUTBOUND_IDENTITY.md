@@ -10,7 +10,7 @@ The optional [managed CLI mode](CODEX_CLI.md) uses the fixed official
 `responses-api-proxy` for existing gateway traffic only when both the global
 bridge environment and credential-owning account switches are enabled. It also
 retains the distinct `POST /v1/codex-cli/responses` agent task route. Both modes
-require global permission. Its pinned executable version is `0.172.0`; installing
+require global permission. Its pinned executable version is `0.177.3`; installing
 it never automatically enables a transport or updates Codex identity declarations.
 Runtime installation and wire identity are
 separate checks. A system CLI can execute only after both its exact version and
@@ -21,14 +21,18 @@ Bridge and task execution resolve the same credential-owning account identity as
 gateway forwarding: valid `credentials.user_agent` → valid global
 `openai_codex_user_agent` → compiled default. Invalid/empty candidates fall
 through only to the next source. The exact default remains
-`codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color`, with
-`Originator: codex_cli_rs` and `Version: 0.172.0`. Running an official binary
+`codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color`, with
+`Originator: codex_cli_rs` and `Version: 0.177.3`. Running an official binary
 does not authorize its ambient OS, architecture, terminal or default headers
 to replace the selected identity.
 
 Transparent bridging receives the already prepared provider request and keeps
 its trusted User-Agent/Originator/Version triple, owner/workspace, target URL,
-body and proxy. The official proxy receives only a random one-use loopback
+body and proxy. The official proxy is a loopback HTTP hop only: the provider TLS
+handshake, ALPN and HTTP/2 framing belong to the gateway sender, so an identity
+declaration alone does not make a bridged request look native. The transport-layer
+contract lives in [TLS fingerprint compatibility](TLS_FINGERPRINT.md).
+The official proxy receives only a random one-use loopback
 nonce through stdin, never an OAuth JWT. Its authenticated private relay can
 invoke only the one original credential-owner callback and checks the relay
 payload before any provider write. Local proxy URLs or CLI-generated header
@@ -163,8 +167,8 @@ credential-owner metadata. Existing API-key explicit keys may see one cache
 miss when upgrading to this shared derivation; subsequent owner changes keep
 the key stable. Explicit OAuth sharing retains its authorized scope.
 The Codex source-priority matrix below is unchanged. Its manually reviewed
-compiled version is `0.172.0`; the client family and environment stay fixed.
-The manual November 29 upgrade retains the account/global/default source matrix
+compiled version is `0.177.3`; the client family and environment stay fixed.
+The manual December 12 upgrade retains the account/global/default source matrix
 and administrator version pins. Government endpoint selection for recognized
 native OpenAI API-key issuance prefixes and `X-OpenAI-Fedramp` comes from the
 acquired credential owner, never from the inbound client or a generic header
@@ -182,7 +186,7 @@ SDK versions do not update this baseline.
 
 | Preset | Exact default OS/architecture declarations |
 | --- | --- |
-| Codex | `codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color` |
+| Codex | `codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color` |
 | Claude | `X-Stainless-OS: Linux`, `X-Stainless-Arch: x64` |
 | Gemini | `GeminiCLI/0.1.5 (Linux; x64)` |
 | Grok | `grok-shell/1.0.100 (linux; x86_64)` |
@@ -365,7 +369,7 @@ thresholds and the native OAuth finite-exhaustion gate until reset (including
 when early-pause thresholds are disabled); unknown query failures do not
 quarantine a grant. Credits remain independent of token-plan windows.
 
-Only these eleven keys permit another client family, through a global default
+Only these twelve keys permit another client family, through a global default
 or account selection:
 
 | Platform | Configurable account types | Automatic preset |
@@ -379,6 +383,7 @@ or account selection:
 | OpenCode Go | `apikey` | `codex` |
 | Cline | `apikey` | `codex` |
 | Command Code | `apikey` | `codex` |
+| Ollama Cloud | `apikey` | `codex` |
 
 Anthropic/Gemini API-key entries also serve compatible endpoints, so they
 retain advanced overrides without guessing endpoint type from its hostname.
@@ -611,7 +616,7 @@ Session IDs, authentication and per-request metadata remain owned by the protoco
 | --- | --- |
 | OAuth or API-key credential owner | Valid account candidate → global preset/type default → valid environment / compiled default |
 | Empty or invalid candidate, including invalid companion/runtime headers | Fall through atomically to the next tier |
-| Native client family | Domestic OAuth/API Key and cloud accounts retain their native family; only the eleven compatible keys above can select another family |
+| Native client family | Domestic OAuth/API Key and cloud accounts retain their native family; only the twelve compatible keys above can select another family |
 | Pre-account native authorization | Global native preset → valid environment / compiled default; ignore inherited owners and API-key mappings |
 | Retry or nested same-owner request | Reuse the selected snapshot, including all runtime values |
 | Failover to another credential owner | Resolve that owner's candidate and current defaults |
@@ -1163,9 +1168,17 @@ remain unchanged.
 Claude fingerprint caching now preserves the account's device identifier while
 refreshing client declarations from project configuration. Cached or inbound
 UA/SDK headers no longer select an identity. Existing session masking behavior
-is preserved. Claude billing-header `cc_version` follows the same selected UA.
+is preserved. The standard Claude messages and token-counting builders align
+billing-header `cc_version` with the selected outbound UA. When that UA declares
+an entrypoint in its `(external, <entrypoint>)` suffix, these builders also align
+the existing body `cc_entrypoint` while constructing the upstream request. A
+declaration of `(external, cli)` rewrites `cc_entrypoint=claude-desktop-3p` to `cli`.
+Configured UAs may have extra spaces around comment separators. Without a
+complete entrypoint declaration, the gateway preserves the existing field.
+Rewriting applies to `x-anthropic-billing-header:` text blocks. Other system
+blocks retain their original contents.
 Token counting snapshots the identity before token acquisition and request
-construction, so signature retries keep the same UA and billing-header version
+construction, so signature retries keep the same UA and billing declarations
 even if global settings change. The next independent request sees the update.
 The security-audit extractor and its pass-through semantics are unchanged.
 
@@ -1435,6 +1448,7 @@ are insufficient for the final outbound privacy boundary.
 | --- | --- |
 | Native providers, both account types, official default UA/SDK/environment, probes | `service/domestic_identity_review_test.go` literal fixtures; `repository/outbound_identity_test.go` HTTP captures |
 | Account/global/environment precedence, invalid candidates, version updates, retry/failover snapshots | `service/outbound_identity_test.go`, `outbound_environment_test.go`, `domestic_outbound_identity_test.go`, complete Codex identity suites |
+| Claude standard Messages and token counting: version and entrypoint follow the selected UA through OAuth, setup-token and API-key sends | `service/gateway_billing_header_test.go` captures HTTP requests with default and configured UAs, and `service/gateway_count_tokens_identity_test.go` covers signature retry snapshots |
 | OpenAI bridge enabled/global disabled/account disabled: account/global/default fallback through Responses and automatic capability probes | `service/codex_cli_bridge_identity_fallback_test.go` captures the final provider-send request after production preparation |
 | OpenAI OAuth/API-key model discovery and Codex manifests: bridge permission, identity source, matching query version and credential owner | `service/openai_auxiliary_bridge_identity_test.go` captures HTTP requests at a local provider fixture |
 | OpenAI embeddings, Responses input-token count, Messages token count and legacy compaction: identity survives live bridge disable/re-enable; setup-token remains native | `service/openai_bridge_identity_contract_test.go` captures HTTP requests across successive switch changes |
@@ -1491,8 +1505,10 @@ read-only. Product-version updates cannot change it; SDK upgrades require new
 source and wire evidence. Other presets still require a complete version.
 Account > global native profile > compiled default applies atomically.
 Both OAuth and API Key retain Step-Code; foreign client-family selections are rejected.
-Retries, probes, discovery and native Plan usage retain the credential owner's
-snapshot; failover resolves the new owner. Final header privacy remains mandatory
+Retries, probes, discovery and Plan usage retain the credential owner's
+snapshot; failover resolves the new owner. The opt-in API-key usage path sends
+only the trusted control request UA and uses the inference identity snapshot
+for call-triggered refreshes. Final header privacy remains mandatory
 for every path. The current cloud-login source review is Step-Code commit
 `17f98e9a53d5f2676aca3fab5e24425bcd3b25bf` (`login-client.ts`,
 `login-refresh.ts`, `pi-user-agent.ts`); the login body's `0.1.8` declaration comes
@@ -1586,7 +1602,7 @@ The reviewed sources and selected releases are recorded in
 Only the four manually selected product defaults changed; all source-priority
 matrices, administrator version pins, OS/architecture/terminal declarations and
 locked SDK fingerprints retain their contracts. The managed CLI executable is
-pinned at `0.172.0`, matching the reviewed compiled default identity. Settings
+pinned at `0.177.3`, matching the reviewed compiled default identity. Settings
 can explicitly install or update this reviewed runtime; archive and native
 executable digests remain independently pinned. The version-consistency gate
 rejects a runtime or browser catalog that lags behind the compiled default.
@@ -1614,7 +1630,23 @@ reuses the captured credential owner. Installation is declared in
 account-wide session ID or a direct `x-codex-installation-id` header. Inference,
 quota, referral and retry paths retain the same owner/proxy snapshot; the
 referral adapter is injected through `ProvideOpenAIQuotaService` alongside the
-existing identity resolver. Codex remains pinned to 0.172.0. Resource limits,
+existing identity resolver. That import used Codex 0.174.0. Resource limits,
 MCP dependency additions and model metadata never select a new client identity.
 The existing owner/wire matrices and
 `TestProxyOpenAIWSHTTPBridgeTurn_StagesCodexFingerprint` cover these boundaries.
+
+### v0.2.29 import and Codex 0.177.3
+
+The installation carrier rule above describes the historical v0.2.20 import.
+For authenticated HTTPS/WSS Responses on supported official origins,
+`mapCodexOutboundMetadata` and `finalizeCodexInstallationHeader` project the
+credential owner's mapped installation ID into `x-codex-installation-id`.
+A direct caller header, arbitrary override, raw body value or previous owner's
+projection is never a source. Without a mapped value or on a custom relay,
+omit this header. Session and thread IDs remain separate. Manual identity
+selection stays credential owner → global Codex setting → compiled default.
+
+Ollama Cloud uses the compatible `ollama_cloud:apikey` policy. Its native
+preset is Codex; explicit account and compatible global mappings take
+precedence. Probe and inference use the selected identity. The provider is
+not a versionless exception.

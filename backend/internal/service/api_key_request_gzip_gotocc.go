@@ -24,11 +24,20 @@ type apiKeyRequestCompressionKey struct{}
 
 // markAPIKeyRequestCompression runs in the shared outbound preparation, where
 // the credential account is known; the transport encodes the body later. Grok
-// accounts compress by their own gateway.grok switch.
+// accounts use gateway.grok. Ollama Cloud has no verified gzip support.
 func markAPIKeyRequestCompression(req *http.Request, account *Account) {
-	if account != nil && account.Type == AccountTypeAPIKey && !account.IsGrok() {
+	if account != nil && account.Type == AccountTypeAPIKey && !account.IsGrok() && !account.IsOllamaCloud() {
 		*req = *req.WithContext(context.WithValue(req.Context(), apiKeyRequestCompressionKey{}, true))
 	}
+}
+
+// AllowHostRequestGzip keeps the optional host list separate from account
+// compression and from the native OpenAI and Grok transports.
+func AllowHostRequestGzip(req *http.Request) bool {
+	marked, _ := req.Context().Value(apiKeyRequestCompressionKey{}).(bool)
+	profile := HTTPUpstreamProfileFromContext(req.Context())
+	return !marked && profile != HTTPUpstreamProfileOpenAI && profile != HTTPUpstreamProfileGrok &&
+		!isOfficialOpenAIModelsBaseURL(req.URL.String())
 }
 
 var apiKeyRequestGzipWriters = sync.Pool{New: func() any {

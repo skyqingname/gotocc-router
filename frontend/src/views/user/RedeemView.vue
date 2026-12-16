@@ -30,6 +30,34 @@
                 </div>
               </dl>
             </RedeemCelebration>
+            <!-- 分组余额：按分组汇总的可用金额与各批次期限 -->
+            <div v-if="groupBalances.length > 0" class="redeem-group-balances space-y-2 text-left">
+              <p class="text-sm font-medium surface-muted">{{ t('redeem.groupBalances') }}</p>
+              <div
+                v-for="summary in groupBalances"
+                :key="summary.group_id"
+                class="rounded-lg surface-inset p-3"
+              >
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-medium">{{ summary.group_name }}</span>
+                  <span class="text-sm font-semibold tabular-nums"
+                    >{{ withCreditUnit(summary.available_balance.toFixed(2)) }}</span
+                  >
+                </div>
+                <p
+                  v-for="(batch, index) in summary.grants"
+                  :key="index"
+                  class="mt-1 text-xs tabular-nums surface-muted"
+                >
+                  {{ withCreditUnit(batch.available_balance.toFixed(2)) }} ·
+                  {{
+                    batch.expires_at
+                      ? formatDateTime(batch.expires_at)
+                      : t('redeem.permanentBalance')
+                  }}
+                </p>
+              </div>
+            </div>
 
             <!-- 中等宽度下输入框与按钮同排，宽屏左栏较窄时恢复纵向排列。 -->
             <form
@@ -144,6 +172,15 @@
               <p class="truncate text-sm font-medium text-gray-900 dark:text-white">
                 {{ getHistoryItemTitle(item) }}
               </p>
+              <p v-if="item.type === 'group_balance'" class="text-xs surface-muted">
+                <span v-if="item.group"> {{ item.group.name }} · </span>
+                {{ t('redeem.balanceExpiresAt') }}:
+                {{
+                  item.balance_expires_at
+                    ? formatDateTime(item.balance_expires_at)
+                    : t('redeem.permanentBalance')
+                }}
+              </p>
               <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
                 <span class="shrink-0">{{ formatDateTime(item.used_at) }}</span>
                 <span aria-hidden="true">·</span>
@@ -221,7 +258,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserView as useAuthStore } from '@/composables/useUserView'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
-import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { redeemAPI, authAPI, type RedeemHistoryItem, type GroupBalanceSummary } from '@/api'
 import Icon from '@/components/icons/Icon.vue'
 import RedeemCelebration from '@/components/user/RedeemCelebration.vue'
 import CanvasCardExchange from '@/components/gotocc/canvas-cards/CanvasCardExchange.vue'
@@ -247,6 +284,7 @@ let celebrationSequence = 0
 const errorMessage = ref('')
 
 // History data
+const groupBalances = ref<GroupBalanceSummary[]>([])
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
@@ -258,7 +296,7 @@ const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
-  return type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
+  return type === 'group_balance' || type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
 }
 
 const isSubscriptionType = (type: string) => {
@@ -285,6 +323,7 @@ const getHistoryTone = (item: RedeemHistoryItem) => {
 
 // 庆祝内容取自兑换响应，不依赖随后的余额刷新。
 const getCelebrationDetail = (result: RedeemHistoryItem) => {
+  if (result.type === 'group_balance') return [t('redeem.groupBalanceAdded'), result.group?.name, withCreditUnit(result.value.toFixed(2))].filter(Boolean).join(' · ')
   if (result.type === 'balance') {
     return `${t('redeem.added')} ${withCreditUnit(result.value.toFixed(2))}`
   }
@@ -300,6 +339,8 @@ const getHistoryItemTitle = (item: RedeemHistoryItem) => {
     return t('balanceCashback.historyTitle')
   } else if (item.type === 'balance') {
     return t('redeem.balanceAddedRedeem')
+  } else if (item.type === 'group_balance') {
+    return t('redeem.groupBalanceAdded')
   } else if (item.type === 'admin_balance') {
     return item.value >= 0 ? t('redeem.balanceAddedAdmin') : t('redeem.balanceDeductedAdmin')
   } else if (item.type === 'canvas_card') {
@@ -334,6 +375,15 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
   } else {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}${item.value} ${t('redeem.requests')}`
+  }
+}
+
+// 兑换成功后刷新分组余额视图，失败不影响兑换结果展示。
+const fetchGroupBalances = async () => {
+  try {
+    groupBalances.value = await redeemAPI.getGroupBalances()
+  } catch (error) {
+    console.error('Failed to load group balances:', error)
   }
 }
 
@@ -400,7 +450,7 @@ const handleRedeem = async () => {
     }
 
     // Refresh history
-    await fetchHistory()
+    await Promise.all([fetchHistory(), fetchGroupBalances()])
 
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
@@ -428,6 +478,7 @@ function onCelebrationFinished(sequence: number) {
 
 onMounted(async () => {
   fetchHistory()
+  fetchGroupBalances()
   try {
     const settings = await authAPI.getPublicSettings()
     contactInfo.value = settings.contact_info || ''

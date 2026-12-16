@@ -11,6 +11,7 @@ import (
 
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
+	"github.com/shopspring/decimal"
 )
 
 var (
@@ -79,6 +80,7 @@ type AffiliateSummary struct {
 
 type AffiliateInvitee struct {
 	Level       int        `json:"level"`
+	Successful  bool       `json:"successful"`
 	UserID      int64      `json:"user_id"`
 	Email       string     `json:"email"`
 	Username    string     `json:"username"`
@@ -87,14 +89,16 @@ type AffiliateInvitee struct {
 }
 
 type AffiliateDetail struct {
-	ShowRebateDetails bool    `json:"show_rebate_details"`
-	UserID            int64   `json:"user_id"`
-	AffCode           string  `json:"aff_code"`
-	InviterID         *int64  `json:"inviter_id,omitempty"`
-	AffCount          int     `json:"aff_count"`
-	AffQuota          float64 `json:"aff_quota"`
-	AffFrozenQuota    float64 `json:"aff_frozen_quota"`
-	AffHistoryQuota   float64 `json:"aff_history_quota"`
+	SuccessfulInviteeCount int     `json:"successful_invitee_count"`
+	OrderRequired          bool    `json:"order_required"`
+	ShowRebateDetails      bool    `json:"show_rebate_details"`
+	UserID                 int64   `json:"user_id"`
+	AffCode                string  `json:"aff_code"`
+	InviterID              *int64  `json:"inviter_id,omitempty"`
+	AffCount               int     `json:"aff_count"`
+	AffQuota               float64 `json:"aff_quota"`
+	AffFrozenQuota         float64 `json:"aff_frozen_quota"`
+	AffHistoryQuota        float64 `json:"aff_history_quota"`
 	// EffectiveRebateRatePercent is the first-generation rate. All generations
 	// use the global schedule in RebateRatesPercent.
 	EffectiveRebateRatePercent float64            `json:"effective_rebate_rate_percent"`
@@ -114,11 +118,14 @@ type AffiliateRepository interface {
 	GetAffiliateByCode(ctx context.Context, code string) (*AffiliateSummary, error)
 	BindInviter(ctx context.Context, userID, inviterID int64, invitationCode ...string) (bool, error)
 	AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64, snapshot ...AffiliateRebateSnapshot) (bool, error)
+	LockOrderRebateQuota(ctx context.Context, orderID int64) error
+	ReverseOrderQuota(ctx context.Context, orderID int64, cumulativeFraction decimal.Decimal) error
 	GetAccruedRebateFromInvitee(ctx context.Context, inviterID, inviteeUserID int64) (float64, error)
 	ThawFrozenQuota(ctx context.Context, userID int64) (float64, error)
 	TransferQuotaToBalance(ctx context.Context, userID int64) (float64, float64, error)
 	WithdrawQuota(ctx context.Context, userID int64, amount float64, operationID string) (*AffiliateWithdrawResult, error)
 	ListInvitees(ctx context.Context, inviterID int64, limit int) ([]AffiliateInvitee, error)
+	CountSuccessfulInvitees(ctx context.Context, inviterID int64) (int, error)
 
 	// 管理端：用户级专属配置
 	UpdateUserAffCode(ctx context.Context, userID int64, newCode string) error
@@ -161,6 +168,7 @@ type AffiliateRecordFilter struct {
 }
 
 type AffiliateInviteRecord struct {
+	Successful      bool      `json:"successful"`
 	InviterID       int64     `json:"inviter_id"`
 	InviterEmail    string    `json:"inviter_email"`
 	InviterUsername string    `json:"inviter_username"`
@@ -176,6 +184,8 @@ type AffiliateInviteRecord struct {
 // 的流水没有订单信息，OrderID/OrderAmount/PayAmount 为 nil；被邀请人账号被删除时
 // InviteeID 为 nil。
 type AffiliateRebateRecord struct {
+	ReversedAmount    float64   `json:"reversed_amount"`
+	OrderCurrency     string    `json:"order_currency"`
 	SourceType        string    `json:"source_type"`
 	RebateLevel       *int      `json:"rebate_level"`
 	RebateRatePercent *float64  `json:"rebate_rate_percent"`
@@ -230,16 +240,17 @@ type AffiliateWithdrawResult struct {
 }
 
 type AffiliateUserOverview struct {
-	UserID              int64   `json:"user_id"`
-	Email               string  `json:"email"`
-	Username            string  `json:"username"`
-	AffCode             string  `json:"aff_code"`
-	RebateRatePercent   float64 `json:"rebate_rate_percent"`
-	RebateRateCustom    bool    `json:"-"`
-	InvitedCount        int     `json:"invited_count"`
-	RebatedInviteeCount int     `json:"rebated_invitee_count"`
-	AvailableQuota      float64 `json:"available_quota"`
-	HistoryQuota        float64 `json:"history_quota"`
+	SuccessfulInviteeCount int     `json:"successful_invitee_count"`
+	UserID                 int64   `json:"user_id"`
+	Email                  string  `json:"email"`
+	Username               string  `json:"username"`
+	AffCode                string  `json:"aff_code"`
+	RebateRatePercent      float64 `json:"rebate_rate_percent"`
+	RebateRateCustom       bool    `json:"-"`
+	InvitedCount           int     `json:"invited_count"`
+	RebatedInviteeCount    int     `json:"rebated_invitee_count"`
+	AvailableQuota         float64 `json:"available_quota"`
+	HistoryQuota           float64 `json:"history_quota"`
 }
 
 type AffiliateService struct {
@@ -301,7 +312,20 @@ func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64)
 	if err != nil {
 		return nil, err
 	}
+	policy, err := s.orderPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	successfulInvitees := summary.AffCount
+	if policy.orderRequired {
+		successfulInvitees, err = s.repo.CountSuccessfulInvitees(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &AffiliateDetail{
+		OrderRequired:              policy.orderRequired,
+		SuccessfulInviteeCount:     successfulInvitees,
 		ShowRebateDetails:          eligible[userID],
 		UserID:                     summary.UserID,
 		AffCode:                    summary.AffCode,
@@ -358,6 +382,16 @@ func (s *AffiliateService) BindInviterByCode(ctx context.Context, userID int64, 
 }
 
 func (s *AffiliateService) AccrueInviteRebate(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64) (float64, error) {
+	if s == nil || s.repo == nil {
+		return 0, nil
+	}
+	if inviteeUserID <= 0 || baseRechargeAmount <= 0 || math.IsNaN(baseRechargeAmount) || math.IsInf(baseRechargeAmount, 0) {
+		return 0, nil
+	}
+	policy, err := s.orderPolicy(ctx)
+	if err != nil || policy.orderRequired {
+		return 0, err
+	}
 	return s.AccrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, nil)
 }
 
@@ -366,7 +400,7 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 	if sourceOrderID != nil {
 		sourceType = "payment"
 	}
-	return s.accrueInviteRebate(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, sourceType)
+	return s.accrueInviteRebate(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, sourceType, false)
 }
 
 // resolveRebateRatePercent exposes the current first-generation rate.

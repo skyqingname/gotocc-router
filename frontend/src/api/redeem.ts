@@ -19,13 +19,28 @@ export interface RedeemHistoryItem {
   created_at: string
   // Notes from admin for admin_balance/admin_concurrency types
   notes?: string
-  // Subscription-specific fields
+  // Subscription / group-balance specific fields
   group_id?: number
   validity_days?: number
+  // group_balance 发放批次的余额到期时间；永久批次为空
+  balance_expires_at?: string | null
   group?: {
     id: number
     name: string
   }
+}
+
+/** 用户在某分组的可用分组余额与各批次期限 */
+export interface GroupBalanceBatch {
+  available_balance: number
+  expires_at: string | null
+}
+
+export interface GroupBalanceSummary {
+  group_id: number
+  group_name: string
+  available_balance: number
+  grants: GroupBalanceBatch[]
 }
 
 /**
@@ -38,6 +53,14 @@ export async function redeem(code: string): Promise<RedeemHistoryItem> {
 
   const { data } = await apiClient.post<RedeemHistoryItem>('/redeem', payload)
 
+  return data
+}
+
+/**
+ * 查询当前用户按分组汇总的可用分组余额。
+ */
+export async function getGroupBalances(): Promise<GroupBalanceSummary[]> {
+  const { data } = await apiClient.get<GroupBalanceSummary[]>('/redeem/group-balances')
   return data
 }
 
@@ -59,7 +82,8 @@ export async function getActivity(page = 1, pageSize = 20): Promise<PaginatedRes
 export const redeemAPI = {
   getActivity,
   redeem,
-  getHistory
+  getHistory,
+  getGroupBalances
 }
 
 export default redeemAPI

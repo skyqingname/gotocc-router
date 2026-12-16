@@ -30,6 +30,21 @@
         </p>
       </fieldset>
 
+      <fieldset v-if="appId === 'codex' && platform === 'openai'">
+        <legend class="input-label">{{ t('keys.ccsClientSelect.transportTitle') }}</legend>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="false" />
+            {{ t('keys.ccsClientSelect.codexHttp') }}
+          </label>
+          <label class="flex cursor-pointer items-center gap-2">
+            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="true" />
+            {{ t('keys.ccsClientSelect.codexWebSocket') }}
+          </label>
+        </div>
+        <p class="mt-1 text-xs surface-muted">{{ codexWebSocket ? t('keys.ccsClientSelect.codexWebSocketDesc') : t('keys.ccsClientSelect.codexHttpDesc') }}</p>
+      </fieldset>
+
       <div>
         <label class="input-label" for="ccs-name">{{ t('keyConsole.ccs.name') }}</label>
         <input id="ccs-name" v-model="name" type="text" class="input" maxlength="64" @input="nameTouched = true" />
@@ -98,6 +113,7 @@ import { markCcSwitchImported } from '@/composables/useOnboardingProgress'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import {
   CC_SWITCH_APPS,
+  OPENAI_CODEX_DEFAULT_CLIENT_TAB,
   buildCcSwitchImportDeeplink,
   ccSwitchApp,
   ccSwitchEndpoint,
@@ -123,6 +139,8 @@ const { models, state: modelState, load, reset } = useKeyModels()
 const apps = CC_SWITCH_APPS
 const listId = 'ccs-model-options'
 const appId = ref(apps[0].id)
+const defaultWebSocket = OPENAI_CODEX_DEFAULT_CLIENT_TAB === 'codex-ws'
+const codexWebSocket = ref(defaultWebSocket)
 const name = ref('')
 const nameTouched = ref(false)
 const modelTouched = ref(false)
@@ -169,6 +187,7 @@ watch(() => props.show, open => {
     return
   }
   appId.value = defaultCcSwitchAppId(platform.value)
+  codexWebSocket.value = defaultWebSocket
   notDetected.value = false
   name.value = app.value.default_name
   nameTouched.value = false
@@ -187,6 +206,7 @@ function openCcSwitch() {
     platform: platform.value,
     name: name.value.trim(),
     apiKey: props.apiKey.key,
+    codexWebSocket: platform.value === 'openai' ? codexWebSocket.value : undefined,
     models: modelValues
   })
   // 拉起客户端时页面会失焦或被切到后台：在 launch_detect_ms（根目录 key-console.json）内看到才算拉起，
