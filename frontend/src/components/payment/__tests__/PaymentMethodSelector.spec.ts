@@ -47,17 +47,4 @@ describe('PaymentMethodSelector', () => {
     expect(wrapper.text()).not.toContain('ldc')
     expect(wrapper.text()).not.toContain('payment.methods.ldc')
   })
-
-  it('uses the generic selected style for custom methods that contain built-in names', () => {
-    const wrapper = mount(PaymentMethodSelector, {
-      props: {
-        selected: 'card_alipay',
-        methods: [{ type: 'card_alipay', display_name: 'Card Pay', fee_rate: 0, available: true }],
-      },
-    })
-
-    const button = wrapper.get('button')
-    expect(button.classes()).toContain('is-selected')
-    expect(button.attributes('style') ?? '').not.toContain('--keycap-accent')
-  })
 })

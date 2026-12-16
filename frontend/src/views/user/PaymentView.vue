@@ -42,7 +42,7 @@
             <div v-if="enabledMethods.length === 0" class="card workspace-shell py-16 text-center">
               <p class="surface-muted">{{ t('payment.notAvailable') }}</p>
             </div>
-            <!-- 充值台：屏幕、金额键、明细、支付方式和支付键做成一台游戏机 -->
+            <!-- 充值台：屏幕、金额键、明细、支付方式和支付键都装在一块带厚度的底座上 -->
             <div v-else class="recharge-stage">
               <div class="recharge-console">
                 <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
@@ -64,7 +64,7 @@
                   <template #readout>
                     <div class="recharge-readout" data-testid="recharge-credited-row">
                       <span class="recharge-readout-label">{{ t('payment.creditedBalance') }}</span>
-                      <strong class="recharge-lcd" :class="{ 'is-idle': validAmount <= 0 }">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</strong>
+                      <strong class="recharge-readout-value" :class="{ 'is-idle': validAmount <= 0 }">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</strong>
                     </div>
                   </template>
                 </AmountInput>
@@ -99,14 +99,13 @@
                     @select="selectedMethod = $event"
                   />
                   <button v-support-readonly type="button" class="keycap keycap-ink payment-pay-key recharge-pay-key" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
-                    <span class="keycap-shadow"></span>
-                    <span class="keycap-edge"></span>
+                    <span class="keycap-skirt"></span>
                     <span class="keycap-face">
                       <span v-if="submitting" class="flex items-center justify-center gap-2">
                         <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
                         {{ t('common.processing') }}
                       </span>
-                      <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
+                      <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}<span class="payment-pay-enter" aria-hidden="true">↵</span></span>
                     </span>
                   </button>
                 </div>
@@ -231,14 +230,13 @@
           data-testid="subscription-checkout-action"
         >
           <button v-support-readonly type="button" class="keycap keycap-ink payment-pay-key" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
-            <span class="keycap-shadow"></span>
-            <span class="keycap-edge"></span>
+            <span class="keycap-skirt"></span>
             <span class="keycap-face">
               <span v-if="submitting" class="flex items-center justify-center gap-2">
                 <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
                 {{ t('common.processing') }}
               </span>
-              <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
+              <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}<span class="payment-pay-enter" aria-hidden="true">↵</span></span>
             </span>
           </button>
           <button class="btn btn-secondary w-full" @click="cancelPlan">{{ t('common.cancel') }}</button>
@@ -1278,44 +1276,48 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 <style scoped>
 .payment-activity { border-radius: var(--surface-radius); }
 
-/* 支付键：整行的墨色游戏机键 */
-.payment-pay-key { width: 100%; height: 60px; font-size: 17px; font-weight: 800; letter-spacing: .04em; }
+/* 支付键：整行的墨色键帽，文字后面带一个回车符 */
+.payment-pay-key { --keycap-wall: 12px; --keycap-inset: 4px; --keycap-round: 1.25; width: 100%; height: 64px; font-size: 17px; font-weight: 800; letter-spacing: .02em; }
+.payment-pay-enter { margin-left: 14px; font-weight: 600; opacity: .85; }
 
-/* 充值台：一台带厚度的机身，背后两道虚线弧当陈设 */
-.recharge-stage { position: relative; padding: 46px 6px 28px; container: recharge-stage / inline-size; }
+/* 充值台：奶白色的台面，下面垫一块往后倒的底座（::before）显出厚度，背后一道虚线弧当陈设 */
+.recharge-stage { position: relative; isolation: isolate; padding: 40px 6px 34px; container: recharge-stage / inline-size; }
 .recharge-stage::before {
   content: '';
   position: absolute;
-  inset: 10px 1% 38%;
-  border: 2px dashed rgb(150 128 98 / 24%);
+  inset: 6px 1% 40%;
+  border: 2px dashed rgb(150 128 98 / 22%);
   border-radius: 50%;
   pointer-events: none;
 }
-.dark .recharge-stage::before { border-color: rgb(255 255 255 / 10%); }
+.dark .recharge-stage::before { border-color: rgb(255 255 255 / 8%); }
 .recharge-console {
   position: relative;
   max-width: 1000px;
   margin: 0 auto;
-  padding: 24px 28px 30px;
-  border-radius: calc(var(--surface-radius) * 2);
-  background: linear-gradient(180deg, #fdfaf6 0%, #f4ede3 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    inset 0 -3px 0 rgb(160 136 104 / 16%),
-    0 0 0 1px rgb(150 128 98 / 18%),
-    0 14px 0 #ddd1bf,
-    0 14px 0 1px rgb(150 128 98 / 26%),
-    0 34px 48px -14px rgb(80 58 30 / 34%);
+  padding: 22px 26px 30px;
+  border-radius: calc(var(--surface-radius) * 2.25);
+  background: linear-gradient(180deg, #fffdfa 0%, #f8f2ea 100%);
+  box-shadow: inset 0 2px 0 #ffffff, inset 0 0 0 1px rgb(255 255 255 / 85%), 0 0 0 1px rgb(160 130 90 / 14%);
+}
+.recharge-console::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 10px -3px -16px;
+  border-radius: calc(var(--surface-radius) * 2.5);
+  background: linear-gradient(180deg, #efe6d9 0%, #e3d5c0 70%, #d2bfa3 100%);
+  box-shadow: inset 0 -2px 1px rgb(110 80 42 / 22%), 0 2px 3px rgb(92 66 32 / 18%), 0 44px 60px -28px rgb(92 66 32 / 40%);
+  transform: perspective(1600px) rotateX(6deg);
+  transform-origin: 50% 100%;
 }
 .dark .recharge-console {
-  background: linear-gradient(180deg, #35312d 0%, #282522 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 10%),
-    inset 0 -3px 0 rgb(0 0 0 / 25%),
-    0 0 0 1px rgb(255 255 255 / 6%),
-    0 14px 0 #131110,
-    0 14px 0 1px rgb(0 0 0 / 55%),
-    0 34px 48px -14px rgb(0 0 0 / 65%);
+  background: linear-gradient(180deg, #36322e 0%, #2b2825 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 0 0 1px rgb(0 0 0 / 40%);
+}
+.dark .recharge-console::before {
+  background: linear-gradient(180deg, #24211f 0%, #181615 70%, #0e0d0c 100%);
+  box-shadow: inset 0 -2px 1px rgb(255 255 255 / 5%), 0 44px 60px -28px rgb(0 0 0 / 75%);
 }
 .recharge-notice {
   margin-bottom: 16px;
@@ -1326,26 +1328,12 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 }
 .dark .recharge-notice { background: rgb(245 158 11 / 10%); }
 
-/* 屏幕右边的到账读数：小液晶屏，琥珀色数字 */
-.recharge-readout { display: flex; flex: 0 1 auto; align-items: center; gap: 14px; }
+/* 屏幕右边的到账读数：竖线隔开，大号粗体数字 */
+.recharge-readout { display: flex; flex: 0 1 auto; align-items: baseline; gap: 14px; padding-left: 24px; border-left: 1px solid rgb(150 120 80 / 20%); }
+.dark .recharge-readout { border-left-color: rgb(255 255 255 / 10%); }
 .recharge-readout-label { font-size: 14px; font-weight: 700; color: var(--surface-text); white-space: nowrap; }
-.recharge-lcd {
-  min-width: 190px;
-  padding: 8px 16px;
-  border-radius: var(--surface-radius-card);
-  background: linear-gradient(180deg, #171513, #24211d);
-  color: #ffd257;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: right;
-  letter-spacing: .02em;
-  text-shadow: 0 0 10px rgb(255 190 40 / 60%);
-  box-shadow: inset 0 2px 6px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 75%);
-}
-.recharge-lcd.is-idle { color: rgb(255 210 87 / 35%); text-shadow: none; }
-.dark .recharge-lcd { box-shadow: inset 0 2px 6px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 8%); }
+.recharge-readout-value { font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; color: var(--surface-text); font-variant-numeric: tabular-nums; }
+.recharge-readout-value.is-idle { color: var(--surface-muted); }
 
 .recharge-error { margin-top: 14px; text-align: center; font-size: 13px; font-weight: 600; color: #b45309; }
 .dark .recharge-error { color: #fcd34d; }
@@ -1367,19 +1355,19 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 /* 最后一排：左边支付方式，右边大支付键 */
 .recharge-pay-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: end;
-  gap: 18px 24px;
+  gap: 14px 20px;
   margin-top: 26px;
 }
-.recharge-pay-key { height: 64px; font-size: 20px; }
+.recharge-pay-key { font-size: 20px; }
 @container recharge-stage (max-width: 760px) {
-  .recharge-stage { padding: 40px 0 22px; }
+  .recharge-stage { padding: 24px 0 30px; }
   .recharge-stage::before { display: none; }
-  .recharge-console { padding: 18px 14px 22px; }
+  .recharge-console { padding: 16px 14px 22px; }
   .recharge-pay-row { grid-template-columns: minmax(0, 1fr); }
-  .recharge-readout { flex: 1 1 100%; justify-content: space-between; }
-  .recharge-lcd { min-width: 0; font-size: 24px; }
+  .recharge-readout { flex: 1 1 100%; justify-content: space-between; padding-left: 0; border-left: 0; }
+  .recharge-readout-value { font-size: 24px; }
   .recharge-ledger-item { padding: 2px 12px; }
 }
 </style>

@@ -11,13 +11,11 @@
         type="button"
         :title="methodLabel(method)"
         :disabled="!method.available"
-        :class="['keycap method-key min-w-0', { 'is-selected': method.available && selected === method.type }]"
-        :style="{ '--keycap-accent': methodAccent(method.type) }"
+        :class="['keycap keycap-quiet method-key min-w-0', { 'is-selected': method.available && selected === method.type }]"
         :aria-pressed="method.available && selected === method.type"
         @click="method.available && emit('select', method.type)"
       >
-        <span class="keycap-shadow"></span>
-        <span class="keycap-edge"></span>
+        <span class="keycap-skirt"></span>
         <span class="keycap-face method-key-face">
           <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
           <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
@@ -95,24 +93,19 @@ function methodIcon(type: string): string {
 function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
-
-// 选中时按键的描边、发光和勾用各支付方式的品牌色（RGB 三元组）；其他方式跟主题色。
-function methodAccent(type: string): string | undefined {
-  if (isBuiltInAlipayMethod(type)) return '2 169 241'
-  if (isBuiltInWxpayMethod(type)) return '9 187 7'
-  if (type === 'stripe') return '103 107 229'
-  if (type === 'airwallex') return '255 107 61'
-  return undefined
-}
 </script>
 
 <style scoped>
-/* 支付方式键：所在区域窄时两列（充值台、手机），宽时三到四列。 */
+/* 支付方式键：所在区域窄时两列（充值台、手机），宽时三到四列。选中只压下、描金边、右侧加勾。 */
 .method-selector { container: method-selector / inline-size; }
-.method-label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 700; color: var(--surface-text); }
-.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.method-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--surface-text); }
+.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @container method-selector (min-width: 560px) { .method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container method-selector (min-width: 760px) { .method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.method-key { --keycap-depth: 8px; height: 60px; }
-.method-key-face { gap: 10px; padding: 0 30px; }
+.method-key { --keycap-wall: 12px; --keycap-inset: 4px; --keycap-round: 1.25; height: 64px; }
+.method-key-face { gap: 10px; padding: 0 34px; }
+@container method-selector (max-width: 420px) {
+  .method-key-face { gap: 8px; padding: 0 30px 0 10px; }
+  .method-key-face .keycap-check { right: 8px; }
+}
 </style>
