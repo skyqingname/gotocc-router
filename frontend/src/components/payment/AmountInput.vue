@@ -20,10 +20,10 @@
       <slot name="readout" />
     </div>
 
-    <!-- 金额键：实体键帽，选中的压下、变金色；金额字大，不再加勾，免得盖住数字 -->
+    <!-- 金额键：实体键帽，金额下面一行推荐语；选中的压下、变金色，不加勾，免得盖住数字 -->
     <div class="amount-keypad">
       <button
-        v-for="amt in filteredAmounts"
+        v-for="{ amount: amt, hint } in filteredAmounts"
         :key="amt"
         type="button"
         :class="['keycap amount-key', { 'is-selected': modelValue === amt }]"
@@ -47,7 +47,8 @@
             </span>
           </span>
           <span class="amount-key-value"><span class="amount-key-symbol">{{ currencySymbol(currency) }}</span>{{ amt.toLocaleString() }}</span>
-          <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致：赠金显示到账积分，折扣显示折后实付 -->
+          <span class="amount-key-hint" data-testid="quick-amount-hint">{{ t(`payment.amountHints.${hint}`) }}</span>
+          <!-- 配置了优惠阶梯时，所有按钮在推荐语下面再加一行，保持高度一致：赠金显示到账积分，折扣显示折后实付 -->
           <span
             v-if="showSecondLine"
             :class="[
@@ -71,9 +72,11 @@ import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
 import { currencySymbol, formatPaymentAmount } from './currency'
+import type { RechargeAmount } from './rechargeAmounts'
 
 const props = withDefaults(defineProps<{
-  amounts?: number[]
+  /** 金额键：每档金额和推荐语 */
+  amounts: RechargeAmount[]
   modelValue: number | null
   min?: number
   max?: number
@@ -84,7 +87,6 @@ const props = withDefaults(defineProps<{
   /** 支付币种（折扣模式第二行实付金额的币种与精度） */
   currency?: string
 }>(), {
-  amounts: () => [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
   min: 0,
   max: 0,
   bonusTiers: () => [],
@@ -102,7 +104,7 @@ const customText = ref('')
 
 // 0 = no limit
 const filteredAmounts = computed(() =>
-  props.amounts.filter((a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max))
+  props.amounts.filter(({ amount }) => (props.min <= 0 || amount >= props.min) && (props.max <= 0 || amount <= props.max))
 )
 
 const showSecondLine = computed(() => props.bonusTiers.length > 0)
@@ -229,9 +231,9 @@ watch(() => props.modelValue, (v) => {
 .dark .amount-custom-input { border-color: rgb(255 255 255 / 8%); background: #3a3632; box-shadow: 0 1px 2px rgb(0 0 0 / 40%); }
 .amount-custom-edit { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--surface-muted); pointer-events: none; }
 
-/* 金额键：五个一排、下一排居中，像一块键盘；卡片窄时三个一排 */
+/* 金额键：六个一排，像键盘上的一排键；卡片窄时三个一排。金额字号随卡片宽度缩放。 */
 .amount-keypad {
-  --amount-columns: 5;
+  --amount-columns: 6;
   --amount-gap: 18px;
   display: flex;
   flex-wrap: wrap;
@@ -243,11 +245,11 @@ watch(() => props.modelValue, (v) => {
   --keycap-wall: 22px;
   flex: 0 0 calc((100% - (var(--amount-columns) - 1) * var(--amount-gap)) / var(--amount-columns));
   min-width: 0;
-  height: 112px;
+  height: 124px;
 }
-.amount-key-face { flex-direction: column; gap: 4px; padding: 8px; text-align: center; }
+.amount-key-face { flex-direction: column; gap: 7px; padding: 8px 6px; text-align: center; }
 .amount-key-value {
-  font-size: 34px;
+  font-size: clamp(24px, 3.5cqi, 34px);
   font-style: italic;
   font-weight: 900;
   line-height: 1;
@@ -256,10 +258,15 @@ watch(() => props.modelValue, (v) => {
   font-variant-numeric: tabular-nums;
 }
 .amount-key-symbol { margin-right: 1px; font-size: .78em; }
+.amount-key-hint { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; color: #7a6a55; }
+.amount-key.is-selected .amount-key-hint { color: #8a5600; }
+.dark .amount-key:not(.is-selected) .amount-key-hint { color: #b8afa3; }
 .amount-key-note { display: block; font-size: 11px; font-weight: 600; line-height: 1.3; }
-@container amount-input (max-width: 640px) {
+@container amount-input (max-width: 720px) {
   .amount-keypad { --amount-columns: 3; --amount-gap: 12px; gap: 14px var(--amount-gap); }
-  .amount-key { --keycap-wall: 16px; --keycap-inset: 4px; --keycap-round: 1.25; height: 84px; }
-  .amount-key-value { font-size: 23px; }
+  .amount-key { --keycap-wall: 16px; --keycap-inset: 4px; --keycap-round: 1.25; height: 96px; }
+  .amount-key-face { gap: 5px; }
+  .amount-key-value { font-size: clamp(23px, 6.8cqi, 34px); }
+  .amount-key-hint { font-size: 12px; }
 }
 </style>

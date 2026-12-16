@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import AmountInput from '../AmountInput.vue'
+import { RECHARGE_AMOUNTS } from '../rechargeAmounts'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -11,16 +12,20 @@ vi.mock('vue-i18n', () => ({
 enableAutoUnmount(afterEach)
 
 function mountInput(value: number | null = null) {
-  return mount(AmountInput, { props: { modelValue: value } })
+  return mount(AmountInput, { props: { modelValue: value, amounts: RECHARGE_AMOUNTS } })
 }
 
+// 优惠阶梯用例只关心金额，推荐语随便给一档
+const keys = (...amounts: number[]) => amounts.map(amount => ({ amount, hint: 'daily' }))
+
 describe('recharge amount input', () => {
-  it('keeps every quick amount available on the keypad and marks the chosen amount', async () => {
+  it('keeps every quick amount available on the keypad with its hint and marks the chosen amount', async () => {
     const wrapper = mountInput(10)
-    const amounts = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+    const amounts = [10, 20, 50, 100, 200, 500]
     const choices = wrapper.findAll('button')
     expect(choices).toHaveLength(amounts.length)
     expect(choices.map(choice => choice.attributes('data-testid'))).toEqual(amounts.map(amount => `quick-amount-${amount}`))
+    expect(choices[3].get('[data-testid="quick-amount-hint"]').text()).toBe('payment.amountHints.developer')
     expect(choices[0].element.parentElement?.classList).toContain('amount-keypad')
     expect(choices[0].attributes('aria-pressed')).toBe('true')
     await choices[4].trigger('click')
@@ -63,13 +68,13 @@ describe('recharge bonus hints on quick amounts', () => {
   ]
 
   it('renders no badge or second line when no tiers are configured', () => {
-    const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: [50, 100, 500] } })
+    const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: keys(50, 100, 500) } })
     expect(wrapper.find('[data-testid="quick-amount-bonus-badge"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="quick-amount-credited"]').exists()).toBe(false)
   })
 
   it('bonus mode: price tag only on amounts that hit a tier, credited totals on every button', () => {
-    const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: [50, 100, 500], bonusTiers: tiers } })
+    const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: keys(50, 100, 500), bonusTiers: tiers } })
     const below = wrapper.get('[data-testid="quick-amount-50"]')
     const first = wrapper.get('[data-testid="quick-amount-100"]')
     const second = wrapper.get('[data-testid="quick-amount-500"]')
@@ -84,7 +89,7 @@ describe('recharge bonus hints on quick amounts', () => {
 
   it('bonus mode: matches tiers by the entered amount but credits by the multiplier', () => {
     const wrapper = mount(AmountInput, {
-      props: { modelValue: null, amounts: [1000], bonusTiers: tiers, multiplier: 0.14 },
+      props: { modelValue: null, amounts: keys(1000), bonusTiers: tiers, multiplier: 0.14 },
     })
     const button = wrapper.get('[data-testid="quick-amount-1000"]')
     expect(button.get('[data-testid="quick-amount-bonus-badge"]').text()).toBe('+30%')
@@ -94,7 +99,7 @@ describe('recharge bonus hints on quick amounts', () => {
 
   it('discount mode: tag reads N% OFF and the second line shows the discounted payment', () => {
     const wrapper = mount(AmountInput, {
-      props: { modelValue: null, amounts: [50, 500], bonusTiers: tiers, bonusMode: 'discount', currency: 'USD' },
+      props: { modelValue: null, amounts: keys(50, 500), bonusTiers: tiers, bonusMode: 'discount', currency: 'USD' },
     })
     const below = wrapper.get('[data-testid="quick-amount-50"]')
     const hit = wrapper.get('[data-testid="quick-amount-500"]')

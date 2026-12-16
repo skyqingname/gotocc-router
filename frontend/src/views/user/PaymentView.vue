@@ -54,7 +54,7 @@
                 ></div>
                 <AmountInput
                   v-model="amount"
-                  :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
+                  :amounts="RECHARGE_AMOUNTS"
                   :min="globalMinAmount"
                   :max="globalMaxAmount"
                   :bonus-tiers="rechargeBonusTiers"
@@ -295,6 +295,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
 import { formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import AmountInput from '@/components/payment/AmountInput.vue'
+import { RECHARGE_AMOUNTS } from '@/components/payment/rechargeAmounts'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
 import { METHOD_ORDER, getPaymentPopupFeatures } from '@/components/payment/providerConfig'
 import {
