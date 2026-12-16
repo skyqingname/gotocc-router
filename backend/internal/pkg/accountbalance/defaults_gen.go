@@ -13,6 +13,8 @@ const APIKeyRequestGzipMinBytes = 65536
 const APIKeyRequestGzipLevel = 6
 
 const VideoContentUnavailableSeconds = 300
+const VideoDownloadOrigin = "https://cn-nb2.rains3.com"
+const VideoDownloadMaxAgeSeconds = 900
 const VideoContentResumeAttempts = 3
 const OpenAIUpstreamUnavailableCooldownSeconds = 30
 const OpenAIWSUnavailableFallbackCooldownSeconds = 30

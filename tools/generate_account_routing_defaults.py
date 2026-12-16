@@ -3,6 +3,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 config = json.loads((root / 'account-routing-defaults.json').read_text())
+tasks = json.loads((root / 'task-center.json').read_text())
 target = root / 'backend/internal/pkg/accountbalance/defaults_gen.go'
 target.parent.mkdir(parents=True, exist_ok=True)
 
@@ -26,6 +27,8 @@ target.write_text(
     f'const APIKeyRequestGzipMinBytes = {config["api_key_request_gzip_min_bytes"]}\n'
     f'const APIKeyRequestGzipLevel = {config["api_key_request_gzip_level"]}\n\n'
     f'const VideoContentUnavailableSeconds = {config["video_content_unavailable_seconds"]}\n'
+    f'const VideoDownloadOrigin = {json.dumps(tasks["video_download_origin"])}\n'
+    f'const VideoDownloadMaxAgeSeconds = {tasks["video_download_max_age_seconds"]}\n'
     f'const VideoContentResumeAttempts = {config["video_content_resume_attempts"]}\n'
     f'const OpenAIUpstreamUnavailableCooldownSeconds = {config["openai_upstream_unavailable_cooldown_seconds"]}\n'
     f'const OpenAIWSUnavailableFallbackCooldownSeconds = {config["openai_ws_unavailable_fallback_cooldown_seconds"]}\n\n'

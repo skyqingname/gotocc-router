@@ -1,5 +1,7 @@
 {
   "page_size": 20,
   "default_range_days": 30,
-  "processing_poll_interval_ms": 10000
+  "processing_poll_interval_ms": 10000,
+  "video_download_origin": "https://cn-nb2.rains3.com",
+  "video_download_max_age_seconds": 900
 }

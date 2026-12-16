@@ -1,3 +1,4 @@
+import config from '../../../task-center.json'
 import { apiClient } from './client'
 
 // 任务中心（GoToCC）：登录用户自己的视频任务与图片任务统计。图片任务列表、筛选项和下载沿用 api/imageTasks.ts。
@@ -72,8 +73,29 @@ export async function getImageTaskSummary(range: TaskCenterRange): Promise<Image
   return data
 }
 
-// 视频内容带登录态取成 Blob，由调用方生成对象地址并在用完后释放。视频体积大，不套用默认的 30 秒超时。
+// 任务中心先用登录态确认归属。临时文件地址只交给浏览器，跨站读取不带本站凭据。
 export async function fetchVideoTaskContent(taskId: string): Promise<Blob> {
-  const { data } = await apiClient.get<Blob>(`/video-tasks/${encodeURIComponent(taskId)}/content`, { responseType: 'blob', timeout: 0 })
-  return data
+  const { data } = await apiClient.get<Blob>(`/video-tasks/${encodeURIComponent(taskId)}/content`, {
+    params: { delivery: 'browser' },
+    responseType: 'blob',
+    timeout: 0,
+  })
+  if (!data.type.startsWith('application/json')) return data
+
+  const { download_url } = JSON.parse(await data.text())
+  const url = new URL(download_url)
+  if (url.origin !== config.video_download_origin) throw new Error('Invalid video download origin')
+
+  const response = await fetch(url, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    cache: 'no-store',
+  })
+  if (response.status !== 200) throw response
+  const video = await response.blob()
+  if (!video.size || !(video.type.startsWith('video/') || video.type === 'application/octet-stream')) {
+    throw new Error('Invalid video content')
+  }
+  return video
 }

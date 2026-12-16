@@ -39,6 +39,7 @@ type OpenAIVideoForwardInput struct {
 	UpstreamModel      string
 	LocalRequestID     string
 	DeferResponseWrite bool
+	BrowserDelivery    bool
 }
 
 func (s *OpenAIGatewayService) buildOpenAIVideoUpstreamRequest(
@@ -172,6 +173,9 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 	if account.Proxy != nil {
 		proxyURL = account.Proxy.URL()
 	}
+	if input.BrowserDelivery && contentKey != "" && request.Method == http.MethodGet {
+		request = request.WithContext(context.WithValue(request.Context(), browserVideoDeliveryKey{}, true))
+	}
 	upstreamStart := time.Now()
 	response, err := s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
 	SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
@@ -187,6 +191,15 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 	}
 	defer func() { _ = response.Body.Close() }()
 
+	if BrowserVideoDelivery(request.Context()) && response.StatusCode == http.StatusTemporaryRedirect {
+		target, err := response.Location()
+		if err != nil || !BrowserVideoURL(target) {
+			return nil, errors.New("invalid video storage redirect")
+		}
+		c.Header("Cache-Control", "private, no-store")
+		c.JSON(http.StatusOK, gin.H{"download_url": target.String()})
+		return nil, nil
+	}
 	if contentKey != "" && (response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone) {
 		if s.videoContentMisses != nil {
 			s.videoContentMisses.SetDefault(contentKey, response.StatusCode)
