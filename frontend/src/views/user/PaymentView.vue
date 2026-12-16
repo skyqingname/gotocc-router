@@ -48,7 +48,7 @@
                 <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
                 <div
                   v-if="renderedBonusNotice"
-                  class="recharge-notice text-sm leading-relaxed text-amber-900 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
+                  class="recharge-notice leading-relaxed [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
                   data-testid="recharge-bonus-notice"
                   v-html="renderedBonusNotice"
                 ></div>
@@ -1320,14 +1320,30 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
   background: linear-gradient(180deg, #24211f 0%, #181615 70%, #0e0d0c 100%);
   box-shadow: inset 0 -2px 1px rgb(255 255 255 / 5%), 0 44px 60px -28px rgb(0 0 0 / 75%);
 }
+/* 限时活动：台面最上面一条红底金字的喜庆横幅，右端撒几粒金点；内容是后台配置的 Markdown。
+   颜色放在变量里、在渐变中引用，跟键帽一样不随卡片透明度变淡。 */
 .recharge-notice {
+  --notice-red: #d42a1e;
+  --notice-red-mid: #ec4127;
+  --notice-orange: #ff7537;
+  --notice-gold: #ffd36b;
+  --notice-gold-soft: #ffe7a6;
+  --notice-spark: #ffffff;
   margin-bottom: 16px;
-  padding: 10px 16px;
-  border: 1px solid rgb(245 158 11 / 30%);
-  border-radius: var(--surface-radius-card);
-  background: rgb(254 243 199 / 55%);
+  padding: 12px 64px 12px 20px;
+  border-radius: calc(var(--surface-radius-card) * 1.5);
+  background:
+    radial-gradient(circle at calc(100% - 44px) 32%, var(--notice-gold) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 26px) 66%, var(--notice-gold-soft) 0 2px, transparent 3px),
+    radial-gradient(circle at calc(100% - 16px) 28%, var(--notice-spark) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 58px) 74%, var(--notice-spark) 0 1.5px, transparent 2.5px),
+    linear-gradient(100deg, var(--notice-red) 0%, var(--notice-red-mid) 55%, var(--notice-orange) 100%);
+  color: #fff6e3;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1.5px rgb(255 211 107 / 75%), inset 0 1px 0 rgb(255 255 255 / 30%), 0 10px 20px -12px rgb(200 40 20 / 75%);
 }
-.dark .recharge-notice { background: rgb(245 158 11 / 10%); }
+.recharge-notice :deep(strong) { color: #ffe08a; }
 
 /* 屏幕右边的到账读数：竖线隔开，大号粗体数字 */
 .recharge-readout { display: flex; flex: 0 1 auto; align-items: baseline; gap: 14px; padding-left: 24px; border-left: 1px solid rgb(150 120 80 / 20%); }
@@ -1370,5 +1386,7 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
   .recharge-readout { flex: 1 1 100%; justify-content: space-between; padding-left: 0; border-left: 0; }
   .recharge-readout-value { font-size: 24px; }
   .recharge-ledger-item { padding: 2px 12px; }
+  .recharge-ledger-item + .recharge-ledger-item { border-left: 0; }
+  .recharge-notice { padding: 10px 40px 10px 14px; font-size: 14px; }
 }
 </style>

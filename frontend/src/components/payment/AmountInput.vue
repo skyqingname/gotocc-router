@@ -33,28 +33,17 @@
       >
         <span class="keycap-skirt"></span>
         <span class="keycap-face amount-key-face">
-          <!-- 促销价签（单行）：仅命中档位的金额显示；红底白字、内圈点线、右侧圆孔、整体旋转 -->
-          <span
-            v-if="quoteFor(amt).percent > 0"
-            class="pointer-events-none absolute -right-2 -top-3 z-10 rotate-12"
-            data-testid="quick-amount-bonus-badge"
-          >
-            <span
-              class="relative flex items-center gap-1 whitespace-nowrap rounded bg-red-600 py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:bg-red-500 dark:ring-dark-800"
-            >
-              <span>{{ badgeText(amt) }}</span>
-              <span class="console-data-mark h-1 w-1 shrink-0 rounded-full bg-white"></span>
-            </span>
+          <!-- 喜庆角标：命中优惠档位的金额键右上角一枚红底金边的小礼签，告诉用户多充多得 -->
+          <span v-if="quoteFor(amt).percent > 0" class="amount-key-tag" data-testid="quick-amount-bonus-badge">
+            <Icon name="gift" size="sm" :stroke-width="2.2" />
+            <span>{{ badgeText(amt) }}</span>
           </span>
           <span class="amount-key-value"><span class="amount-key-symbol">{{ currencySymbol(currency) }}</span>{{ amt.toLocaleString() }}</span>
           <span class="amount-key-hint" data-testid="quick-amount-hint">{{ t(`payment.amountHints.${hint}`) }}</span>
           <!-- 配置了优惠阶梯时，所有按钮在推荐语下面再加一行，保持高度一致：赠金显示到账积分，折扣显示折后实付 -->
           <span
             v-if="showSecondLine"
-            :class="[
-              'amount-key-note',
-              quoteFor(amt).percent > 0 ? 'text-red-600 dark:text-red-300' : 'surface-muted',
-            ]"
+            :class="['amount-key-note', { 'is-bonus': quoteFor(amt).percent > 0 }]"
             data-testid="quick-amount-credited"
           >{{ secondLine(amt) }}</span>
         </span>
@@ -259,5 +248,33 @@ watch(() => props.modelValue, (v) => {
 .amount-key-hint { display: block; font-size: clamp(12px, 1.9cqi, 17px); font-weight: 700; line-height: 1.2; color: #7a6a55; }
 .amount-key.is-selected .amount-key-hint { color: #8a5600; }
 .dark .amount-key:not(.is-selected) .amount-key-hint { color: #b8afa3; }
-.amount-key-note { display: block; font-size: clamp(11px, 1.4cqi, 13px); font-weight: 600; line-height: 1.3; }
+.amount-key-note { display: block; font-size: clamp(11px, 1.4cqi, 13px); font-weight: 600; line-height: 1.3; color: #8a7a66; }
+.amount-key-note.is-bonus { color: #d92d20; }
+.dark .amount-key:not(.is-selected) .amount-key-note { color: #a89f93; }
+.dark .amount-key:not(.is-selected) .amount-key-note.is-bonus { color: #ff8a7a; }
+/* 喜庆角标：红底金边、略微歪着挂在键帽右上角，跟着键帽一起按下。
+   底色跟键帽一样放在变量里、在渐变中引用，不随卡片透明度变淡（红色一淡就成了粉色）。 */
+.amount-key-tag {
+  --tag-top: #ff5a45;
+  --tag-bottom: #e0261b;
+  position: absolute;
+  top: -.8em;
+  right: -.65em;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  padding: .4em .7em .4em .55em;
+  border-radius: var(--surface-radius-tag);
+  background: linear-gradient(180deg, var(--tag-top) 0%, var(--tag-bottom) 100%);
+  color: #fff6dc;
+  font-size: clamp(11px, 1.7cqi, 16px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #ffd36b, inset 0 1px 0 rgb(255 255 255 / 35%), 0 6px 12px -4px rgb(200 30 20 / 55%);
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+.amount-key-tag svg { width: 1.05em; height: 1.05em; }
 </style>
