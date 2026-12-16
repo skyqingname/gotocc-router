@@ -243,7 +243,12 @@ func (s *OpenAIGatewayService) ForwardVideo(ctx context.Context, c *gin.Context,
 	if c != nil && c.Writer != nil {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), response.Header, s.responseHeaderFilter)
 		c.Status(response.StatusCode)
-		if _, err := io.Copy(c.Writer, response.Body); err != nil {
+		if contentKey != "" && (response.StatusCode == http.StatusOK || response.StatusCode == http.StatusPartialContent) {
+			if err := s.streamVideoContent(c, request, response, account, proxyURL); err != nil {
+				interruptVideoContent(c)
+				return nil, err
+			}
+		} else if _, err := io.Copy(c.Writer, response.Body); err != nil {
 			return nil, err
 		}
 	}

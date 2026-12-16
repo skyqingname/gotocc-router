@@ -21,6 +21,7 @@
     "codex_session_identity_conflict"
   ],
   "video_content_unavailable_seconds": 300,
+  "video_content_resume_attempts": 3,
   "openai_upstream_unavailable_cooldown_seconds": 30,
   "openai_upstream_unavailable_http_keywords": [
     "no available account"

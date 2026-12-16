@@ -109,8 +109,8 @@ preserves the leading `v` and replaces only `+` with `-` to produce the
 OCI-compatible image tag. For example:
 
 ```text
-Git/GitHub: v0.2.29+custom.001
-GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.29-custom.001
+Git/GitHub: v0.2.29+custom.002
+GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.29-custom.002
 ```
 
 Pin the immutable release tag in production. Use `latest` only when automatic
