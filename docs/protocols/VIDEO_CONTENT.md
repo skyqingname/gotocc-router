@@ -3,6 +3,25 @@
 Save a copy after generation. A completed task records successful delivery
 verification at settlement. Providers can later stop serving the file.
 
+## Interrupted downloads
+
+The task center and video API stream completed files with their known byte
+length. If a full GET loses its upstream connection after making progress,
+the gateway can resume at the next unwritten byte. This requires an unencoded
+HTTP 200 with a known length, byte range support and a strong ETag. The
+gateway uses the original account and download request with `Range` and
+`If-Range`. It accepts only a 206 with the same ETag, exact remaining range
+and length. `video_content_resume_attempts` in `account-routing-defaults.json`
+limits continuations to three by default. Client range requests are not
+resumed. An unsolicited partial response cannot satisfy a full download.
+
+If the transfer cannot finish, the gateway returns an error before sending
+the body or aborts the stream if it has already started. Discard any partial
+file and retry the existing download. This does not submit a generation,
+change task status or trigger a new charge.
+
+## Missing files
+
 For an authorized GET of a completed task's content, a file response of HTTP
 404 or 410 keeps that status. The API and signed-in task center return
 `error.code=video_content_unavailable` and `error.retryable=false`. Stop

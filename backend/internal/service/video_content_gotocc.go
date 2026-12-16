@@ -2,7 +2,15 @@ package service
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"strconv"
+	"strings"
+
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/accountbalance"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/httputil"
 
 	"github.com/gin-gonic/gin"
 )
@@ -41,4 +49,73 @@ func writeVideoContentUnavailable(c *gin.Context, status int) error {
 		}})
 	}
 	return ErrVideoContentUnavailable
+}
+
+// The caller closes response.Body on return, including the last resumed body.
+// Only resume a full, unencoded GET of the same representation. A range
+// requested by the client already has its own offsets.
+func (s *OpenAIGatewayService) streamVideoContent(c *gin.Context, request *http.Request, response *http.Response, account *Account, proxyURL string) error {
+	total := response.ContentLength
+	full := request.Header.Get("Range") == ""
+	if full && response.StatusCode == http.StatusPartialContent &&
+		(total <= 0 || response.Header.Get("Content-Range") != fmt.Sprintf("bytes 0-%d/%d", total-1, total)) {
+		return errors.New("upstream returned a partial video for a full download")
+	}
+
+	etag := response.Header.Get("ETag")
+	resumable := full && request.Method == http.MethodGet && request.Body == nil &&
+		response.StatusCode == http.StatusOK && total > 0 && response.Header.Get("Content-Encoding") == "" &&
+		strings.EqualFold(response.Header.Get("Accept-Ranges"), "bytes") &&
+		len(etag) >= 2 && etag[0] == '"' && etag[len(etag)-1] == '"'
+
+	if total > 0 {
+		c.Header("Content-Length", strconv.FormatInt(total, 10))
+	}
+	var written int64
+	for attempt := 0; ; attempt++ {
+		n, err := io.Copy(c.Writer, response.Body)
+		written += n
+		if err == nil && written > 0 && (total < 0 || written == total) {
+			return nil
+		}
+		if err == nil {
+			err = io.ErrUnexpectedEOF
+		}
+		var op *net.OpError
+		readInterrupted := errors.Is(err, io.ErrUnexpectedEOF) || (errors.As(err, &op) && op.Op == "read")
+		if !resumable || !readInterrupted || n == 0 || written >= total ||
+			c.Request.Context().Err() != nil || attempt >= accountbalance.VideoContentResumeAttempts {
+			return fmt.Errorf("video transfer stopped after %d bytes: %w", written, err)
+		}
+
+		next := request.Clone(request.Context())
+		next.Header.Set("Range", fmt.Sprintf("bytes=%d-", written))
+		next.Header.Set("If-Range", etag)
+		part, err := s.httpUpstream.Do(next, proxyURL, account.ID, account.Concurrency)
+		if err != nil {
+			// The request URL may contain a signed download token.
+			return fmt.Errorf("video resume failed at byte %d", written)
+		}
+		want := fmt.Sprintf("bytes %d-%d/%d", written, total-1, total)
+		if part.StatusCode != http.StatusPartialContent || part.Header.Get("Content-Range") != want ||
+			part.Header.Get("ETag") != etag || part.ContentLength != total-written || part.Header.Get("Content-Encoding") != "" {
+			_ = part.Body.Close()
+			return fmt.Errorf("invalid video resume response at byte %d (HTTP %d)", written, part.StatusCode)
+		}
+		_ = response.Body.Close()
+		response.Body = part.Body
+	}
+}
+
+// Once bytes have been sent, a normal return would end a chunked response
+// successfully. Abort the HTTP/1 connection or just the affected HTTP/2 stream.
+func interruptVideoContent(c *gin.Context) {
+	if !c.Writer.Written() {
+		c.Header("Content-Length", "")
+		c.Header("Content-Type", "")
+		return
+	}
+	if _, abort := httputil.GatewayIngressTransport(c.Request.Context()); abort != nil {
+		abort()
+	}
 }

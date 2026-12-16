@@ -6,6 +6,12 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.29+custom.002` (2026-12-16, branch `codex/release-0.2.29-custom.002`)
+builds on owned main `e210562bc64d843a95a5e8f12f6e832c4d015438` and keeps
+`LuckyKuang/sub2api-plus v0.2.29+custom.001` at `05d85bbf6280aa9a7a3eb1f7e84f345e5cc098ab`.
+Completed video downloads can resume after an upstream interruption. Incomplete
+transfers fail explicitly. This release adds no database migration.
+
 GoToCC `0.2.29+custom.001` (2026-12-16, branch `codex/release-0.2.29-custom.001`)
 includes owned main `b77701c517b1c77d463a18a6491064179b868332` and recharge PR #95.
 Its second parent is `LuckyKuang/sub2api-plus v0.2.29+custom.001`
