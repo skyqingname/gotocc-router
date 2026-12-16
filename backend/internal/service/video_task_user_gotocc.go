@@ -139,10 +139,10 @@ func (s *VideoTaskUserService) Summary(ctx context.Context, actorUserID int64, f
 	return summary, nil
 }
 
-// ServeContent streams a completed task's video through the same service path
+// ServeContent retrieves a completed task through the same service path
 // as GET /v1/videos/:id/content: ForwardVideo with the task's creation-time
-// account, provider snapshot and upstream task ID. The upstream status and
-// content type pass through. Nothing is billed.
+// account, provider snapshot and upstream task ID. The task center may opt
+// into short-lived storage links for full downloads. Nothing is billed.
 func (s *VideoTaskUserService) ServeContent(ctx context.Context, c *gin.Context, actorUserID int64, taskID string) error {
 	task, err := s.tasks.GetByTaskIDForActor(ctx, taskID, actorUserID)
 	if errors.Is(err, ErrOpenAIVideoTaskNotFound) {
@@ -160,13 +160,14 @@ func (s *VideoTaskUserService) ServeContent(ctx context.Context, c *gin.Context,
 		return ErrVideoTaskUserContentUnavailable.WithCause(err)
 	}
 	_, err = s.gateway.ForwardVideo(ctx, c, account, OpenAIVideoForwardInput{
-		PersistedTask:  task,
-		ProviderConfig: task.ProviderConfig,
-		TaskID:         *task.TaskID,
-		Method:         http.MethodGet,
-		Path:           "/v1/videos/" + url.PathEscape(*task.TaskID) + "/content",
-		Model:          task.RequestedModel,
-		UpstreamModel:  task.UpstreamModel,
+		BrowserDelivery: c.Query("delivery") == "browser" && c.GetHeader("Range") == "",
+		PersistedTask:   task,
+		ProviderConfig:  task.ProviderConfig,
+		TaskID:          *task.TaskID,
+		Method:          http.MethodGet,
+		Path:            "/v1/videos/" + url.PathEscape(*task.TaskID) + "/content",
+		Model:           task.RequestedModel,
+		UpstreamModel:   task.UpstreamModel,
 	})
 	if errors.Is(err, ErrVideoContentUnavailable) {
 		return err // ForwardVideo wrote the structured download error.

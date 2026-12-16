@@ -14,6 +14,7 @@
 | 输入 | 生成入口 | 主要消费者 |
 | --- | --- | --- |
 | `release-channel.json` | `tools/generate_release_channel.py` | `backend/internal/releasechannel/channel_gen.go`、安装脚本、通道相关文本与镜像引用 |
+| `task-center.json`、`account-routing-defaults.json` | `tools/generate_account_routing_defaults.py` | `backend/internal/pkg/accountbalance/defaults_gen.go` 中的视频下载来源、签名最长有效期与续传次数。前端从 `task-center.json` 读取下载来源。 |
 | `billing-credits.json` | `tools/generate_billing_credits.py` | `backend/internal/service/billing_credits_defaults_gotocc.go`、随包价格目录 |
 | `content-audit-jev.json` | `tools/generate_content_audit_jev.py` | 后端嵌入的 `content_audit_jev_gen.json`、统一审核类别/阈值/评分映射；前端直接读取根 JSON |
 | `upstream-request-adaptations.json` | `tools/generate_upstream_request_adaptations.py`，支持 `--check` | `backend/internal/service/upstream_request_adaptations_gen_gotocc.go`及冻结的迁移329；图片编辑按账号能力选择multipart，前端直接读取根参数默认值；原生Messages按最终Opus 5.5模型转换旧思考参数；OAuth Responses出站压缩已移除，没有对应等级或窗口参数 |

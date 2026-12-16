@@ -9,8 +9,8 @@ derives the OCI image tag by preserving the leading `v` and replacing only
 `+` with `-`.
 
 ```text
-Git/GitHub: v0.2.29+custom.002
-GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.29-custom.002
+Git/GitHub: v0.2.29+custom.003
+GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.29-custom.003
 ```
 
 Pin the GHCR version tag for reproducible deployments. See
@@ -609,7 +609,7 @@ Replace the immutable tag with another value reported by `list-versions` when
 needed:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.29+custom.002'
+curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.29+custom.003'
 ```
 
 Roll back an existing binary installation to an earlier published version:
@@ -639,7 +639,7 @@ curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deplo
 For a downloaded `install.sh`, invoke one operation at a time. For example:
 
 ```bash
-sudo ./install.sh install --version 'v0.2.29+custom.002'
+sudo ./install.sh install --version 'v0.2.29+custom.003'
 ```
 
 Roll back a downloaded-script installation one operation at a time:

@@ -435,7 +435,8 @@ func (s *httpUpstreamService) httpClientForUpstreamRequest(client *http.Client, 
 	// wrong encoding. The same-owner identity snapshot travels in the inherited
 	// request context.
 	compressionRebuild := service.GrokRequestCompressionOwned(req)
-	if !publicHostsOnly && !compressionRebuild {
+	browserVideo := service.BrowserVideoDelivery(ctx) && req.Header.Get("Range") == ""
+	if !publicHostsOnly && !compressionRebuild && !browserVideo {
 		return client
 	}
 	previous := client.CheckRedirect
@@ -450,6 +451,11 @@ func (s *httpUpstreamService) httpClientForUpstreamRequest(client *http.Client, 
 			}
 		} else if len(via) >= 10 {
 			return errors.New("stopped after 10 redirects")
+		}
+		// Keep existing redirect checks. Only the task center can hand a
+		// signed file URL to its owner before dialing the storage host.
+		if browserVideo && next.Response != nil && next.Response.StatusCode == http.StatusTemporaryRedirect && service.BrowserVideoURL(next.URL) {
+			return http.ErrUseLastResponse
 		}
 		if compressionRebuild && len(via) > 0 && service.GrokRequestOriginChanged(via[len(via)-1], next) {
 			if err := service.RebuildGrokPlainRequest(next); err != nil {

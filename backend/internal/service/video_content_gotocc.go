@@ -1,11 +1,13 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,37 @@ func writeVideoContentUnavailable(c *gin.Context, status int) error {
 		}})
 	}
 	return ErrVideoContentUnavailable
+}
+
+type browserVideoDeliveryKey struct{}
+
+// BrowserVideoDelivery is set only on the authorized task-center file request,
+// never on a status lookup or an API key request. Range requests ignore it.
+func BrowserVideoDelivery(ctx context.Context) bool {
+	return ctx.Value(browserVideoDeliveryKey{}) == true
+}
+
+// BrowserVideoURL accepts only short-lived, host-only signed storage GETs.
+// The provider ticket, its API credentials and redirect headers stay private.
+func BrowserVideoURL(target *url.URL) bool {
+	if target.User != nil || target.Fragment != "" || target.Path == "" || target.Path == "/" || target.Scheme+"://"+target.Host != accountbalance.VideoDownloadOrigin {
+		return false
+	}
+	// Accept exactly the six fields used by the storage signer. Never pass
+	// through an extra provider ticket or an ambiguous duplicate parameter.
+	q, err := url.ParseQuery(target.RawQuery)
+	if err != nil || len(q) != 6 {
+		return false
+	}
+	for _, values := range q {
+		if len(values) != 1 {
+			return false
+		}
+	}
+	seconds, err := strconv.Atoi(q.Get("X-Amz-Expires"))
+	return err == nil && seconds > 0 && seconds <= accountbalance.VideoDownloadMaxAgeSeconds &&
+		q.Get("X-Amz-Algorithm") == "AWS4-HMAC-SHA256" && q.Get("X-Amz-SignedHeaders") == "host" &&
+		q.Get("X-Amz-Signature") != "" && q.Get("X-Amz-Date") != "" && q.Get("X-Amz-Credential") != ""
 }
 
 // The caller closes response.Body on return, including the last resumed body.
