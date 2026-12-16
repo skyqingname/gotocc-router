@@ -9,8 +9,8 @@ derives the OCI image tag by preserving the leading `v` and replacing only
 `+` with `-`.
 
 ```text
-Git/GitHub: v0.2.19+custom.007
-GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.19-custom.007
+Git/GitHub: v0.2.29+custom.001
+GHCR:       ghcr.io/skyqingname/sub2api-plus:v0.2.29-custom.001
 ```
 
 Pin the GHCR version tag for reproducible deployments. See
@@ -609,13 +609,13 @@ Replace the immutable tag with another value reported by `list-versions` when
 needed:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.19+custom.007'
+curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.29+custom.001'
 ```
 
 Roll back an existing binary installation to an earlier published version:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- rollback 'v0.2.19+custom.006'
+curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deploy/install.sh | sudo bash -s -- rollback 'v0.2.27+custom.006'
 ```
 
 Upgrade to the latest release:
@@ -639,13 +639,13 @@ curl -sSL https://raw.githubusercontent.com/skyqingname/gotocc-router/main/deplo
 For a downloaded `install.sh`, invoke one operation at a time. For example:
 
 ```bash
-sudo ./install.sh install --version 'v0.2.19+custom.007'
+sudo ./install.sh install --version 'v0.2.29+custom.001'
 ```
 
 Roll back a downloaded-script installation one operation at a time:
 
 ```bash
-sudo ./install.sh rollback 'v0.2.19+custom.006'
+sudo ./install.sh rollback 'v0.2.27+custom.006'
 ```
 
 Or uninstall while preserving `/etc/sub2api`:
@@ -891,12 +891,13 @@ Sub2API Plus supports TLS fingerprint simulation to make requests appear as if t
 
 ### Configuration
 
-Manage templates in the administrator UI or the
-`/api/v1/admin/tls-fingerprint-profiles` CRUD API, then bind the template to the
-account through `extra.tls_fingerprint_profile_id`. The legacy
-`gateway.tls_fingerprint` YAML fields are still decoded but are not consumed by
-the current account/profile resolution path; they do not enable accounts or
-populate stored templates.
+Account templates are managed in the administrator UI or through the
+`/api/v1/admin/tls-fingerprint-profiles` CRUD API, then bound to the account
+through `extra.tls_fingerprint_profile_id`. The historical
+`gateway.tls_fingerprint` YAML block has been removed: it is no longer decoded
+and cannot enable accounts or populate stored templates. See
+[TLS fingerprint compatibility](TLS_FINGERPRINT.md) for the transport contract
+and the official-client baselines.
 
 Example template body for `POST /api/v1/admin/tls-fingerprint-profiles`:
 

@@ -291,7 +291,11 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		service.RedactStepFunUsageExtra(a, extra)
 	}
 	var ollamaCloudUsage *service.OllamaCloudUsageState
-	if state := service.OllamaCloudUsageStateFromAccount(a); state.Eligible {
+	// platform=ollama_cloud 一律下发 state：不合格账号（反代 base_url、oauth
+	// 类型）也要把 EligibleReason 送到前端用量格做可解释提示。legacy 宿主
+	// 平台（openai/anthropic/国产）无法与普通同平台账号区分，维持仅在
+	// eligible 时下发，避免给正常 CN/OpenAI 账号挂上无意义的 ineligible 状态。
+	if state := service.OllamaCloudUsageStateFromAccount(a); state.Eligible || a.Platform == service.PlatformOllamaCloud {
 		ollamaCloudUsage = state
 	}
 	var openCodeGoUsage *service.OpenCodeGoUsageState
@@ -363,9 +367,11 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		if mode := a.GetUserMsgQueueMode(); mode != "" {
 			out.UserMsgQueueMode = &mode
 		}
-		// TLS指纹伪装开关
-		if a.IsTLSFingerprintEnabled() {
-			enabled := true
+		// TLS 指纹兼容开关
+		// 始终输出解析后的结果（而不是只在开启时输出），前端才能区分
+		// 「平台默认开启」与「显式关闭」两种状态。
+		if a.IsTLSFingerprintEligible() {
+			enabled := a.IsTLSFingerprintEnabled()
 			out.EnableTLSFingerprint = &enabled
 		}
 		// TLS指纹模板ID
@@ -676,12 +682,35 @@ func ProxyAccountSummaryFromService(a *service.ProxyAccountSummary) *ProxyAccoun
 	}
 }
 
+// RedeemCodeFromService converts a service RedeemCode to DTO for user-facing endpoints.
 func RedeemCodeFromService(rc *service.RedeemCode) *RedeemCode {
 	if rc == nil {
 		return nil
 	}
 	out := redeemCodeFromServiceBase(rc)
 	return &out
+}
+
+// GroupBalanceSummariesFromService 转换分组余额汇总，并按请求首选语言本地化分组显示名。
+func GroupBalanceSummariesFromService(summaries []service.GroupBalanceSummary, acceptLanguage string) []GroupBalanceSummary {
+	out := make([]GroupBalanceSummary, 0, len(summaries))
+	for i := range summaries {
+		summary := summaries[i]
+		item := GroupBalanceSummary{
+			GroupID:          summary.GroupID,
+			GroupName:        summary.GroupI18n.LocalizeName(acceptLanguage, summary.GroupName),
+			AvailableBalance: summary.AvailableBalance,
+			Batches:          make([]GroupBalanceBatch, 0, len(summary.Batches)),
+		}
+		for _, batch := range summary.Batches {
+			item.Batches = append(item.Batches, GroupBalanceBatch{
+				AvailableBalance: batch.AvailableBalance,
+				ExpiresAt:        batch.ExpiresAt,
+			})
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // RedeemCodeFromServiceAdmin converts a service RedeemCode to DTO for admin users.
@@ -691,34 +720,38 @@ func RedeemCodeFromServiceAdmin(rc *service.RedeemCode) *AdminRedeemCode {
 		return nil
 	}
 	return &AdminRedeemCode{
-		RedeemCode:    redeemCodeFromServiceBase(rc),
-		Notes:         rc.Notes,
-		GenerateOrder: rc.GenerateOrder,
-		OrderCurrency: rc.OrderCurrency,
-		OrderAmount:   rc.OrderAmount,
-		OrderPlanID:   rc.OrderPlanID,
-		OrderPlanName: rc.OrderPlanName,
-		MaxUses:       rc.MaxUses,
-		UsedCount:     rc.UsedCount,
+		RedeemCode:           redeemCodeFromServiceBase(rc),
+		Notes:                rc.Notes,
+		AffiliatePrincipal:   rc.AffiliatePrincipal,
+		AffiliateCurrency:    rc.AffiliateCurrency,
+		AffiliateConfirmedBy: rc.AffiliateConfirmedBy,
+		GenerateOrder:        rc.GenerateOrder,
+		OrderCurrency:        rc.OrderCurrency,
+		OrderAmount:          rc.OrderAmount,
+		OrderPlanID:          rc.OrderPlanID,
+		OrderPlanName:        rc.OrderPlanName,
+		MaxUses:              rc.MaxUses,
+		UsedCount:            rc.UsedCount,
 	}
 }
 
 func redeemCodeFromServiceBase(rc *service.RedeemCode) RedeemCode {
 	out := RedeemCode{
-		CashbackAmount: rc.CashbackAmount,
-		ID:             rc.ID,
-		Code:           rc.Code,
-		Type:           rc.Type,
-		Value:          rc.Value,
-		Status:         rc.Status,
-		UsedBy:         rc.UsedBy,
-		UsedAt:         rc.UsedAt,
-		CreatedAt:      rc.CreatedAt,
-		ExpiresAt:      rc.ExpiresAt,
-		GroupID:        rc.GroupID,
-		ValidityDays:   rc.ValidityDays,
-		User:           UserFromServiceShallow(rc.User),
-		Group:          GroupFromServiceShallow(rc.Group),
+		CashbackAmount:   rc.CashbackAmount,
+		ID:               rc.ID,
+		Code:             rc.Code,
+		Type:             rc.Type,
+		Value:            rc.Value,
+		Status:           rc.Status,
+		UsedBy:           rc.UsedBy,
+		UsedAt:           rc.UsedAt,
+		CreatedAt:        rc.CreatedAt,
+		ExpiresAt:        rc.ExpiresAt,
+		GroupID:          rc.GroupID,
+		ValidityDays:     rc.ValidityDays,
+		BalanceExpiresAt: rc.BalanceExpiresAt,
+		User:             UserFromServiceShallow(rc.User),
+		Group:            GroupFromServiceShallow(rc.Group),
 	}
 	if rc.IsExpired() {
 		out.Status = service.StatusExpired
@@ -770,7 +803,9 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		Model:                     requestedModel,
 		ReasoningEffort:           userFacingReasoningEffort(l),
 		RequestFastEnabled:        requestFastEnabled(l.RequestedServiceTier),
+		ServiceTier:               l.ServiceTier,
 		BillingServiceTier:        billingServiceTierForDisplay(l.ServiceTier),
+		EffectivePlatform:         usageLogEffectivePlatform(l),
 		InboundEndpoint:           l.InboundEndpoint,
 		InboundDomain:             l.InboundDomain,
 		GroupID:                   l.GroupID,
@@ -831,6 +866,25 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		Group:                     GroupFromServiceShallow(l.Group),
 		Subscription:              UserSubscriptionFromService(l.Subscription),
 	}
+}
+
+func usageLogEffectivePlatform(l *service.UsageLog) *string {
+	if l == nil {
+		return nil
+	}
+	platform := ""
+	if l.Group != nil {
+		platform = strings.TrimSpace(l.Group.Platform)
+	}
+	if platform == "" || platform == service.PlatformComposite {
+		if l.Account != nil {
+			platform = strings.TrimSpace(l.Account.Platform)
+		}
+	}
+	if platform == "" || platform == service.PlatformComposite {
+		return nil
+	}
+	return &platform
 }
 
 // requestFastEnabled deliberately ignores response and billable tiers. An empty
@@ -952,7 +1006,6 @@ func UsageLogFromServiceAdmin(l *service.UsageLog) *AdminUsageLog {
 		OutboundTransport:       l.Outbound.TransportName(),
 		OutboundMetadata:        outbound,
 		UsageLog:                usageLog,
-		ServiceTier:             l.ServiceTier,
 		RequestedServiceTier:    l.RequestedServiceTier,
 		ResponseServiceTier:     l.ResponseServiceTier,
 		ServiceHost:             l.ServiceHost,

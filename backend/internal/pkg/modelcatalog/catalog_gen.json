@@ -1,6 +1,6 @@
 {
  "source": "https://models.dev/api.json",
- "fetched_at": "2026-12-12T02:52:37+00:00",
+ "fetched_at": "2026-12-16T04:02:57+00:00",
  "vendor_aliases": {
   "zai": [
    "zhipuai"
@@ -208,138 +208,6 @@
       "input": 0.15,
       "output": 0.6,
       "cache_read": 0.075
-     }
-    },
-    {
-     "id": "gpt-5",
-     "name": "GPT-5",
-     "description": "初代 GPT-5 主力模型，适合推理、编程、写作和工具调用",
-     "family": "gpt",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-09-30",
-     "release_date": "2025-08-07",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
-     },
-     "status": "deprecated",
-     "canonical_model_id": "openai/gpt-5",
-     "cost": {
-      "input": 1.25,
-      "output": 10,
-      "cache_read": 0.125
-     }
-    },
-    {
-     "id": "gpt-5-mini",
-     "name": "GPT-5 Mini",
-     "description": "小型 GPT-5，适合响应快的智能体、编程辅助和日常自动化",
-     "family": "gpt-mini",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-05-31",
-     "release_date": "2025-08-07",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 0.25,
-      "output": 2,
-      "cache_read": 0.025
-     }
-    },
-    {
-     "id": "gpt-5-nano",
-     "name": "GPT-5 Nano",
-     "description": "微型 GPT-5，适合分流、信息提取、分类和批量任务",
-     "family": "gpt-nano",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-05-31",
-     "release_date": "2025-08-07",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 0.05,
-      "output": 0.4,
-      "cache_read": 0.005
-     }
-    },
-    {
-     "id": "gpt-5-pro",
-     "name": "GPT-5 Pro",
-     "description": "更高精度的 GPT-5 版本，适合困难分析、代码评审和规划",
-     "family": "gpt-pro",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-09-30",
-     "release_date": "2025-10-06",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 272000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 15,
-      "output": 120
      }
     },
     {
@@ -1003,6 +871,50 @@
      }
     },
     {
+     "id": "gpt-6-luna-healthcare",
+     "name": "GPT-6 Luna Healthcare",
+     "description": "GPT-6 Luna 搭配面向临床问题的专用工具，联网搜索使用医学资料专属索引。",
+     "family": "gpt-luna",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "knowledge": "2026-05-18",
+     "release_date": "2026-12-11",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+     },
+     "canonical_model_id": "openai/gpt-6-luna-healthcare",
+     "cost": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "cache_write": 0.125,
+      "tiers": [
+       {
+        "input": 0.2,
+        "output": 0.75,
+        "cache_read": 0.02,
+        "cache_write": 0.25,
+        "context_over": 272000
+       }
+      ]
+     }
+    },
+    {
      "id": "gpt-6-sol",
      "name": "GPT-6 Sol",
      "description": "OpenAI 模型，适合复杂编程和智能体任务",
@@ -1160,6 +1072,50 @@
       "output": 128000
      },
      "canonical_model_id": "openai/gpt-6.1-terra",
+     "cost": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.05,
+      "cache_write": 1.25,
+      "tiers": [
+       {
+        "input": 2,
+        "output": 7.5,
+        "cache_read": 0.1,
+        "cache_write": 2.5,
+        "context_over": 272000
+       }
+      ]
+     }
+    },
+    {
+     "id": "gpt-6.1-terra-healthcare",
+     "name": "GPT-6.1 Terra Healthcare",
+     "description": "GPT-6.1 Terra 搭配面向临床问题的专用工具，联网搜索使用医学资料专属索引。",
+     "family": "gpt-terra",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "knowledge": "2026-06-01",
+     "release_date": "2026-12-11",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+     },
+     "canonical_model_id": "openai/gpt-6.1-terra-healthcare",
      "cost": {
       "input": 1,
       "output": 5,
@@ -1398,6 +1354,51 @@
      }
     },
     {
+     "id": "gpt-6.3-astra-healthcare",
+     "name": "GPT-6.3 Astra Healthcare",
+     "description": "GPT-6.3 Astra 搭配面向临床问题的专用工具，联网搜索使用医学资料专属索引。",
+     "family": "gpt-astra",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "knowledge": "2026-05-18",
+     "release_date": "2026-12-11",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+     },
+     "canonical_model_id": "openai/gpt-6.3-astra-healthcare",
+     "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "context_over": 272000
+       }
+      ]
+     }
+    },
+    {
      "id": "gpt-daybreak-blue-latest",
      "name": "Daybreak Blue",
      "description": "旗舰通用模型的别名，带安全防护，用于防御性网络安全工作",
@@ -1507,70 +1508,6 @@
       "input": 5,
       "output": 30,
       "cache_read": 1.25
-     }
-    },
-    {
-     "id": "o3",
-     "name": "o3",
-     "description": "深思型 o 系列推理模型，适合高难度数学、编程和多步分析",
-     "family": "o",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-06",
-     "release_date": "2025-04-16",
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 200000,
-      "output": 100000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 2,
-      "output": 8,
-      "cache_read": 0.5
-     }
-    },
-    {
-     "id": "o3-pro",
-     "name": "o3-pro",
-     "description": "高投入版 o3，适合高难度技术推理和严谨作答",
-     "family": "o-pro",
-     "reasoning": true,
-     "tool_call": true,
-     "structured_output": true,
-     "attachment": true,
-     "open_weights": false,
-     "knowledge": "2024-06",
-     "release_date": "2025-06-10",
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "limit": {
-      "context": 200000,
-      "output": 100000
-     },
-     "status": "deprecated",
-     "cost": {
-      "input": 20,
-      "output": 80
      }
     },
     {
@@ -2244,6 +2181,7 @@
       "context": 1048576,
       "output": 65536
      },
+     "status": "beta",
      "canonical_model_id": "google/deep-research-max-preview-04-2026",
      "cost": {
       "input": 2,
@@ -2287,6 +2225,7 @@
       "context": 1048576,
       "output": 65536
      },
+     "status": "beta",
      "canonical_model_id": "google/deep-research-preview-04-2026",
      "cost": {
       "input": 2,
@@ -2527,6 +2466,7 @@
       "context": 1048576,
       "output": 65536
      },
+     "status": "beta",
      "cost": {
       "input": 0.5,
       "output": 3,
@@ -2695,6 +2635,7 @@
       "context": 131072,
       "output": 65536
      },
+     "status": "beta",
      "canonical_model_id": "google/gemini-3.1-flash-live-preview",
      "cost": {
       "input": 0.75,
@@ -2759,6 +2700,7 @@
       "context": 1048576,
       "output": 65536
      },
+     "status": "beta",
      "cost": {
       "input": 2,
       "output": 12,
@@ -2801,6 +2743,7 @@
       "context": 1048576,
       "output": 65536
      },
+     "status": "beta",
      "cost": {
       "input": 2,
       "output": 12,
@@ -2909,6 +2852,7 @@
       "context": 16384,
       "output": 16384
      },
+     "status": "beta",
      "canonical_model_id": "google/gemini-3.5-live-translate-preview",
      "cost": {
       "input": 3.5,
@@ -3416,6 +3360,7 @@
       "context": 131072,
       "output": 65536
      },
+     "status": "beta",
      "canonical_model_id": "google/lyria-3-clip-preview"
     },
     {
@@ -3443,6 +3388,7 @@
       "context": 131072,
       "output": 65536
      },
+     "status": "beta",
      "canonical_model_id": "google/lyria-3-pro-preview"
     }
    ]
@@ -3839,8 +3785,8 @@
    "models": [
     {
      "id": "deepseek-flash",
-     "name": "DeepSeek V4.1 Flash 1017",
-     "description": "DeepSeek V4.1 Flash 的 10 月 17 日更新，推理、编程、智能体任务和视觉理解都有提升",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
      "family": "deepseek-flash",
      "reasoning": true,
      "tool_call": true,
@@ -3848,7 +3794,7 @@
      "attachment": true,
      "open_weights": true,
      "knowledge": "2025-05",
-     "release_date": "2026-10-17",
+     "release_date": "2026-12-14",
      "modalities": {
       "input": [
        "text",
@@ -3862,7 +3808,7 @@
       "context": 1048576,
       "output": 393216
      },
-     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
      "cost": {
       "input": 0.15,
       "output": 0.6,
@@ -3872,7 +3818,7 @@
     {
      "id": "deepseek-v4-flash",
      "name": "DeepSeek V4 Flash",
-     "description": "DeepSeek V4.1 Flash 的 10 月 17 日更新，推理、编程、智能体任务和视觉理解都有提升",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
      "family": "deepseek-flash",
      "reasoning": true,
      "tool_call": true,
@@ -3880,7 +3826,7 @@
      "attachment": true,
      "open_weights": true,
      "knowledge": "2025-05",
-     "release_date": "2026-10-17",
+     "release_date": "2026-12-14",
      "modalities": {
       "input": [
        "text",
@@ -3895,7 +3841,7 @@
       "output": 393216
      },
      "status": "deprecated",
-     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
      "cost": {
       "input": 0.15,
       "output": 0.6,
@@ -3905,7 +3851,7 @@
     {
      "id": "deepseek-v4-flash-vision-exp",
      "name": "DeepSeek V4 Flash Vision Exp",
-     "description": "DeepSeek V4.1 Flash 的 10 月 17 日更新，推理、编程、智能体任务和视觉理解都有提升",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
      "family": "deepseek-flash",
      "reasoning": true,
      "tool_call": true,
@@ -3913,7 +3859,7 @@
      "attachment": true,
      "open_weights": true,
      "knowledge": "2025-05",
-     "release_date": "2026-10-17",
+     "release_date": "2026-12-14",
      "modalities": {
       "input": [
        "text",
@@ -3928,7 +3874,7 @@
       "output": 393216
      },
      "status": "deprecated",
-     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
      "cost": {
       "input": 0.15,
       "output": 0.6,
@@ -5528,6 +5474,37 @@
    "name": "MiniMax (minimax.io)",
    "models": [
     {
+     "id": "DeepSeek-Flash",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
+     "family": "deepseek-flash",
+     "reasoning": true,
+     "tool_call": true,
+     "attachment": true,
+     "open_weights": true,
+     "knowledge": "2025-05",
+     "release_date": "2026-12-14",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 393216
+     },
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+     "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.003
+     }
+    },
+    {
      "id": "MiniMax-M2",
      "name": "MiniMax-M2",
      "description": "高效的开源 MiniMax 模型，为编程智能体和重度工具调用而做",
@@ -5790,7 +5767,8 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video"
       ],
       "output": [
        "text"
@@ -5805,6 +5783,38 @@
       "input": 0.8,
       "output": 3.1,
       "cache_read": 0.05
+     }
+    },
+    {
+     "id": "MiniMax-M4-Highspeed",
+     "name": "MiniMax-M4-Highspeed",
+     "description": "MiniMax-M4 高速版，保持相同的模型能力，输出速度约为原版的 2 至 3 倍。",
+     "family": "minimax-m",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": false,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-12-14",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 262144
+     },
+     "canonical_model_id": "minimax/MiniMax-M4-Highspeed",
+     "cost": {
+      "input": 1.6,
+      "output": 6.2,
+      "cache_read": 0.1
      }
     }
    ]
@@ -5905,6 +5915,38 @@
      }
     },
     {
+     "id": "deepseek-v4.1-flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
+     "family": "deepseek-flash",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": true,
+     "knowledge": "2025-05",
+     "release_date": "2026-12-14",
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 393216
+     },
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006
+     }
+    },
+    {
      "id": "glm-5.2",
      "name": "GLM-5.2",
      "description": "开源 GLM 旗舰模型，适合长程编程智能体和百万 token 上下文任务",
@@ -5933,6 +5975,37 @@
       "output": 4.4,
       "cache_read": 0.28,
       "cache_write": 0
+     }
+    },
+    {
+     "id": "glm-5.2-fast-preview",
+     "name": "GLM-5.2 Fast Preview",
+     "description": "开源 GLM 旗舰模型，适合长程编程智能体和百万 token 上下文任务",
+     "family": "glm",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": false,
+     "open_weights": true,
+     "release_date": "2026-06-16",
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1000000,
+      "output": 131072
+     },
+     "status": "beta",
+     "canonical_model_id": "zhipuai/glm-5.2",
+     "cost": {
+      "input": 2.8,
+      "output": 8.8,
+      "cache_read": 0.56
      }
     },
     {
@@ -6498,7 +6571,7 @@
     {
      "id": "qwen-plus-character-ja",
      "name": "Qwen Plus Character (Japanese)",
-     "description": "Qwen 指令模型，适合多语言对话、推理和工具调用",
+     "description": "面向日语角色对话的千问模型，擅长遵循角色设定、推进话题和共情倾听。",
      "family": "qwen-plus",
      "reasoning": false,
      "tool_call": false,
@@ -7446,6 +7519,76 @@
    "name": "Volcengine Ark",
    "models": [
     {
+     "id": "deepseek-v4-1-flash-1214-261214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
+     "family": "deepseek-flash",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": true,
+     "knowledge": "2025-05",
+     "release_date": "2026-12-14",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
+     },
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+     "cost": {
+      "input": 0.14922,
+      "output": 0.59686,
+      "cache_read": 0.00298
+     }
+    },
+    {
+     "id": "deepseek-v4-1-flash-1214-economy-261214",
+     "name": "DeepSeek V4.1 Flash 1214 Economy",
+     "description": "12 月 14 日更新的 DeepSeek V4.1 Flash，增强了长程智能体任务、电脑操作和项目构建能力。",
+     "family": "deepseek-flash",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": true,
+     "knowledge": "2025-05",
+     "release_date": "2026-12-14",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "input": 1048576,
+      "output": 393216
+     },
+     "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+     "cost": {
+      "input": 0.11937,
+      "output": 0.47749,
+      "cache_read": 0.00239
+     }
+    },
+    {
      "id": "deepseek-v4-1-flash-260910",
      "name": "DeepSeek V4.1 Flash",
      "description": "DeepSeek V4.1 Flash 模型，适合推理和智能体编程",
@@ -7897,6 +8040,40 @@
      }
     },
     {
+     "id": "doubao-seed-2-2-turbo-261215",
+     "name": "Seed 2.2 Turbo",
+     "description": "字节跳动新一代 Seed 模型，支持理解文本、图像、视频和音频，适用于智能体、办公和知识工作。",
+     "family": "seed-turbo",
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true,
+     "attachment": true,
+     "open_weights": false,
+     "release_date": "2026-12-15",
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "audio",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 1048576,
+      "output": 262144
+     },
+     "canonical_model_id": "bytedance-seed/seed-2.2-turbo",
+     "cost": {
+      "input": 0.44765,
+      "output": 2.23823,
+      "cache_read": 0.02238
+     }
+    },
+    {
      "id": "doubao-seed-character-260628",
      "name": "Seed Character",
      "description": "字节跳动 Seed 角色对话模型，针对角色扮演和稳定的对话风格优化",
@@ -7953,6 +8130,7 @@
       "input": [
        "text",
        "image",
+       "audio",
        "video",
        "pdf"
       ],
@@ -7967,9 +8145,9 @@
      },
      "canonical_model_id": "bytedance-seed/seed-evolving",
      "cost": {
-      "input": 0.8906,
-      "output": 4.45301,
-      "cache_read": 0.17812
+      "input": 0.44765,
+      "output": 2.23823,
+      "cache_read": 0.02238
      }
     },
     {
@@ -8239,15 +8417,14 @@
     {
      "id": "magistral-medium-latest",
      "name": "Magistral Medium (latest)",
-     "description": "Mistral 推理模型，适合过程透明的分析、数学和复杂决策",
+     "description": "均衡型 Mistral 模型，适合企业助手、多语言工作和工具调用",
      "family": "magistral-medium",
      "reasoning": true,
      "tool_call": true,
      "structured_output": true,
      "attachment": true,
      "open_weights": true,
-     "knowledge": "2025-06",
-     "release_date": "2025-03-17",
+     "release_date": "2026-04-28",
      "modalities": {
       "input": [
        "text",
@@ -8791,7 +8968,8 @@
      },
      "cost": {
       "input": 0.1,
-      "output": 0.3
+      "output": 0.3,
+      "cache_read": 0.01
      }
     },
     {
@@ -8821,7 +8999,8 @@
      },
      "cost": {
       "input": 0.1,
-      "output": 0.3
+      "output": 0.3,
+      "cache_read": 0.01
      }
     },
     {
@@ -9094,6 +9273,7 @@
       "context": 1048576,
       "output": 131072
      },
+     "status": "deprecated",
      "canonical_model_id": "meta/muse-spark-1.2",
      "cost": {
       "input": 0.1,
@@ -9162,6 +9342,7 @@
       "context": 1048576,
       "output": 131072
      },
+     "status": "deprecated",
      "canonical_model_id": "meta/muse-spark-1.3",
      "cost": {
       "input": 0.1,

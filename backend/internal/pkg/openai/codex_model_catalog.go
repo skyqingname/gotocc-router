@@ -13,8 +13,9 @@ import (
 // levels, service tiers, priorities and model messages all come from here, and
 // Plus-specific policy is layered on top instead of being written back into it.
 //
-// Source: openai/codex rust-v0.172.0 codex-rs/models-manager/models.json
-// (last catalog change 176cbbe92c, "Add GPT-6.2 Sol and Astra to model catalogs").
+// Source: openai/codex rust-v0.177.3 codex-rs/models-manager/models.json
+// (byte-identical to the rust-v0.177.3 catalog; the release label advances with
+// every identity/CLI upgrade even when the catalog content is unchanged).
 //
 //go:embed codex_models_catalog.json
 var codexModelCatalogJSON []byte
@@ -23,10 +24,10 @@ const (
 	// CodexModelCatalogRelease is the reviewed Codex release that produced the
 	// embedded catalog. Every identity/CLI upgrade must refresh it or document why
 	// the catalog is unchanged.
-	CodexModelCatalogRelease = "rust-v0.172.0"
+	CodexModelCatalogRelease = "rust-v0.177.3"
 	// CodexModelCatalogSHA256 pins the embedded bytes so an accidental edit of the
 	// official file fails the catalog regression test.
-	CodexModelCatalogSHA256 = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068"
+	CodexModelCatalogSHA256 = "46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb"
 )
 
 var (
@@ -85,7 +86,10 @@ func CodexModelCatalogMetadata(model string) ([]byte, bool) {
 		case IsGPT61TerraModelSpelling(slug):
 			raw = catalog["gpt-6.1-terra"]
 		default:
-			base := GPT62ModelID(slug)
+			base := GPT63ModelID(slug)
+			if base == "" {
+				base = GPT62ModelID(slug)
+			}
 			if base == "" {
 				base = GPT6SolOrLunaBaseModel(slug)
 			}

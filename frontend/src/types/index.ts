@@ -163,6 +163,7 @@ export interface AffiliateInvitee {
   username: string
   created_at?: string
   total_rebate: number
+  successful?: boolean
 }
 
 /** LC-024 agent enrollment state. An empty status means the user never applied. */
@@ -180,6 +181,8 @@ export interface UserAffiliateDetail {
   aff_code: string
   inviter_id?: number | null
   aff_count: number
+  successful_invitee_count?: number
+  order_required?: boolean
   aff_quota: number
   aff_frozen_quota: number
   aff_history_quota: number
@@ -759,7 +762,7 @@ export type CompositeRouteEndpoint =
   | 'images'
   | 'gemini'
 
-export type CompositeRouteSource = 'route' | 'detector' | string
+export type CompositeRouteSource = 'route' | 'account_model' | 'account_pool' | 'detector' | string
 
 export interface CompositeModelRoute {
   id: number
@@ -799,6 +802,7 @@ export interface CompositeRouteDecision {
   public_model: string
   target_platform: Exclude<GroupPlatform, 'composite'> | ''
   upstream_model: string
+  candidate_platforms?: Array<Exclude<GroupPlatform, 'composite'>>
   endpoint: CompositeRouteEndpoint
   route?: CompositeModelRoute
   reason?: string
@@ -1038,7 +1042,7 @@ export interface UpdateGroupRequest {
 // ==================== Account & Proxy Types ====================
 
 /** 前端内置专属界面（图标、配色、表单等）的平台。 */
-export type KnownAccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'stepfun' | 'opencode_go' | 'video' | 'typesafe' | 'command_code' | 'cline'
+export type KnownAccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'stepfun' | 'opencode_go' | 'video' | 'typesafe' | 'command_code' | 'cline' | 'ollama_cloud'
 /**
  * 账号平台：内置平台，或后端平台清单中新登记的平台（任意字符串）。
  * `string & {}` 保留内置平台的字面量补全。
@@ -1218,6 +1222,12 @@ export interface OllamaCloudUsageSnapshot {
 export interface OllamaCloudUsageState {
   account_id: number
   eligible: boolean
+  /** eligible=false 的原因码（后端 EligibleReason，"" 缺省表示合格）。 */
+  eligible_reason?: 'platform_not_eligible' | 'wrong_account_type' | 'unsupported_base_url'
+  /** 双额度模式：legacy=5h/7d 滚动窗口，credits=月度美元信用池；非 ollama_cloud 平台缺省。 */
+  mode?: 'ollama_legacy' | 'ollama_credits'
+  /** credits 模式的月度信用池（USD，credentials.monthly_credit_usd）；未录入时缺省。 */
+  monthly_credit_usd?: number
   configured: boolean
   auto_refresh_enabled: boolean
   encryption_key_configured: boolean
@@ -1289,6 +1299,8 @@ export interface Account {
       credits?: { expires_at?: string }[]
     }
     auto_reset_credit_enabled?: boolean
+    auto_reset_credit_5h_disabled?: boolean
+    auto_reset_credit_7d_disabled?: boolean
     auto_reset_credit_5h_threshold?: number
     auto_reset_credit_7d_threshold?: number
     codex_auto_reset_credit_state?: {
@@ -1353,11 +1365,11 @@ export interface Account {
   rpm_sticky_buffer?: number | null
   user_msg_queue_mode?: string | null  // "serialize" | "throttle" | null
 
-  // TLS指纹伪装（仅 Anthropic OAuth/SetupToken 账号有效）
+  // TLS 指纹兼容（Anthropic OAuth/SetupToken 账号；OpenAI 账号按官方客户端基线解析）
   enable_tls_fingerprint?: boolean | null
   tls_fingerprint_profile_id?: number | null
 
-  // 会话ID伪装（仅 Anthropic OAuth/SetupToken 账号有效）
+  // 会话 ID 对齐（仅 Anthropic OAuth/SetupToken 账号有效）
   // 启用后将在15分钟内固定 metadata.user_id 中的 session ID
   session_id_masking_enabled?: boolean | null
 
@@ -1547,9 +1559,9 @@ export interface AccountUsageInfo {
   // 状态标记（后端自动推导）
   needs_verify?: boolean    // 需要人工验证（forbidden_type=validation）
   is_banned?: boolean       // 账号被封（forbidden_type=violation）
-  needs_reauth?: boolean    // token 失效需重新授权（401）
+  needs_reauth?: boolean    // 已确认需要重新授权
 
-  // 机器可读错误码：forbidden / unauthenticated / rate_limited / network_error
+  // 机器可读错误码：forbidden / unauthenticated / access_token_expired / rate_limited / network_error
   error_code?: string
 
   error?: string            // usage 获取失败时的错误信息
@@ -1812,7 +1824,7 @@ export interface CodexSessionImportResult {
 
 // ==================== Usage & Redeem Types ====================
 
-export type RedeemCodeType = 'balance' | 'concurrency' | 'subscription' | 'invitation'
+export type RedeemCodeType = 'balance' | 'concurrency' | 'subscription' | 'invitation' | 'group_balance'
 export type UsageRequestType = 'unknown' | 'sync' | 'stream' | 'ws_v2' | 'cyber' | 'live'
 export type ImageSizeSource = 'output' | 'input' | 'default' | 'legacy'
 export type ImageSizeBreakdown = Record<string, number>
@@ -1829,6 +1841,10 @@ export interface UsageLog {
   reasoning_effort?: string | null
   /** Final recorded request Fast state; absent/unknown is not disabled. */
   request_fast_enabled?: boolean | null
+  /** Concrete platform selected for this record; Composite resolves to the account. */
+  effective_platform?: string | null
+  /** Recorded billable tier rendered with the upstream-compatible formatter. */
+  service_tier?: string | null
   /** Normalized tier used to price this record; absent/unknown is not standard. */
   billing_service_tier?: 'fast' | 'standard' | 'flex' | 'ultrafast' | null
   inbound_endpoint?: string | null
@@ -1926,7 +1942,6 @@ export interface UsageOutboundMetadata {
 export interface AdminUsageLog extends UsageLog {
   outbound_transport?: 'unknown' | UsageOutboundMetadata['transport']
   outbound_metadata?: UsageOutboundMetadata | null
-  service_tier?: string | null
   requested_service_tier?: string | null
   response_service_tier?: string | null
   service_host?: string | null
@@ -1984,6 +1999,9 @@ export interface RedeemCode {
   order_amount?: number
   order_plan_id?: number
   order_plan_name?: string
+  affiliate_principal?: number
+  affiliate_currency?: string
+  affiliate_confirmed_by?: number
   id: number
   code: string
   type: RedeemCodeType | 'balance_cashback'
@@ -1995,8 +2013,11 @@ export interface RedeemCode {
   expires_at?: string | null
   updated_at?: string
   notes?: string
-  group_id?: number | null // 订阅类型专用
-  validity_days?: number // 订阅类型专用
+  group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
+  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  validity_days?: number
+  // group_balance 发放批次的余额到期时间；永久批次为空。与 expires_at（码截止时间）语义独立。
+  balance_expires_at?: string | null
   max_uses?: number // 管理员接口：1 单次，0 不限，其他为多人共享码
   used_count?: number
   user?: User
@@ -2015,11 +2036,14 @@ export interface GenerateRedeemCodesRequest {
   generate_order?: boolean
   order_currency?: string
   order_plan_id?: number | null
+  affiliate_principal?: number
+  affiliate_currency?: string
   count: number
   type: RedeemCodeType
   value: number
-  group_id?: number | null // 订阅类型专用
-  validity_days?: number // 订阅类型专用
+  group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
+  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  validity_days?: number
   expires_at?: string | null
   expires_in_days?: number
   max_uses: number

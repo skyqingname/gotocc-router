@@ -51,23 +51,33 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	if err := checkAnthropicMessagesCredential(account); err != nil {
 		return nil, nil, err
 	}
+	if err := s.enforceOllamaCloudRequestPricingPreflight(ctx, c, account, body, modelID); err != nil {
+		return nil, nil, err
+	}
 	body = stripDeferredToolCacheControl(body)
 	if account.Platform == PlatformAnthropic && account.Type == AccountTypeServiceAccount {
 		req, err := s.buildUpstreamRequestAnthropicVertex(ctx, c, account, body, token, modelID, reqStream)
 		return req, body, err
 	}
 
-	// 确定目标URL
+	// 确定目标URL。Anthropic 上游 base 协议化（仅 APIKey 账号有自定义 base 语义）：
+	// CN/多协议账号（api_protocol=anthropic/adaptive）用 GetAnthropicProtocolBaseURL
+	// 拼 {base}/v1/messages，不带 ?beta=true（第三方端点不接受该参数，与 OpenAI 族
+	// nativeAnthropicTargetURL 对齐）；classic anthropic 账号保持
+	// GetBaseURL()+"/v1/messages?beta=true" 现状。认证 / max_tokens clamp 与本次
+	// 实际选用的 base 同源（getAnthropicGatewayBaseURL）。
 	targetURL := claudeAPIURL
 	baseURL := ""
 	if account.Type == AccountTypeAPIKey {
 		baseURL = getAnthropicGatewayBaseURL(account)
-		if baseURL != "" {
-			validatedURL, err := s.validateUpstreamBaseURL(baseURL)
-			if err != nil {
-				return nil, nil, err
-			}
-			targetURL = buildAnthropicMessagesURL(validatedURL)
+		protocolTargetURL, err := s.anthropicUpstreamTargetURL(account, "/v1/messages")
+		if err != nil {
+			return nil, nil, err
+		}
+		if protocolTargetURL != "" {
+			targetURL = protocolTargetURL
+		} else if account.Platform != PlatformAnthropic {
+			return nil, nil, fmt.Errorf("account %d (%s) has no anthropic base url and cannot default to api.anthropic.com", account.ID, account.Platform)
 		}
 	} else if account.IsCustomBaseURLEnabled() {
 		customURL := account.GetCustomBaseURL()
@@ -117,22 +127,20 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		}
 	}
 
-	// Mimicry may override the cached User-Agent later, even without a fingerprint.
+	// The billing block follows the credential owner's outbound identity snapshot.
 	if billingUA := accountOutboundUserAgent(ctx, account); billingUA != "" {
-		body = syncBillingHeaderVersion(body, billingUA)
+		body = syncClaudeBillingIdentity(body, billingUA)
 	}
 
-	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
+	// === 在清理请求体之前计算最终 anthropic-beta header ===
 	//
 	// 顺序约束：
 	//   1) 算 finalBeta（纯函数，不依赖 req.Header；mimicry 路径仅保留明确支持的
 	//      客户端兼容性 beta，其余使用固定列表）
 	//   2) 按 finalBeta 做能力维度 body sanitize（如 context-management beta 缺失 →
 	//      strip body.context_management，与 Bedrock 路径对称）
-	//   3) CCH 签名（必须使用 strip 后的 body，否则 hash 与最终 body 不一致 →
-	//      被 Anthropic 判 third-party）
-	//   4) NewRequest（body 至此最终敲定）
-	//   5) 透传白名单 / fingerprint / mimic header / 写入 finalBeta
+	//   3) NewRequest（body 至此最终敲定）
+	//   4) 透传白名单 / fingerprint / mimic header / 写入 finalBeta
 	policyFilterSet := s.getBetaPolicyFilterSet(ctx, c, account, modelID)
 	effectiveDropSet := mergeDropSets(policyFilterSet)
 	finalBetaHeader, finalBetaShouldSet := s.computeFinalAnthropicBeta(
@@ -253,6 +261,12 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	if s.debugClaudeMimicEnabled() {
 		logClaudeMimicDebug(req, body, account, tokenType, mimicClaudeCode)
 	}
+
+	// 发送前记录本次实际出站端点与最终映射模型：Do 之后即使 404/500 等失败
+	// 没有 ForwardResult，错误日志也能报告真实上游路径（含错误拼接，如
+	// /v1/v1/messages），而不是按入站路径推导的值。仅记录 URL path，不含
+	// query（?beta=true）/userinfo/凭证。
+	SetOpsUpstreamRequestTarget(c, req, modelID)
 
 	return req, body, nil
 }
@@ -393,6 +407,9 @@ func (s *GatewayService) buildUpstreamRequestAnthropicVertex(
 		"model":      modelID,
 		"stream":     strconv.FormatBool(reqStream),
 	})
+
+	// 与直连路径一致：发送前记录实际出站端点与最终模型，失败也保留。
+	SetOpsUpstreamRequestTarget(c, req, modelID)
 
 	return req, nil
 }
@@ -573,9 +590,7 @@ func mergeAnthropicBetaDropping(required []string, incoming string, drop map[str
 //
 // 设计动机：将原本在 buildUpstreamRequest 内联在一起、依赖 req.Header 的
 // anthropic-beta 计算逻辑抽成纯函数。这样调用方可以在 NewRequest 之前
-// 就提前拿到最终 beta header，进而能按它对 body 做能力维度 sanitize 后再做
-// CCH 签名——一举修复了以下之前由顺序依赖导致的能力维度 sanitize
-// 无法部署的问题（签名与最终 body 不一致可以被判 third-party）。
+// 就提前拿到最终 beta header，并按它清理请求体中与能力不兼容的字段。
 //
 // 返回 (value, shouldSet)：
 //   - shouldSet=false 意为“不主动设置 anthropic-beta header”，与原代码“
@@ -585,7 +600,7 @@ func mergeAnthropicBetaDropping(required []string, incoming string, drop map[str
 //     全部过滤掉），这与原代码中 setHeaderRaw 的结果一致。
 //
 // clientHeaders 是客户端原始 HTTP header（通常为 c.Request.Header）；nil 时按“客户端
-// 未传”处理。body 是已经 metadata 重写 / billing version sync 之后但未 sanitize 上游
+// 未传”处理。body 是已经重写 metadata 和计费声明之后但未 sanitize 上游
 // 不兼容字段之前的版本。
 func (s *GatewayService) computeFinalAnthropicBeta(
 	tokenType string,
@@ -1038,4 +1053,39 @@ func (s *GatewayService) validateUpstreamBaseURL(raw string) (string, error) {
 		return "", fmt.Errorf("invalid base_url: %w", err)
 	}
 	return normalized, nil
+}
+
+// anthropicUpstreamTargetURL 组装 Anthropic 上游端点（path 以 "/" 开头，如
+// "/v1/messages"、"/v1/messages/count_tokens"）。CN/多协议账号（
+// GetAnthropicProtocolBaseURL 非空）经 anthropicProtocolEndpointURL 拼接（与 OpenAI 族
+// nativeAnthropicTargetURL 同一规则，ollama / 按模型分流平台版本感知）、不附加
+// ?beta=true（第三方端点不接受该参数）；
+// classic anthropic 账号的 messages 端点经 buildAnthropicMessagesURL 拼接：Cloudflare
+// 账号 REST 端点（api.cloudflare.com/client/v4/accounts/<id>/ai）拒绝 ?beta=true 时
+// 自动省略，其余 classic 端点保持 {base}{path}?beta=true 现状。返回空串表示无自定义
+// base（走官方默认 claudeAPIURL / claudeAPICountTokensURL），由调用方保持默认。
+func (s *GatewayService) anthropicUpstreamTargetURL(account *Account, path string) (string, error) {
+	protocolBase := strings.TrimSpace(account.GetAnthropicProtocolBaseURL())
+	if protocolBase != "" {
+		validatedURL, err := s.validateUpstreamBaseURL(protocolBase)
+		if err != nil {
+			return "", err
+		}
+		return anthropicProtocolEndpointURL(account, validatedURL, path), nil
+	}
+	if account != nil && account.Platform != PlatformAnthropic && strings.TrimSpace(account.GetCredential("base_url")) == "" {
+		return "", fmt.Errorf("account %d (%s) has no anthropic base url and cannot default to api.anthropic.com", account.ID, account.Platform)
+	}
+	baseURL := account.GetBaseURL()
+	if baseURL == "" {
+		return "", nil
+	}
+	validatedURL, err := s.validateUpstreamBaseURL(baseURL)
+	if err != nil {
+		return "", err
+	}
+	if path == "/v1/messages" {
+		return buildAnthropicMessagesURL(validatedURL), nil
+	}
+	return validatedURL + path + "?beta=true", nil
 }

@@ -660,7 +660,7 @@ var (
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "name", Type: field.TypeString, Size: 100},
-		{Name: "provider", Type: field.TypeEnum, Enums: []string{"openai", "anthropic", "gemini", "grok", "antigravity", "kimi", "zhipu", "deepseek", "minimax", "stepfun", "opencode_go"}},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"openai", "anthropic", "gemini", "grok", "antigravity", "kimi", "zhipu", "deepseek", "minimax", "stepfun", "opencode_go", "ollama_cloud"}},
 		{Name: "check_mode", Type: field.TypeString, Size: 32, Default: "probe"},
 		{Name: "account_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "api_mode", Type: field.TypeString, Size: 32, Default: "chat_completions"},
@@ -821,7 +821,7 @@ var (
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "name", Type: field.TypeString, Size: 100},
-		{Name: "provider", Type: field.TypeEnum, Enums: []string{"openai", "anthropic", "gemini", "grok", "antigravity", "kimi", "zhipu", "deepseek", "minimax", "stepfun", "opencode_go"}},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"openai", "anthropic", "gemini", "grok", "antigravity", "kimi", "zhipu", "deepseek", "minimax", "stepfun", "opencode_go", "ollama_cloud"}},
 		{Name: "api_mode", Type: field.TypeString, Size: 32, Default: "chat_completions"},
 		{Name: "description", Type: field.TypeString, Nullable: true, Size: 500, Default: ""},
 		{Name: "extra_headers", Type: field.TypeJSON},
@@ -1074,6 +1074,41 @@ var (
 			},
 		},
 	}
+	// GroupBalanceGrantsColumns holds the columns for the "group_balance_grants" table.
+	GroupBalanceGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "user_id", Type: field.TypeInt64},
+		{Name: "group_id", Type: field.TypeInt64},
+		{Name: "source_redeem_code_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "source_code", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "amount", Type: field.TypeFloat64, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "remaining", Type: field.TypeFloat64, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "reserved", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+	}
+	// GroupBalanceGrantsTable holds the schema information for the "group_balance_grants" table.
+	GroupBalanceGrantsTable = &schema.Table{
+		Name:       "group_balance_grants",
+		Columns:    GroupBalanceGrantsColumns,
+		PrimaryKey: []*schema.Column{GroupBalanceGrantsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_group_balance_grants_source_redeem_code",
+				Unique:  true,
+				Columns: []*schema.Column{GroupBalanceGrantsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "source_redeem_code_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "idx_group_balance_grants_user_group_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{GroupBalanceGrantsColumns[1], GroupBalanceGrantsColumns[2], GroupBalanceGrantsColumns[8]},
+			},
+		},
+	}
 	// IdempotencyRecordsColumns holds the columns for the "idempotency_records" table.
 	IdempotencyRecordsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1313,6 +1348,9 @@ var (
 		{Name: "qr_code_img", Type: field.TypeString, Nullable: true, SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "order_source", Type: field.TypeString, Size: 20, Default: "payment"},
 		{Name: "currency", Type: field.TypeString, Size: 3, Default: ""},
+		{Name: "affiliate_principal", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_fee", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_currency", Type: field.TypeString, Size: 3, Default: ""},
 		{Name: "plan_name", Type: field.TypeString, Size: 255, Default: ""},
 		{Name: "pricing_policy_version", Type: field.TypeInt64, Default: 0},
 		{Name: "pricing_summary", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
@@ -1352,7 +1390,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "payment_orders_users_payment_orders",
-				Columns:    []*schema.Column{PaymentOrdersColumns[46]},
+				Columns:    []*schema.Column{PaymentOrdersColumns[49]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1369,42 +1407,42 @@ var (
 			{
 				Name:    "paymentorder_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[46]},
+				Columns: []*schema.Column{PaymentOrdersColumns[49]},
 			},
 			{
 				Name:    "paymentorder_status",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[28]},
+				Columns: []*schema.Column{PaymentOrdersColumns[31]},
 			},
 			{
 				Name:    "paymentorder_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[36]},
+				Columns: []*schema.Column{PaymentOrdersColumns[39]},
 			},
 			{
 				Name:    "paymentorder_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[44]},
+				Columns: []*schema.Column{PaymentOrdersColumns[47]},
 			},
 			{
 				Name:    "paymentorder_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[40]},
 			},
 			{
 				Name:    "paymentorder_payment_type_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[10], PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[10], PaymentOrdersColumns[40]},
 			},
 			{
 				Name:    "paymentorder_order_type",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[21]},
+				Columns: []*schema.Column{PaymentOrdersColumns[24]},
 			},
 			{
 				Name:    "paymentorder_order_source_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[15], PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[15], PaymentOrdersColumns[40]},
 			},
 		},
 	}
@@ -1849,6 +1887,9 @@ var (
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "generate_order", Type: field.TypeBool, Default: false},
+		{Name: "affiliate_principal", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_currency", Type: field.TypeString, Size: 3, Default: ""},
+		{Name: "affiliate_confirmed_by", Type: field.TypeInt64, Nullable: true},
 		{Name: "order_currency", Type: field.TypeString, Size: 3, Default: "CNY"},
 		{Name: "order_amount", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,2)"}},
 		{Name: "order_plan_id", Type: field.TypeInt64, Nullable: true},
@@ -1867,13 +1908,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "redeem_codes_groups_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[17]},
+				Columns:    []*schema.Column{RedeemCodesColumns[20]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "redeem_codes_users_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[18]},
+				Columns:    []*schema.Column{RedeemCodesColumns[21]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1887,12 +1928,12 @@ var (
 			{
 				Name:    "redeemcode_used_by",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[18]},
+				Columns: []*schema.Column{RedeemCodesColumns[21]},
 			},
 			{
 				Name:    "redeemcode_group_id",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[17]},
+				Columns: []*schema.Column{RedeemCodesColumns[20]},
 			},
 			{
 				Name:    "redeemcode_expires_at",
@@ -2792,6 +2833,7 @@ var (
 		CompositeModelRoutesTable,
 		ErrorPassthroughRulesTable,
 		GroupsTable,
+		GroupBalanceGrantsTable,
 		IdempotencyRecordsTable,
 		IdentityAdoptionDecisionsTable,
 		ImageObjectsTable,
@@ -2896,6 +2938,9 @@ func init() {
 	}
 	GroupsTable.Annotation = &entsql.Annotation{
 		Table: "groups",
+	}
+	GroupBalanceGrantsTable.Annotation = &entsql.Annotation{
+		Table: "group_balance_grants",
 	}
 	IdempotencyRecordsTable.Annotation = &entsql.Annotation{
 		Table: "idempotency_records",

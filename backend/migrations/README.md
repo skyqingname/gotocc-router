@@ -1,5 +1,29 @@
 # Database Migrations
 
+GoToCC maps Plus 321–326 to 352–357 in order. Migration 357 enables Ollama Cloud
+monitors. Migration 354 adds order principal and refund fields and keeps the
+per-order, per-recipient uniqueness from 268 for three-generation rebates.
+
+Migration `356_affiliate_order_available_quota.sql` tracks the available
+portion of each order rebate so a pending refund holds only that order's
+unpaid quota. On deployments that already used migration 354, the backfill
+attributes the existing aggregate to the newest remaining credits first.
+It preserves the user's aggregate quota and original ledger amounts.
+Migration `355_group_balance_online_hold_recovery.sql` indexes idle online
+holds for recovery. Batch image holds are managed by their job lifecycle.
+
+Migration `352_group_balance_redeem_codes.sql` adds group-scoped balance grants
+and their per-request holds: `group_balance_grants` (issuing code, target group,
+granted/remaining/reserved amounts, optional expiry, one grant per redeemed code)
+and `group_balance_reservations` (per-request, per-batch holds that survive
+settlement for replay). `source_redeem_code_id` is intentionally not a foreign
+key, and grants are never deleted with their code or group, so history stays
+reconcilable. Balances and holds are non-negative with `reserved <= remaining`.
+Migration `353_batch_image_job_billing_group.sql` records the resolved billing
+group on new async image jobs; jobs created before the upgrade keep `NULL` and
+retain the original general-balance hold semantics. See
+[group balance redeem codes](../../docs/ADMIN_PAYMENT_INTEGRATION_API.md#group-balance-codes-typegroup_balance).
+
 Migration `351_gateway_ingress_domains.sql` (Plus `320_gateway_ingress_domains.sql`)
 adds nullable `inbound_domain VARCHAR(253)` to `usage_logs` and `batch_image_jobs`.
 It records the normalized public DNS name that received a gateway request; older
@@ -473,3 +497,9 @@ configuration, key rotation, retention and the default process-local mode.
 defaulting to false for both existing and new keys. Previously saved client and
 endpoint preferences remain native access until the owner explicitly enables
 conversion. See [Composite groups](../../docs/COMPOSITE_GROUPS.md).
+
+### Ollama Cloud channel monitors (326)
+
+Migration 326 extends the provider checks for channel monitors and templates
+to permit `ollama_cloud` while retaining existing platforms including StepFun.
+Apply it before saving Ollama Cloud monitors. No account rewrite is required.

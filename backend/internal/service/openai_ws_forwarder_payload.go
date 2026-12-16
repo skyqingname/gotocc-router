@@ -145,6 +145,8 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 			"x-codex-window-id",
 			"x-codex-installation-id",
 			"x-codex-parent-thread-id",
+			openAICodexExcludeHeader,
+			openAICodexExcludeStreamFieldsHeader,
 			"x-openai-memgen-request",
 			"x-openai-subagent",
 			"x-responsesapi-include-timing-metrics",
@@ -238,12 +240,23 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 	// after generic overrides for both prewarm and turn-time handshakes, using
 	// the trusted account snapshot, even when the client declared other features.
 	applyOpenAICodexBetaFeatures(ctx, c, account, headers)
+	if codexStreamExclusionsApplyTo(account) {
+		ensureOpenAICodexStreamExclusions(headers)
+	}
 	identity := s.applyOpenAIOutboundIdentity(ctx, account, headers, true)
 	if selected, ok := outboundidentity.FromContext(WithAccountOutboundIdentity(ctx, account)); ok {
 		selected.ForProtocol(APIProtocolResponses).Apply(headers)
 	}
 	clearOpenAICodexLegacySessionAliases(headers, account)
-	stripCodexDirectInstallationHeader(headers, account)
+	destination := chatgptCodexURL
+	if account != nil && account.Type == AccountTypeAPIKey {
+		destination = buildOpenAIResponsesURLForPlatform(account.Platform, account.GetOpenAIBaseURL())
+	}
+	installationOwner, ownerErr := s.resolveCodexFingerprintAccount(ctx, account)
+	if ownerErr != nil {
+		return nil, sessionResolution, ownerErr
+	}
+	finalizeCodexInstallationHeader(c, headers, installationOwner, destination)
 	applyOpenAICodexGuardianHeader(c, account, headers, routingModel)
 	SetOpsRoutingDiagnostics(c, &OpsRoutingDiagnostics{OutboundIdentitySource: identity.Source})
 	setOpenAICodexRoutingHint(headers, account, routingModel, routingServiceTier)
@@ -310,6 +323,32 @@ func setOpenAIWSTurnMetadata(payload map[string]any, turnMetadata string) {
 	default:
 		payload["client_metadata"] = map[string]any{
 			openAIWSTurnMetadataHeader: metadata,
+		}
+	}
+}
+
+func setOpenAIWSWindowIDMetadata(payload map[string]any, windowID string) {
+	if len(payload) == 0 {
+		return
+	}
+	id := strings.TrimSpace(windowID)
+	if id == "" {
+		return
+	}
+	switch existing := payload["client_metadata"].(type) {
+	case map[string]any:
+		existing["x-codex-window-id"] = id
+		payload["client_metadata"] = existing
+	case map[string]string:
+		next := make(map[string]any, len(existing)+1)
+		for k, v := range existing {
+			next[k] = v
+		}
+		next["x-codex-window-id"] = id
+		payload["client_metadata"] = next
+	default:
+		payload["client_metadata"] = map[string]any{
+			"x-codex-window-id": id,
 		}
 	}
 }
@@ -712,10 +751,18 @@ func openAIWSRawItemsHasPrefix(items []json.RawMessage, prefix []json.RawMessage
 
 func openAIWSRawItemsHasFunctionCallOutput(items []json.RawMessage) bool {
 	for _, item := range items {
-		parsed := gjson.Parse(openAIWSPayloadStringView(item))
-		if isCodexToolCallOutputItemType(parsed.Get("type").String()) && !openaiwire.IsNamedUnpairedFunctionCallOutputJSON(parsed) {
-			return true
+		itemType := gjson.GetBytes(item, "type").String()
+		if !isCodexToolCallOutputItemType(itemType) {
+			continue
 		}
+		if isStandaloneNamedFunctionCallOutput(
+			itemType,
+			gjson.GetBytes(item, "call_id").String(),
+			gjson.GetBytes(item, "name").String(),
+		) {
+			continue
+		}
+		return true
 	}
 	return false
 }
@@ -738,6 +785,9 @@ func openAIWSRawItemsHaveToolCallContextForOutputs(items []json.RawMessage) bool
 				contextCallIDs[callID] = struct{}{}
 			}
 		case isCodexToolCallOutputItemType(itemType):
+			if isStandaloneNamedFunctionCallOutput(itemType, callID, gjson.GetBytes(item, "name").String()) {
+				continue
+			}
 			if callID == "" {
 				return false
 			}
@@ -800,14 +850,21 @@ func openAIWSRawPayloadHasToolCallOutput(payload []byte) bool {
 	}
 	if input.IsArray() {
 		for _, item := range input.Array() {
-			if isCodexToolCallOutputItemType(item.Get("type").String()) && !openaiwire.IsNamedUnpairedFunctionCallOutputJSON(item) {
-				return true
+			itemType := item.Get("type").String()
+			if !isCodexToolCallOutputItemType(itemType) {
+				continue
 			}
+			if isStandaloneNamedFunctionCallOutput(itemType, item.Get("call_id").String(), item.Get("name").String()) {
+				continue
+			}
+			return true
 		}
 		return false
 	}
 	if input.Type == gjson.JSON {
-		return isCodexToolCallOutputItemType(input.Get("type").String()) && !openaiwire.IsNamedUnpairedFunctionCallOutputJSON(input)
+		itemType := input.Get("type").String()
+		return isCodexToolCallOutputItemType(itemType) &&
+			!isStandaloneNamedFunctionCallOutput(itemType, input.Get("call_id").String(), input.Get("name").String())
 	}
 	return false
 }

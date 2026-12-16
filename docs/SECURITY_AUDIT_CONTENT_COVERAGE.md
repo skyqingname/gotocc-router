@@ -931,6 +931,11 @@ credential do not introduce a pre-audit upstream operation. Native upstream
 Responses WebSocket is not advertised for StepFun. The domestic account-type
 pass-through matrix includes StepFun alongside the existing providers.
 
+The opt-in API-key Step Plan usage lookup sends a separate account-level GET
+with no request content. The automatic trigger is on close of the actual
+upstream model response in the audited forwarding chain. Administrator
+lookups use the existing authenticated quota endpoint.
+
 StepFun's administrator-only OAuth model preview (`cn/oauth/stepfun/models`)
 accepts an owned ready session handle and reads a model catalog without creating
 an account. It carries no inference content and preserves the existing
@@ -1320,7 +1325,7 @@ empty input, and `TestOfficialCodexGIFBothRealAuditsPrecedeImageSideEffects`
 covers real moderation and Prompt Audit rejection on OAuth/API-key image
 requests before account reads, slots, billing, transport or task effects.
 
-The reviewed managed executable is now `0.172.0`, matching the compiled default
+The reviewed managed executable is now `0.177.3`, matching the compiled default
 outbound identity. Its unchanged `responses-api-proxy` source forwards the
 already-admitted body through the private nonce relay; installation/update
 cannot admit traffic, change credential owners, or bypass either audit engine.
@@ -1375,3 +1380,18 @@ the established pass-through behavior. `TestUpstream021PageSnapshotCanonicalAudi
 and `TestUpstream021PageSnapshotRealAuditsBeforeSideEffects` cover literal content,
 OAuth/API-key HTTP/WS rejection before slots, account reads, billing or sends,
 and admission of unknown content through both engines.
+
+## v0.2.29: Images, Responses and Composite pools
+
+Both `/v1/images/generations` and `/v1/images/edits` use the same extraction
+for prompt, source images, mask and markup. Image inputs remain available to
+Content Moderation; Prompt Audit consumes the same recognized textual content.
+Unknown valid options do not hide recognized siblings or cause a policy failure.
+See `upstream020_audit_contract_test.go` for both engines and empty inputs.
+
+Codex delegation, automation and heartbeat normalization is an outbound
+transformation. HTTP and each accepted WS turn audit the original payload
+before owner selection, ID mapping, holds or writes. Retain recognized tool
+output and current user text, including long inline text. Unknown content and
+historical references alone do not justify a block. Composite retries and
+pool narrowing reuse this audited turn.

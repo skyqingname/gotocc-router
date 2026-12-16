@@ -125,6 +125,9 @@ advisor protocol; the gateway does not synthesize an advisor result or charge.
 
 Advisor history retains the canonical ingress audit and encrypted-content
 exclusion rules described in the [audit coverage matrix](../SECURITY_AUDIT_CONTENT_COVERAGE.md#claude-advisor-messages-continuation).
+In standard Messages and token-counting forwarding, the billing attribution
+block uses the selected Claude User-Agent's version and declared entrypoint.
+See [Outbound Identity](../OUTBOUND_IDENTITY.md#outbound-paths-and-invariants).
 
 ## Interrupted compatibility streams
 

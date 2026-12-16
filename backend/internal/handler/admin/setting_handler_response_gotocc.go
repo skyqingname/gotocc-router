@@ -318,7 +318,9 @@ func (h *SettingHandler) loadSystemSettingsResponse(ctx context.Context, setting
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 		ModelPlazaDescription:   settings.ModelPlazaDescription,
 
-		AffiliateEnabled: settings.AffiliateEnabled,
+		AffiliateEnabled:       settings.AffiliateEnabled,
+		AffiliateOrderRequired: settings.AffiliateOrderRequired,
+		AffiliateCNYPerUSD:     settings.AffiliateCNYPerUSD,
 
 		AccountSchedulingThresholds: settings.AccountSchedulingThresholds,
 		AllowUserViewErrorRequests:  settings.AllowUserViewErrorRequests,

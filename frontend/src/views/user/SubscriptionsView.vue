@@ -6,7 +6,7 @@
         <h2 class="wallet-section-title">{{ t('userSubscriptions.title') }}</h2>
         <p class="wallet-section-lead">{{ t('userSubscriptions.description') }}</p>
       </div>
-      <span v-if="!loading" class="wallet-section-chip" :data-tip="t('walletCenter.tips.subscriptionCount')">{{ t('userSubscriptions.count', { count: subscriptions.length }) }}</span>
+      <span v-if="!loading" class="wallet-section-chip" :data-tip="t('walletCenter.tips.subscriptionCount')">{{ t('userSubscriptions.count', { count: currentSubscriptions.length }) }}</span>
     </header>
       <!-- Loading State -->
       <div v-if="loading" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -14,7 +14,7 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0" class="card wallet-empty">
+      <div v-else-if="currentSubscriptions.length === 0" class="card wallet-empty">
         <span class="wallet-empty-icon"><Icon name="creditCard" size="lg" /></span>
         <div class="min-w-0">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('userSubscriptions.noActiveSubscriptions') }}</h3>
@@ -25,7 +25,7 @@
       <!-- Subscriptions Grid -->
       <div v-else class="subscriptions-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <div
-          v-for="subscription in subscriptions"
+          v-for="subscription in pagedCurrentSubscriptions"
           :key="subscription.id"
           data-testid="subscription-card"
           class="glass-surface overflow-hidden border"
@@ -263,18 +263,71 @@
           </div>
         </div>
       </div>
+      <Pagination
+        v-if="!loading && currentSubscriptions.length > PAGE_SIZE"
+        class="subscriptions-pagination "
+        :total="currentSubscriptions.length"
+        :page="currentPage"
+        :page-size="PAGE_SIZE"
+        :show-page-size-selector="false"
+        @update:page="currentPage = $event"
+      />
+
+      <section
+        v-if="!loading && historicalSubscriptions.length"
+        class="card workspace-shell space-y-2 p-3"
+        aria-labelledby="subscription-history-title"
+        data-testid="subscription-history"
+      >
+        <header class="flex flex-wrap items-baseline justify-between gap-2 px-1">
+          <h3 id="subscription-history-title" class="text-sm font-semibold">{{ t('userSubscriptions.historyTitle') }}</h3>
+          <span class="text-xs tabular-nums surface-muted">
+            {{ t('userSubscriptions.count', { count: historicalSubscriptions.length }) }}
+          </span>
+        </header>
+        <DataTable :columns="historyColumns" :data="pagedHistoricalSubscriptions" :sticky-first-column="false">
+          <template #cell-name="{ row }">
+            <span class="font-medium [overflow-wrap:anywhere]">{{ row.group?.name || `Group #${row.group_id}` }}</span>
+          </template>
+          <template #cell-platform="{ row }">
+            <span class="badge border" :class="platformBadgeClass(row.group?.platform || '')">
+              {{ platformLabel(row.group?.platform || '') }}
+            </span>
+          </template>
+          <template #cell-status>
+            <span class="badge badge-gray">{{ t('userSubscriptions.status.expired') }}</span>
+          </template>
+          <template #cell-expires_at="{ row }">
+            <time v-if="row.expires_at" class="tabular-nums surface-muted" :datetime="row.expires_at">
+              {{ formatDateTimeToMinute(row.expires_at) }}
+            </time>
+            <span v-else class="surface-muted">–</span>
+          </template>
+        </DataTable>
+        <Pagination
+          v-if="historicalSubscriptions.length > PAGE_SIZE"
+          :total="historicalSubscriptions.length"
+          :page="historyPage"
+          :page-size="PAGE_SIZE"
+          :show-page-size-selector="false"
+          embedded
+          @update:page="historyPage = $event"
+        />
+      </section>
   </section>
 </template>
 
 <script setup lang="ts">
 import { withCreditUnit } from '@/utils/credits'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
+import DataTable from '@/components/common/DataTable.vue'
+import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -302,6 +355,29 @@ const router = useRouter()
 const appStore = useAppStore()
 
 const subscriptions = ref<UserSubscription[]>([])
+const PAGE_SIZE = 9
+const currentPage = ref(1)
+const historyPage = ref(1)
+const currentSubscriptions = computed(() => subscriptions.value.filter(subscription => subscription.status !== 'expired'))
+const historicalSubscriptions = computed(() => subscriptions.value
+  .filter(subscription => subscription.status === 'expired')
+  .sort((a, b) => expirationTimestamp(b.expires_at) - expirationTimestamp(a.expires_at)))
+const pagedCurrentSubscriptions = computed(() => currentSubscriptions.value.slice((currentPage.value - 1) * PAGE_SIZE, currentPage.value * PAGE_SIZE))
+const pagedHistoricalSubscriptions = computed(() => historicalSubscriptions.value.slice((historyPage.value - 1) * PAGE_SIZE, historyPage.value * PAGE_SIZE))
+const historyColumns = computed(() => [
+  { key: 'name', label: t('userSubscriptions.subscriptionName') },
+  { key: 'platform', label: t('userSubscriptions.platform') },
+  { key: 'status', label: t('common.status') },
+  { key: 'expires_at', label: t('userSubscriptions.expires') }
+])
+watch([() => currentSubscriptions.value.length, () => historicalSubscriptions.value.length], ([currentCount, historyCount]) => {
+  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(currentCount / PAGE_SIZE)))
+  historyPage.value = Math.min(historyPage.value, Math.max(1, Math.ceil(historyCount / PAGE_SIZE)))
+})
+function expirationTimestamp(expiresAt: string | null): number {
+  const timestamp = Date.parse(expiresAt ?? '')
+  return Number.isNaN(timestamp) ? Number.MIN_SAFE_INTEGER : timestamp
+}
 const loading = ref(true)
 // 续费要走在线支付；支付关着时不显示续费按钮。
 const paymentEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))

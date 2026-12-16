@@ -899,9 +899,9 @@ func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 		job.BillingUserID = billingUserID.Int64
 	}
 	job.TeamID = batchImageNullInt64Ptr(teamID)
-	job.GroupID = batchImageNullInt64Ptr(groupID)
 	job.APIKeyID = batchImageNullInt64Ptr(apiKeyID)
 	job.AccountID = batchImageNullInt64Ptr(accountID)
+	job.GroupID = batchImageNullInt64Ptr(groupID)
 	job.ProviderJobName = batchImageNullStringPtr(providerJobName)
 	job.ProviderInputRef = batchImageNullStringPtr(providerInputRef)
 	job.ProviderOutputRef = batchImageNullStringPtr(providerOutputRef)

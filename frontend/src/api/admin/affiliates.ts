@@ -77,6 +77,7 @@ export interface AffiliateInviteRecord {
   invitee_username: string
   aff_code: string
   total_rebate: number
+  successful: boolean
   created_at: string
 }
 
@@ -95,7 +96,9 @@ export interface AffiliateRebateRecord {
   invitee_username: string
   order_amount: number | null
   pay_amount: number | null
+  order_currency: string
   rebate_amount: number
+  reversed_amount: number
   payment_type: string
   order_status: string
   created_at: string
@@ -123,6 +126,7 @@ export interface AffiliateUserOverview {
   aff_code: string
   rebate_rate_percent: number
   invited_count: number
+  successful_invitee_count: number
   rebated_invitee_count: number
   available_quota: number
   history_quota: number

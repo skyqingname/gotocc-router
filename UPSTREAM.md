@@ -6,6 +6,16 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.29+custom.001` (2026-12-16, branch `codex/release-0.2.29-custom.001`)
+includes owned main `b77701c517b1c77d463a18a6491064179b868332` and recharge PR #95.
+Its second parent is `LuckyKuang/sub2api-plus v0.2.29+custom.001`
+(`05d85bbf6280aa9a7a3eb1f7e84f345e5cc098ab`). The two repositories have separate tags.
+Upstream migrations 321–326 map to owned 352–357. Migration 354 retains
+the per-order, per-recipient uniqueness from 268 for three-level rebates.
+Back up the database before upgrading and restore that backup on rollback.
+The models.dev snapshot and the Ikaleio/dubias fingerprint bank
+(`720dadf3589b2db2ca4f3646f688915349631bfb`, 83 identities) are refreshed.
+
 GoToCC `0.2.27+custom.006` (2026-12-13, branch `codex/lite-wallet-20261213`)
 keeps the `LuckyKuang/sub2api-plus v0.2.27+custom.001` baseline and builds on
 owned main `424c5a334` from `v0.2.27+custom.005`. It aligns Chat to Responses

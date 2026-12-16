@@ -376,6 +376,10 @@ func ProvideAccountTestService(
 	service.SetOpenAIGatewayService(openAIGatewayService)
 	service.SetSettingService(settingService)
 	service.SetPluginManager(pluginManager)
+	// The OpenAI gateway's own provider-bound sends resolve the same account
+	// handshake template this service uses. Wire it here because both services
+	// already exist at this point in the graph.
+	openAIGatewayService.SetTLSFingerprintProfileService(tlsFPProfileService)
 	return service
 }
 
@@ -949,10 +953,11 @@ func ProvideBillingCacheService(
 	rateRepo UserGroupRateRepository,
 	cfg *config.Config,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
+	groupBalanceRepo GroupBalanceRepository,
 	resellerRepo ResellerRepository,
 	teamWalletRepo TeamWalletRepository,
 ) *BillingCacheService {
-	svc := NewBillingCacheService(cache, userRepo, subRepo, apiKeyRepo, rpmCache, rateRepo, cfg, userPlatformQuotaRepo)
+	svc := NewBillingCacheService(cache, userRepo, subRepo, apiKeyRepo, rpmCache, rateRepo, cfg, userPlatformQuotaRepo, groupBalanceRepo)
 	svc.resellerRepo = resellerRepo
 	svc.teamWalletRepo = teamWalletRepo
 	return svc
@@ -1273,6 +1278,12 @@ func ProvideCNOAuthService(proxyRepo ProxyRepository, accountRepo AccountReposit
 	svc.refreshAPI = refreshAPI
 	svc.modelTester = tester
 	gateway.cnOAuthService = svc
+	gateway.cnProviderQuotaService = quota
+	if redisClient != nil {
+		quota.claimStepFunUsageWindow = func(ctx context.Context, key string, ttl time.Duration) (bool, error) {
+			return redisClient.SetNX(ctx, key, 1, ttl).Result()
+		}
+	}
 	tester.cnOAuthService = svc
 	quota.cnOAuthService = svc
 	quota.projectTokens = projectTokens

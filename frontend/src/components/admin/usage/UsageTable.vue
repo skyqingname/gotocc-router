@@ -663,12 +663,12 @@
           </div>
           <!-- Rate and Summary -->
           <div
-            v-if="tooltipData && formatBillingServiceTier(tooltipData.billing_service_tier, t)"
+            v-if="tooltipData?.billing_service_tier"
             data-testid="billing-service-tier"
             class="flex items-center justify-between gap-6"
           >
-            <span class="surface-muted">{{ t('usage.billingServiceTier') }}</span>
-            <span class="font-semibold text-cyan-300">{{ formatBillingServiceTier(tooltipData.billing_service_tier, t) }}</span>
+            <span class="surface-muted">{{ t('usage.serviceTier') }}</span>
+            <span class="font-semibold text-cyan-300">{{ getUsageServiceTierLabel(tooltipData.billing_service_tier, t) }}</span>
           </div>
           <div class="flex items-center justify-between gap-6">
             <span class="surface-muted">{{ t('usage.rate') }}</span>
@@ -718,7 +718,7 @@ import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } fro
 import { formatCacheTokens, formatMultiplier } from '@/utils/formatters'
 import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
-import { formatBillingServiceTier, formatRequestedServiceTier, formatResponseServiceTier } from '@/utils/usageServiceTier'
+import { getUsageServiceTierLabel, formatRequestedServiceTier, formatResponseServiceTier } from '@/utils/usageServiceTier'
 import { resolveUsageRequestType } from '@/utils/usageRequestType'
 import {
   LATENCY_BAR_CLASSES,

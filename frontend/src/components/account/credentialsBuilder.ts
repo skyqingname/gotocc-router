@@ -6,6 +6,12 @@ import {
   type ProviderProtocolRule
 } from '@/constants/platformCatalog'
 
+/** Ollama Cloud credits 模式的月度信用额度（USD）：仅接受正有限数，否则返回 null。 */
+export function parseOllamaMonthlyCreditUsd(input: string): number | null {
+  const value = Number.parseFloat(input)
+  return Number.isFinite(value) && value > 0 ? value : null
+}
+
 export function applyInterceptWarmup(
   credentials: Record<string, unknown>,
   enabled: boolean,
@@ -408,6 +414,7 @@ export const GROK_BASE_URL_PRESETS: GrokBaseUrlPreset[] = [
 
 export type CnAccountMode = 'payg' | 'coding'
 export type OpenCodeAccountMode = 'zen' | 'go'
+export type OllamaCloudAccountMode = 'ollama_legacy' | 'ollama_credits'
 export type CnProviderPlatform = 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'stepfun'
 
 /** adaptive 按入站协议（或按模型规则）选择原生端点。 */
@@ -445,6 +452,20 @@ export function providerRoutesByModel(platform: string): boolean {
   return getProviderProfile(platform)?.routing === 'by_model'
 }
 
+/** 供应商未显式配置 api_protocol 时的默认协议（与后端 Account.GetAPIProtocol 对齐）。 */
+export function defaultProviderApiProtocol(platform: string): CnApiProtocol {
+  const configured = getProviderProfile(platform)?.default_api_protocol
+  if (
+    configured === 'adaptive' ||
+    configured === 'chat_completions' ||
+    configured === 'anthropic' ||
+    configured === 'responses'
+  ) {
+    return configured
+  }
+  return providerRoutesByModel(platform) ? 'adaptive' : 'chat_completions'
+}
+
 /** 上游模型目录给出每个模型支持的协议；未命中分流规则的模型据此选协议。 */
 export function providerHasModelCatalog(platform: string): boolean {
   return getProviderProfile(platform)?.model_catalog === true
@@ -461,6 +482,10 @@ export function providerModeLabel(mode: string, t: (key: string) => string): str
       return t('admin.accounts.opencodeGo.accountMode.zen')
     case 'go':
       return t('admin.accounts.opencodeGo.accountMode.go')
+    case 'ollama_legacy':
+      return t('admin.accounts.ollamaCloud.accountMode.legacy')
+    case 'ollama_credits':
+      return t('admin.accounts.ollamaCloud.accountMode.credits')
     default:
       return mode
   }
@@ -488,6 +513,11 @@ export const OPENCODE_GO_BASE_URL = builtinModeBaseUrl('opencode_go', 'go', 'cha
 export const OPENCODE_GO_ANTHROPIC_BASE_URL = builtinModeBaseUrl('opencode_go', 'go', 'anthropic')
 export const OPENCODE_ZEN_BASE_URL = builtinModeBaseUrl('opencode_go', 'zen', 'chat_completions')
 export const OPENCODE_ZEN_ANTHROPIC_BASE_URL = builtinModeBaseUrl('opencode_go', 'zen', 'anthropic')
+
+// Ollama Cloud 默认端点（平台清单，与后端 provider profile 同源）。anthropic 档不带 /v1：
+// 后端按协议拼接 /v1/messages。
+export const OLLAMA_BASE_URL = builtinModeBaseUrl('ollama_cloud', 'ollama_legacy', 'chat_completions')
+export const OLLAMA_ANTHROPIC_BASE_URL = builtinModeBaseUrl('ollama_cloud', 'ollama_legacy', 'anthropic')
 
 export function isOpenCodeGoPlatform(platform: string): boolean {
   return platform === 'opencode_go'
@@ -732,6 +762,21 @@ function accountChatBaseUrl(account: CNUsageCellAccount, mode: string): string {
   return defaultCNBaseUrl(account.platform, mode)
 }
 
+export const STEP_FUN_PLAN_CN_BASE = 'https://api.stepfun.com/step_plan/v1'
+
+export function isStepFunPlanCNBase(baseUrl: string): boolean {
+  return baseUrl.trim().replace(/\/+$/, '') === STEP_FUN_PLAN_CN_BASE
+}
+
+export function stepFunUsageQueryMode(value: unknown): 'manual' | 'auto' | '' {
+  return value === 'manual' || value === 'auto' ? value : ''
+}
+
+export function stepFunAPIKeyUsageAvailable(account: CNUsageCellAccount): boolean {
+  return account.platform === 'stepfun' && account.type === 'apikey' &&
+    isStepFunPlanCNBase(accountChatBaseUrl(account, cnUsageCellAccountMode(account)))
+}
+
 /** 官方主机即平台清单默认端点的主机，且必须是 https。 */
 function officialAccountAPISupported(account: CNUsageCellAccount, mode: string): boolean {
   if (account.type !== 'apikey') return false
@@ -758,6 +803,7 @@ export function cnQuotaCellVisible(account: CNUsageCellAccount): boolean {
     }
     return false
   }
+  if (platform === 'stepfun') return stepFunAPIKeyUsageAvailable(account) && !!stepFunUsageQueryMode(account.credentials?.stepfun_usage_query)
   if (platform === 'opencode_go') return mode !== 'zen'
   // Command Code、Cline：订阅窗口与积分由一次探测同时刷新。
   if (OFFICIAL_ACCOUNT_API_PLATFORMS.includes(platform)) return officialAccountAPISupported(account, mode)

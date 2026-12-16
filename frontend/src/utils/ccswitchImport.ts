@@ -124,6 +124,7 @@ export interface CcSwitchImportDeeplinkInput {
   platform: GroupPlatform | null | undefined
   name: string
   apiKey: string
+  codexWebSocket?: boolean
   models: Partial<Record<CcSwitchModelField, string>>
 }
 
@@ -144,6 +145,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
     // CC Switch's embedded-config import keeps the provider's auth and the
     // gateway headers; its own generated Codex config would drop them.
     const endpoint = ccSwitchEndpoint(input.app, input.baseUrl, input.platform)
+    const transport = input.codexWebSocket === undefined ? '' : `supports_websockets = ${input.codexWebSocket}\n`
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(input.models.model ?? '')}
 web_search = "live"
@@ -152,7 +154,7 @@ web_search = "live"
 name = "Sub2API"
 base_url = ${JSON.stringify(endpoint)}
 wire_api = "responses"
-${buildCodexApiKeyAuthConfig(input.apiKey)}
+${transport}${buildCodexApiKeyAuthConfig(input.apiKey)}
 `
     entries.push(['configFormat', 'json'], ['config', utf8Base64(JSON.stringify({ config: codexConfig }))])
   }

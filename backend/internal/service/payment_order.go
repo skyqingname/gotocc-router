@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"log/slog"
 	"math"
 	"net/url"
@@ -203,6 +204,12 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		return nil, err
 	}
 	providerSnapshot := buildPaymentOrderProviderSnapshot(sel, req)
+	currency := paymentProviderConfigCurrency("", nil)
+	if sel != nil {
+		currency = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
+	}
+	principal := limitAmount
+	fee := decimal.NewFromFloat(payAmount).Sub(decimal.NewFromFloat(principal)).InexactFloat64()
 	selectedInstanceID := ""
 	selectedProviderKey := ""
 	if sel != nil {
@@ -216,6 +223,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		SetNillableUserNotes(psNilIfEmpty(user.Notes)).
 		SetAmount(orderAmount).
 		SetPayAmount(payAmount).
+		SetAffiliatePrincipal(principal).
+		SetAffiliateFee(fee).
+		SetAffiliateCurrency(currency).
 		SetFeeRate(feeRate).
 		SetBonusAmount(bonusAmount).
 		SetRechargeCode("").

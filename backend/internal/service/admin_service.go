@@ -579,17 +579,23 @@ type UpdateProxyInput struct {
 }
 
 type GenerateRedeemCodesInput struct {
-	GenerateOrder bool
-	OrderCurrency string
-	OrderPlanID   *int64
+	GenerateOrder        bool
+	AffiliatePrincipal   *float64
+	AffiliateCurrency    string
+	AffiliateConfirmedBy *int64
+	OrderCurrency        string
+	OrderPlanID          *int64
 
 	Count        int
 	Type         string
 	Value        float64
-	GroupID      *int64 // 订阅类型专用：关联的分组ID
-	ValidityDays int    // 订阅类型专用：有效天数
-	ExpiresAt    *time.Time
-	MaxUses      *int // nil 使用数据库单次默认值；0 不限次数，其他为每人一次的次数上限
+	GroupID      *int64 // 订阅类型必填；group_balance 类型为目标分组
+	ValidityDays int    // 订阅类型：有效天数；group_balance：余额有效天数，0 表示永久
+	// ValidityDaysSet 表示请求显式提供了 validity_days。group_balance 省略或为 null
+	// 表示永久余额，显式 0 视为无效输入。
+	ValidityDaysSet bool
+	ExpiresAt       *time.Time
+	MaxUses         *int // nil 使用数据库单次默认值；0 不限次数，其他为每人一次的次数上限
 }
 
 type ProxyBatchDeleteResult struct {
@@ -739,7 +745,9 @@ type adminServiceImpl struct {
 	affiliateService     adminRechargeAffiliateAccruer
 	compositeRouteRepo   CompositeModelRouteRepository
 	compositeResolver    *CompositeRouteResolver
-
+	// B2-③ 保存期无价门禁用：ollama_cloud 账号保存时断言可出站模型名全部可定价。
+	// 生产 wire 注入；直接构造 struct 的单测可为 nil（门禁对 nil 跳过）。
+	billingService        *BillingService
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	// 分组平台变更后用来失效渠道缓存；可为 nil（缓存会在 TTL 到期后自然重建）
 	channelCacheInvalidator ChannelCacheInvalidator
@@ -804,6 +812,7 @@ func NewAdminService(
 	compositeResolver *CompositeRouteResolver,
 	channelCacheInvalidator ChannelCacheInvalidator,
 	availableModelsInvalidator AvailableModelsCacheInvalidator,
+	billingService *BillingService,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
 ) AdminService {
 	return &adminServiceImpl{
@@ -832,6 +841,7 @@ func NewAdminService(
 		affiliateService:     affiliateService,
 		compositeRouteRepo:   compositeRouteRepo,
 		compositeResolver:    compositeResolver,
+		billingService:       billingService,
 
 		channelCacheInvalidator:    channelCacheInvalidator,
 		availableModelsInvalidator: availableModelsInvalidator,

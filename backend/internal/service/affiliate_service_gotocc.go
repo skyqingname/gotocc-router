@@ -6,19 +6,20 @@ import (
 )
 
 type AffiliateRebateSnapshot struct {
-	SourceType  string
-	Level       int
-	RatePercent float64
-	BaseAmount  float64
+	OrderRequired bool
+	SourceType    string
+	Level         int
+	RatePercent   float64
+	BaseAmount    float64
 }
 
 // AccrueInviteRebateForRedeem runs inside the transaction that consumes a
 // standalone balance code. Payment-backed codes retain order fulfillment's rebate.
 func (s *AffiliateService) AccrueInviteRebateForRedeem(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64) (float64, error) {
-	return s.accrueInviteRebate(ctx, inviteeUserID, baseRechargeAmount, nil, "redeem_code")
+	return s.accrueInviteRebate(ctx, inviteeUserID, baseRechargeAmount, nil, "redeem_code", false)
 }
 
-func (s *AffiliateService) accrueInviteRebate(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID *int64, sourceType string) (float64, error) {
+func (s *AffiliateService) accrueInviteRebate(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID *int64, sourceType string, orderRequired bool) (float64, error) {
 	if s == nil || s.repo == nil {
 		return 0, nil
 	}
@@ -38,7 +39,7 @@ func (s *AffiliateService) accrueInviteRebate(ctx context.Context, inviteeUserID
 		return 0, err
 	}
 	var inviters []int64
-	if sourceOrderID != nil {
+	if sourceOrderID != nil && sourceType == "payment" {
 		inviters, err = s.repo.GetPaymentInviters(ctx, *sourceOrderID)
 	} else {
 		inviters, err = s.repo.GetInviterChain(ctx, inviteeUserID, AffiliateRebateGenerations)
@@ -76,7 +77,7 @@ func (s *AffiliateService) accrueInviteRebate(ctx context.Context, inviteeUserID
 			continue
 		}
 		applied, err := s.repo.AccrueQuota(ctx, inviterID, inviteeUserID, rebate, freezeHours, sourceOrderID,
-			AffiliateRebateSnapshot{SourceType: sourceType, Level: i + 1, RatePercent: rate, BaseAmount: baseRechargeAmount})
+			AffiliateRebateSnapshot{OrderRequired: orderRequired, SourceType: sourceType, Level: i + 1, RatePercent: rate, BaseAmount: baseRechargeAmount})
 		if err != nil {
 			return 0, err
 		}
