@@ -20,7 +20,7 @@
       <slot name="readout" />
     </div>
 
-    <!-- 金额键：实体键帽，金额下面一行推荐语；选中的压下、变金色，不加勾，免得盖住数字 -->
+    <!-- 金额键：两排大键帽，金额下面一行推荐语；选中的压下、变金色，不加勾，免得盖住数字 -->
     <div class="amount-keypad">
       <button
         v-for="{ amount: amt, hint } in filteredAmounts"
@@ -231,25 +231,23 @@ watch(() => props.modelValue, (v) => {
 .dark .amount-custom-input { border-color: rgb(255 255 255 / 8%); background: #3a3632; box-shadow: 0 1px 2px rgb(0 0 0 / 40%); }
 .amount-custom-edit { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--surface-muted); pointer-events: none; }
 
-/* 金额键：六个一排，像键盘上的一排键；卡片窄时三个一排。金额字号随卡片宽度缩放。 */
+/* 金额键：两排、每排三个大键。键高、前壁、字号和间距都按卡片宽度缩放，手机上也是三个一排。 */
 .amount-keypad {
-  --amount-columns: 6;
-  --amount-gap: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 18px var(--amount-gap);
-  margin-top: 26px;
+  --amount-gap: clamp(12px, 2.4cqi, 22px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--amount-gap);
+  margin-top: 28px;
 }
 .amount-key {
-  --keycap-wall: 22px;
-  flex: 0 0 calc((100% - (var(--amount-columns) - 1) * var(--amount-gap)) / var(--amount-columns));
+  --keycap-wall: clamp(16px, 2.8cqi, 26px);
+  --keycap-inset: clamp(4px, .9cqi, 8px);
   min-width: 0;
-  height: 124px;
+  height: clamp(104px, 16cqi, 152px);
 }
-.amount-key-face { flex-direction: column; gap: 7px; padding: 8px 6px; text-align: center; }
+.amount-key-face { flex-direction: column; gap: clamp(4px, 1cqi, 10px); padding: 8px 6px; text-align: center; }
 .amount-key-value {
-  font-size: clamp(24px, 3.5cqi, 34px);
+  font-size: clamp(26px, 5.2cqi, 50px);
   font-style: italic;
   font-weight: 900;
   line-height: 1;
@@ -257,16 +255,9 @@ watch(() => props.modelValue, (v) => {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.amount-key-symbol { margin-right: 1px; font-size: .78em; }
-.amount-key-hint { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; color: #7a6a55; }
+.amount-key-symbol { margin-right: 2px; font-size: .74em; }
+.amount-key-hint { display: block; font-size: clamp(12px, 1.9cqi, 17px); font-weight: 700; line-height: 1.2; color: #7a6a55; }
 .amount-key.is-selected .amount-key-hint { color: #8a5600; }
 .dark .amount-key:not(.is-selected) .amount-key-hint { color: #b8afa3; }
-.amount-key-note { display: block; font-size: 11px; font-weight: 600; line-height: 1.3; }
-@container amount-input (max-width: 720px) {
-  .amount-keypad { --amount-columns: 3; --amount-gap: 12px; gap: 14px var(--amount-gap); }
-  .amount-key { --keycap-wall: 16px; --keycap-inset: 4px; --keycap-round: 1.25; height: 96px; }
-  .amount-key-face { gap: 5px; }
-  .amount-key-value { font-size: clamp(23px, 6.8cqi, 34px); }
-  .amount-key-hint { font-size: 12px; }
-}
+.amount-key-note { display: block; font-size: clamp(11px, 1.4cqi, 13px); font-weight: 600; line-height: 1.3; }
 </style>
