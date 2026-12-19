@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/pagination"
@@ -15,6 +16,17 @@ const (
 
 type opsAccountStatsRepository interface {
 	ListOpsAccountsForStats(ctx context.Context, platformFilter string, groupIDFilter *int64) ([]Account, error)
+}
+
+func filterOpsVideoAccounts(accounts []Account) []Account {
+	out := make([]Account, 0, len(accounts))
+	for _, acc := range accounts {
+		if strings.EqualFold(strings.TrimSpace(acc.Platform), PlatformVideo) {
+			continue
+		}
+		out = append(out, acc)
+	}
+	return out
 }
 
 func (s *OpsService) listAllAccountsForOps(ctx context.Context, platformFilter string, groupIDFilter *int64) ([]Account, error) {
@@ -127,6 +139,7 @@ func (s *OpsService) GetConcurrencyStats(
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
+	accounts = filterOpsVideoAccounts(accounts)
 
 	collectedAt := time.Now()
 	loadMap := s.getAccountsLoadMapBestEffort(ctx, accounts)
@@ -143,7 +156,7 @@ func (s *OpsService) GetConcurrencyStats(
 		var matchedGroup *Group
 		if groupIDFilter != nil && *groupIDFilter > 0 {
 			for _, grp := range acc.Groups {
-				if grp == nil || grp.ID <= 0 {
+				if grp == nil || grp.ID <= 0 || strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
 					continue
 				}
 				if grp.ID == *groupIDFilter {
@@ -152,7 +165,7 @@ func (s *OpsService) GetConcurrencyStats(
 				}
 			}
 			// Group filter provided: skip accounts not in that group.
-			if matchedGroup == nil {
+			if matchedGroup == nil || strings.EqualFold(strings.TrimSpace(matchedGroup.Platform), PlatformVideo) {
 				continue
 			}
 		}
@@ -171,9 +184,15 @@ func (s *OpsService) GetConcurrencyStats(
 		if matchedGroup != nil {
 			displayGroupID = matchedGroup.ID
 			displayGroupName = matchedGroup.Name
-		} else if len(acc.Groups) > 0 && acc.Groups[0] != nil {
-			displayGroupID = acc.Groups[0].ID
-			displayGroupName = acc.Groups[0].Name
+		} else {
+			for _, grp := range acc.Groups {
+				if grp == nil || grp.ID <= 0 || strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
+					continue
+				}
+				displayGroupID = grp.ID
+				displayGroupName = grp.Name
+				break
+			}
 		}
 
 		if _, ok := account[acc.ID]; !ok {
@@ -229,7 +248,7 @@ func (s *OpsService) GetConcurrencyStats(
 			g.WaitingInQueue += waiting
 		} else {
 			for _, grp := range acc.Groups {
-				if grp == nil || grp.ID <= 0 {
+				if grp == nil || grp.ID <= 0 || strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
 					continue
 				}
 				if _, ok := group[grp.ID]; !ok {

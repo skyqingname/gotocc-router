@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -24,12 +25,13 @@ func (s *OpsService) GetAccountAvailabilityStats(ctx context.Context, platformFi
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
+	accounts = filterOpsVideoAccounts(accounts)
 
 	if groupIDFilter != nil && *groupIDFilter > 0 {
 		filtered := make([]Account, 0, len(accounts))
 		for _, acc := range accounts {
 			for _, grp := range acc.Groups {
-				if grp != nil && grp.ID == *groupIDFilter {
+				if grp != nil && grp.ID == *groupIDFilter && !strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
 					filtered = append(filtered, acc)
 					break
 				}
@@ -87,7 +89,7 @@ func (s *OpsService) GetAccountAvailabilityStats(ctx context.Context, platformFi
 		}
 
 		for _, grp := range acc.Groups {
-			if grp == nil || grp.ID <= 0 {
+			if grp == nil || grp.ID <= 0 || strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
 				continue
 			}
 			if _, ok := group[grp.ID]; !ok {
@@ -112,9 +114,13 @@ func (s *OpsService) GetAccountAvailabilityStats(ctx context.Context, platformFi
 
 		displayGroupID := int64(0)
 		displayGroupName := ""
-		if len(acc.Groups) > 0 && acc.Groups[0] != nil {
-			displayGroupID = acc.Groups[0].ID
-			displayGroupName = acc.Groups[0].Name
+		for _, grp := range acc.Groups {
+			if grp == nil || grp.ID <= 0 || strings.EqualFold(strings.TrimSpace(grp.Platform), PlatformVideo) {
+				continue
+			}
+			displayGroupID = grp.ID
+			displayGroupName = grp.Name
+			break
 		}
 
 		item := &AccountAvailability{

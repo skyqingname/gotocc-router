@@ -114,7 +114,7 @@ const groups = ref<Array<{ id: number; name: string; platform: string }>>([])
 
 const platformOptions = computed(() => [
   { value: '', label: t('common.all') },
-  ...CONCRETE_PLATFORM_OPTIONS
+  ...CONCRETE_PLATFORM_OPTIONS.filter((option) => option.value !== 'video')
 ])
 
 const timeRangeOptions = computed(() => [
@@ -138,7 +138,8 @@ const queryModeOptions = computed(() => [
 ])
 
 const groupOptions = computed(() => {
-  const filtered = props.platform ? groups.value.filter((g) => g.platform === props.platform) : groups.value
+  const visibleGroups = groups.value.filter((g) => g.platform !== 'video')
+  const filtered = props.platform ? visibleGroups.filter((g) => g.platform === props.platform) : visibleGroups
   return [{ value: null, label: t('common.all') }, ...filtered.map((g) => ({ value: g.id, label: g.name }))]
 })
 
@@ -156,7 +157,9 @@ watch(
 onMounted(async () => {
   try {
     const list = await adminAPI.groups.getAll()
-    groups.value = list.map((g) => ({ id: g.id, name: g.name, platform: g.platform }))
+    groups.value = list
+      .filter((g) => g.platform !== 'video')
+      .map((g) => ({ id: g.id, name: g.name, platform: g.platform }))
   } catch (e) {
     console.error('[OpsDashboardHeader] Failed to load groups', e)
     groups.value = []

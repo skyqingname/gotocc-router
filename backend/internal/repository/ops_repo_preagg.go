@@ -42,6 +42,7 @@ WITH usage_base AS (
   FROM usage_logs ul
   JOIN groups g ON g.id = ul.group_id
   WHERE ul.created_at >= $1 AND ul.created_at < $2
+    AND COALESCE(NULLIF(g.platform,''), '') <> 'video'
 ),
 usage_agg AS (
   SELECT
@@ -86,6 +87,7 @@ error_base AS (
   FROM ops_error_logs
   -- Exclude count_tokens requests from error metrics as they are informational probes
   WHERE created_at >= $1 AND created_at < $2
+    AND COALESCE(platform, '') <> 'video'
     AND is_count_tokens = FALSE
 ),
 error_agg AS (
@@ -311,6 +313,7 @@ SELECT
   NOW()
 FROM ops_metrics_hourly
 WHERE bucket_start >= $1 AND bucket_start < $2
+  AND COALESCE(platform, '') <> 'video'
 GROUP BY 1, 2, 3
 ON CONFLICT (bucket_date, COALESCE(platform, ''), COALESCE(group_id, 0)) DO UPDATE SET
   success_count = EXCLUDED.success_count,
