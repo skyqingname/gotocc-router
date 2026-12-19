@@ -280,7 +280,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 
 	if credentialAccount.UsesOpenAICodexProtocol() && credentialAccount.Platform != PlatformGrok {
 		var reqBody map[string]any
-		if err := json.Unmarshal(responsesBody, &reqBody); err != nil {
+		if err := decodeOpenAIJSONUseNumber(responsesBody, &reqBody); err != nil {
 			return nil, fmt.Errorf("unmarshal for codex transform: %w", err)
 		}
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
@@ -323,9 +323,6 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		if codexResult.PromptCacheKey != "" {
 			promptCacheKey = codexResult.PromptCacheKey
 		}
-		if _, scopeErr := applyCodexAccountIdentityClientMetadataMap(ctx, reqBody, codexAccountIdentitySource(c, account), apiKeyID); scopeErr != nil {
-			return nil, scopeErr
-		}
 		delete(reqBody, "prompt_cache_key")
 		if shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
 			compatTurnState = s.getOpenAICompatSessionTurnState(ctx, c, account, promptCacheKey)
@@ -347,7 +344,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	if credentialAccount.Type == AccountTypeAPIKey {
 		if trimmedKey := strings.TrimSpace(promptCacheKey); trimmedKey != "" {
 			var reqBody map[string]any
-			if err := json.Unmarshal(responsesBody, &reqBody); err != nil {
+			if err := decodeOpenAIJSONUseNumber(responsesBody, &reqBody); err != nil {
 				return nil, fmt.Errorf("unmarshal for prompt cache key injection: %w", err)
 			}
 			if existing, ok := reqBody["prompt_cache_key"].(string); !ok || strings.TrimSpace(existing) == "" {
@@ -737,7 +734,7 @@ func (s *OpenAIGatewayService) handleAnthropicBufferedStreamingResponse(
 			return nil, fmt.Errorf("openai cyber_policy: %s", msg)
 		}
 		message := openAICompatFailedResponseMessage(finalResponse)
-		if openAIStreamFailedEventShouldFailover(payload, message) {
+		if openAIStreamFailedEventShouldFailover(payload, message) || s.codexAutoSwitch(account, 0, payload) {
 			return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, payload, message, upstreamModel, resp.Header)
 		}
 		message = s.recordOpenAIStreamUpstreamError(c, account, false, requestID, "http_error", payload, message)
@@ -1279,7 +1276,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 				if isBareErrorEvent {
 					shouldFailover = openAIStreamErrorEventShouldFailover(payloadBytes, message)
 				}
-				if !clientOutputStarted && shouldFailover {
+				if !clientOutputStarted && (shouldFailover || s.codexAutoSwitch(account, 0, payloadBytes)) {
 					streamFailoverErr = s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, payloadBytes, message, upstreamModel, resp.Header)
 					return true
 				}
@@ -1390,8 +1387,23 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 		return resultWithUsage(), nil
 	}
 
+	writeInterruptionError := func(readErr error) {
+		if !clientOutputStarted || clientDisconnected || c.Request.Context().Err() != nil {
+			return
+		}
+		if readErr != nil {
+			reason := "stream_read_error"
+			if errors.Is(readErr, errAnthropicNativeStreamIdle) {
+				reason = "stream_idle_timeout"
+			}
+			s.recordOpenAIMessagesStreamUpstreamError(c, account, requestID, reason, "OpenAI messages stream interrupted")
+		}
+		writeAnthropicError(c, http.StatusBadGateway, "api_error", "Upstream stream interrupted")
+	}
+
 	// handleScanErr logs scanner errors if meaningful.
 	handleScanErr := func(err error) {
+		writeInterruptionError(err)
 		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			logger.L().Warn("openai messages stream: read error",
 				zap.Error(err),
@@ -1412,6 +1424,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 			return result, s.newOpenAIStreamFailoverError(c, account, false, requestID, nil, message)
 		}
 		s.recordOpenAIMessagesStreamUpstreamError(c, account, requestID, "stream_missing_terminal", message)
+		writeInterruptionError(nil)
 		return result, fmt.Errorf("stream usage incomplete: missing terminal event")
 	}
 	processFrame := func(frame openAICompatSSEFrame) bool {
@@ -1554,6 +1567,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 				zap.String("model", originalModel),
 				zap.Duration("interval", streamInterval),
 			)
+			writeInterruptionError(errAnthropicNativeStreamIdle)
 			releaseHeld()
 			return resultWithUsage(), fmt.Errorf("stream data interval timeout")
 

@@ -495,6 +495,8 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	}
 	responseModelObserver := &upstreamResponseModelObserver{}
 
+	// Later turns are checked again against the retained replay input by ingress.
+	canSwitch := turn > 1 || gjson.GetBytes(payload, "previous_response_id").String() == ""
 	body, err := prepareOpenAIWSHTTPBridgeBody(account, payload)
 	if err != nil {
 		return nil, fmt.Errorf("prepare http bridge body: %w", err)
@@ -565,6 +567,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		if err != nil {
 			return nil, fmt.Errorf("resolve http bridge prompt cache identity: %w", err)
 		}
+	}
+	if body, err = compactOpenAIHTTPAdditionalToolsIDs(account, body); err != nil {
+		return nil, fmt.Errorf("normalize http bridge additional_tools ids: %w", err)
 	}
 
 	buildUpstreamRequest := func(requestBody []byte) (*http.Request, error) {
@@ -695,7 +700,8 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			if shouldFailover && (turn == 1 || resp.StatusCode == http.StatusTooManyRequests) {
 				return nil, newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
 			}
-		} else if shouldFailover && (turn == 1 || resp.StatusCode == http.StatusTooManyRequests || isOpenAIRelayIncompatible400(account, resp.StatusCode, upstreamMsg, respBody)) && !isOpenAIHTTPCapacityShed(resp.StatusCode, upstreamMsg, respBody) {
+} else if (canSwitch && s.codexAutoSwitch(account, resp.StatusCode, respBody)) ||
+			(shouldFailover && (turn == 1 || resp.StatusCode == http.StatusTooManyRequests || isOpenAIRelayIncompatible400(account, resp.StatusCode, upstreamMsg, respBody)) && !isOpenAIHTTPCapacityShed(resp.StatusCode, upstreamMsg, respBody)) {
 			return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, respBody)
 		}
 		if account.Platform != PlatformGrok && (shouldFailover || shouldCooldownOpenAITransientUpstreamError(resp.StatusCode, respBody)) {
@@ -978,7 +984,8 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 					s.handleGrokAccountUpstreamError(ctx, account, statusCode, resp.Header, upstreamMessage)
 				}
 			}
-			if !wroteDownstream && shouldFailover && (turn == 1 || statusCode == http.StatusTooManyRequests) && !requestScopedCapacity {
+			if !wroteDownstream && ((canSwitch && s.codexAutoSwitch(account, 0, upstreamMessage)) ||
+				(shouldFailover && (turn == 1 || statusCode == http.StatusTooManyRequests) && !requestScopedCapacity)) {
 				if account.Platform == PlatformGrok {
 					return nil, newOpenAIUpstreamFailoverError(account, statusCode, resp.Header, upstreamMessage, errMessage, false)
 				}

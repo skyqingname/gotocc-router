@@ -1260,6 +1260,40 @@ describe('admin UsageTable tooltip', () => {
 		expect(text).toContain(expectedBadge)
 	})
 
+	it.each([
+		{ sent: 'gemini-4-carbon-high', responseModel: 'gemini-4-carbon', expectedBadge: 'Possible version variant' },
+		{ sent: 'gemini-4-neon-xhigh', responseModel: 'gemini-4-neon', expectedBadge: 'Possible version variant' },
+		{ sent: 'gemini-4-neon-high', responseModel: 'gemini-4-neon-low', expectedBadge: 'Different model' },
+		{ sent: 'gemini-4-carbon-high', responseModel: 'gemini-4-neon', expectedBadge: 'Different model' },
+		{ sent: 'gemini-4-neon', responseModel: 'gemini-4-neon-high', expectedBadge: 'Different model' },
+	])('classifies legacy Gemini tier audit rows $sent -> $responseModel', ({ sent, responseModel, expectedBadge }) => {
+		const wrapper = mount(UsageTable, {
+			props: {
+				data: [{
+					request_id: `req-${sent}-${responseModel}`,
+					model: sent,
+					upstream_model: sent,
+					upstream_response_model: responseModel,
+					upstream_model_mismatch: true,
+				}],
+				loading: false,
+				columns: [],
+			},
+			global: {
+				stubs: {
+					DataTable: DataTableStub,
+					EmptyState: true,
+					Icon: true,
+					Teleport: true,
+				},
+			},
+		})
+
+		const text = wrapper.text()
+		expect(text).toContain(responseModel)
+		expect(text).toContain(expectedBadge)
+	})
+
   it.each([
     {
       name: 'defaulted row',
@@ -1639,28 +1673,28 @@ describe('outbound dispatch evidence', () => {
   const table = { props: ['data'], template: `<div><template v-for="row in data" :key="row.id"><slot name="cell-outbound" :row="row" /></template></div>` }
   it('shows only inbound and outbound user agents', () => {
     const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.177.3', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
-        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.177.3',
-        user_agent: 'codex-tui/0.177.3', originator: 'codex_cli_rs', client_version: '0.177.3', tier_known: true, service_tier: 'priority',
+      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.177.4', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
+        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.177.4',
+        user_agent: 'codex-tui/0.177.4', originator: 'codex_cli_rs', client_version: '0.177.4', tier_known: true, service_tier: 'priority',
       } }], columns: [], loading: false },
       global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain('入站: codex-tui/0.177.3')
-    expect(text).toContain('出站: codex-tui/0.177.3')
+    expect(text).toContain('入站: codex-tui/0.177.4')
+    expect(text).toContain('出站: codex-tui/0.177.4')
     expect(text).not.toMatch(/CLI|Originator|Version|发送档位|已在网关|未观测/)
     wrapper.unmount()
   })
   it.each(['native', 'codex_cli_bridge', 'codex_cli_task'] as const)('labels %s without extra evidence', (transport) => {
     const wrapper = mount(UsageTable, {
       props: { data: [{ ...baseImageRow, outbound_transport: transport, outbound_metadata: {
-        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.177.3',
-        user_agent: 'codex-tui/0.177.3', tier_known: true, service_tier: 'priority',
+        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.177.4',
+        user_agent: 'codex-tui/0.177.4', tier_known: true, service_tier: 'priority',
       } }], columns: [], loading: false },
       global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.3`)
+    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.4`)
     expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)
     wrapper.unmount()
   })

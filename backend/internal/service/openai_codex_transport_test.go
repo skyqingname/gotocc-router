@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
 )
 
 // Requirements: official Codex 1b6e0d8145 default_client::default_headers and
@@ -45,12 +46,12 @@ func TestCodexProviderIdentityHTTPAndWebSocketWire(t *testing.T) {
 				svc := &OpenAIGatewayService{cfg: cfg}
 				account := &Account{ID: 7, Platform: PlatformOpenAI, Type: kind, Concurrency: 1, Credentials: map[string]any{
 					"api_key": "fixture", "access_token": "fixture", "base_url": upstream.URL,
-					"user_agent": "codex_vscode/0.177.3 (Ubuntu 24.04; x86_64) vscode",
+					"user_agent": "codex_vscode/0.177.4 (Ubuntu 24.04; x86_64) vscode",
 				}}
 				body := []byte(`{"model":"gpt-6.1-sol","stream":true,"input":"hello","instructions":"test"}`)
 				c, _ := gin.CreateTestContext(httptest.NewRecorder())
 				c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
-				c.Request.Header.Set("User-Agent", "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color")
+				c.Request.Header.Set("User-Agent", "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color")
 				c.Request.Header.Set("Originator", "codex_work_desktop")
 				c.Request.Header.Set("Version", "0.1.0")
 				c.Request.Header.Set("session_id", "fixture-session")
@@ -76,9 +77,9 @@ func TestCodexProviderIdentityHTTPAndWebSocketWire(t *testing.T) {
 				_ = conn.Close()
 				for range 2 {
 					h := <-captured
-					require.Equal(t, "codex_vscode/0.177.3 (Ubuntu 24.04; x86_64) vscode", h.Get("User-Agent"))
+					require.Equal(t, "codex_vscode/0.177.4 (Ubuntu 24.04; x86_64) vscode", h.Get("User-Agent"))
 					require.Equal(t, "codex_vscode", h.Get("Originator"), "inbound official thread labels cannot override the account")
-					require.Equal(t, "0.177.3", h.Get("Version"))
+					require.Equal(t, "0.177.4", h.Get("Version"))
 					require.Equal(t, "Bearer fixture", h.Get("Authorization"))
 					require.Empty(t, h.Get("session_id"))
 					require.Empty(t, h.Get("conversation_id"))
@@ -136,6 +137,7 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 			{name: "handshake rejected", enabled: true, prefer: true, mode: "reject", ws: 1, http: 1},
 			{name: "Lite handshake rejected", enabled: true, prefer: true, mode: "reject", ws: 1, http: 1, lite: true},
 			{name: "Lite opaque metadata stays HTTP", enabled: true, prefer: true, http: 1, lite: true, body: `{"model":"gpt-6.1-sol","stream":true,"input":"hello","client_metadata":["future-shape"]}`},
+			{name: "configured rejection before output", enabled: true, prefer: true, mode: "switch", ws: 1, failed: true},
 			{name: "disconnect after submit", enabled: true, prefer: true, mode: "disconnect", ws: 1, failed: true},
 			{name: "continuation stays HTTP", enabled: true, prefer: true, mode: "success", body: `{"model":"gpt-6.1-sol","stream":true,"previous_response_id":"resp_existing","input":"continue"}`, http: 1},
 			{name: "background stays HTTP", enabled: true, prefer: true, body: `{"model":"gpt-6.1-sol","stream":true,"background":true,"input":"hello"}`, http: 1},
@@ -165,6 +167,10 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 						if payload["type"] != "response.create" {
 							return
 						}
+						if tc.mode == "switch" {
+							_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"error","error":{"code":"server_is_overloaded","message":"busy"}}`))
+							return
+						}
 						if tc.mode == "disconnect" {
 							return
 						}
@@ -191,6 +197,9 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 				settings := &SettingService{}
 				// Supplying a real repo makes cached runtime settings authoritative.
 				settings.settingRepo = &openAIIdentitySettingRepoStub{values: map[string]string{}}
+				if tc.mode == "switch" {
+					settings.settingRepo = &openAIIdentitySettingRepoStub{values: map[string]string{SettingKeyOpenAIErrorAutoSwitch: `{"model_overloaded":true}`}}
+				}
 				settings.storeCodexTransportSettings(CodexTransportSettings{WSEnabled: tc.enabled, HTTPWSEnabled: tc.prefer})
 				svc := newOpenAIRejectedFieldTestService(nil)
 				svc.cfg = cfg
@@ -228,6 +237,12 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 					require.Error(t, err)
 				} else {
 					require.NoError(t, err)
+				}
+				if tc.mode == "switch" {
+					var retry *UpstreamFailoverError
+					require.ErrorAs(t, err, &retry)
+					require.True(t, retry.AllowsOpenAIAccountSwitch())
+					require.False(t, c.Writer.Written())
 				}
 				require.Equal(t, tc.ws, wsCalls.Load())
 				require.Equal(t, tc.http, httpCalls.Load(), "never replay a submitted WS generation")
@@ -348,5 +363,68 @@ func TestCodexTransportDisabledBridgeRejectsOpaqueContinuation(t *testing.T) {
 			require.Equal(t, want, audits.Load(), "follow-up ingress is audited before the transport decision")
 			require.Nil(t, svc.openaiWSPool, "must not even create a WS pool")
 		})
+	}
+}
+
+// docs/protocols/OPENAI_RESPONSES.md requires both IDs to follow the actual
+// outbound transport. Exercise each HTTP ingress path with a successful upgrade,
+// a rejected dial (one HTTP fallback), and HTTP alone. Never replay a WS send,
+// rewrite an unrelated ID, or mutate the source used by another attempt.
+func TestCodexAdditionalToolsIDsFollowOutboundTransport(t *testing.T) {
+	const input = `{"model":"gpt-5.5","stream":true,"instructions":"test","input":[{"type":"additional_tools","id":"` + testCodexAdditionalToolsUUIDID + `","tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}]},{"type":"item_reference","id":"` + testCodexAdditionalToolsUUIDID + `"},{"type":"item_reference","id":"opaque"},{"role":"user","content":"hi"}]}`
+	const done = `{"type":"response.completed","response":{"id":"resp_ok","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}`
+	for _, mode := range []string{"transform", "passthrough"} {
+		for _, route := range []string{"upgrade", "fallback", "http"} {
+			t.Run(mode+"/"+route, func(t *testing.T) {
+				cfg := codexTransportTestConfig()
+				settings := &SettingService{settingRepo: &openAIIdentitySettingRepoStub{values: map[string]string{}}}
+				settings.storeCodexTransportSettings(CodexTransportSettings{WSEnabled: true, HTTPWSEnabled: route != "http"})
+				conn := &openAIWSCaptureConn{events: [][]byte{[]byte(done)}}
+				dialer := &openAIWSCaptureDialer{conn: conn}
+				rejected := &openAIWSAlwaysFailDialer{}
+				pool := newOpenAIWSConnPool(cfg)
+				t.Cleanup(pool.Close)
+				if route == "fallback" {
+					pool.setClientDialerForTest(rejected)
+				} else {
+					pool.setClientDialerForTest(dialer)
+				}
+				httpUpstream := &httpUpstreamRecorder{resp: &http.Response{
+					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}},
+					Body: io.NopCloser(strings.NewReader("data: " + done + "\n\n")),
+				}}
+				svc := &OpenAIGatewayService{
+					cfg: cfg, settingService: settings, httpUpstream: httpUpstream, cache: &stubGatewayCache{},
+					openaiWSResolver: NewOpenAIWSProtocolResolver(cfg), openaiWSPool: pool, toolCorrector: NewCodexToolCorrector(),
+				}
+				account := newOpenAIOAuthNamespaceTestAccount()
+				account.Extra = map[string]any{"openai_oauth_responses_websockets_v2_enabled": true, "openai_passthrough": mode == "passthrough"}
+				body := []byte(input)
+				c := newOpenAIRejectedFieldTestContext(body)
+				SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+				_, err := svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+				require.Equal(t, input, string(body))
+				wantID, sent := testCodexAdditionalToolsCompactID, httpUpstream.lastBody
+				if route == "upgrade" {
+					require.Empty(t, httpUpstream.requests)
+					require.Len(t, conn.writes, 1)
+					wantID = testCodexAdditionalToolsUUIDID
+					sent, err = json.Marshal(conn.writes[0])
+					require.NoError(t, err)
+				} else {
+					require.Empty(t, conn.writes)
+					require.Len(t, httpUpstream.requests, 1)
+					if route == "fallback" {
+						require.Positive(t, rejected.DialCount())
+					} else {
+						require.Zero(t, dialer.DialCount())
+					}
+				}
+				require.Equal(t, wantID, gjson.GetBytes(sent, "input.0.id").String())
+				require.Equal(t, wantID, gjson.GetBytes(sent, "input.1.id").String())
+				require.Equal(t, "opaque", gjson.GetBytes(sent, "input.2.id").String())
+			})
+		}
 	}
 }

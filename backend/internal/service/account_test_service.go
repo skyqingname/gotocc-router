@@ -32,6 +32,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/geminicli"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai_compat"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/xai"
 	"github.com/LuckyKuang/sub2api-plus/internal/util/urlvalidator"
 	"github.com/gin-gonic/gin"
@@ -281,24 +282,14 @@ func (s *AccountTestService) FetchOpenAIAccountModels(ctx context.Context, accou
 		}
 	}
 	// Codex discovery lists Responses drivers, not image_generation tool models.
-	// Add locally supported image choices only to the OAuth test picker; keep the
-	// shared upstream catalog and API-key discovery authoritative.
+	// Supplement only OAuth pickers; the shared catalog and API-key discovery stay
+	// authoritative. The helper applies mapping, passthrough and dedupe rules.
 	if account != nil && account.IsOpenAIOAuthLike() {
-		seen := make(map[string]bool, len(payload.Data))
+		seen := make(map[string]struct{}, len(payload.Data))
 		for _, model := range payload.Data {
-			seen[model.ID] = true
+			seen[model.ID] = struct{}{}
 		}
-		for _, model := range openai.DefaultModels {
-			if IsGPTImageGenerationModel(model.ID) && account.IsModelSupported(model.ID) && !seen[model.ID] {
-				payload.Data = append(payload.Data, model)
-				seen[model.ID] = true
-			}
-		}
-		for model := range account.GetModelMapping() {
-			if IsGPTImageGenerationModel(model) && !strings.Contains(model, "*") && !seen[model] {
-				payload.Data = append(payload.Data, openai.Model{ID: model, Object: "model", Type: "model", OwnedBy: "openai", DisplayName: openaiCodexDisplayName(model)})
-			}
-		}
+		payload.Data = append(payload.Data, openAIOAuthSupplementImageModels(account, seen)...)
 	}
 	return payload.Data, nil
 }
@@ -405,6 +396,88 @@ func createTestPayload(modelID, prompt string) (map[string]any, error) {
 	return payload, nil
 }
 
+// shouldUseStandardAnthropicAPIKeyProbe is deliberately host-scoped. Relays
+// and lookalikes retain their existing Claude Code-compatible probe contract.
+func shouldUseStandardAnthropicAPIKeyProbe(account *Account) bool {
+	if account == nil || account.Type != AccountTypeAPIKey {
+		return false
+	}
+	baseURL := strings.TrimSpace(account.GetBaseURL())
+	if baseURL == "" {
+		return true
+	}
+	parsed, err := url.Parse(baseURL)
+	return err == nil && strings.EqualFold(strings.TrimSuffix(parsed.Hostname(), "."), "api.anthropic.com")
+}
+
+func shouldUseStandardOpenAIAPIKeyProbe(account *Account, apiURL string) bool {
+	return account != nil && account.Type == AccountTypeAPIKey && isOfficialOpenAIModelsBaseURL(apiURL)
+}
+
+func createClaudeAccountTestPayload(account *Account, modelID, prompt string) (map[string]any, error) {
+	if shouldUseStandardAnthropicAPIKeyProbe(account) {
+		return map[string]any{
+			"model": modelID, "messages": []map[string]any{{"role": "user", "content": "hi"}},
+			"max_tokens": 128, "stream": true,
+		}, nil
+	}
+	return createTestPayload(modelID, prompt)
+}
+
+func applyClaudeAccountTestHeaders(req *http.Request, account *Account, authToken string) {
+	if req == nil || account == nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("anthropic-version", "2023-06-01")
+	standard := shouldUseStandardAnthropicAPIKeyProbe(account)
+	if !standard {
+		for key, value := range claude.DefaultHeaders() {
+			req.Header.Set(key, value)
+		}
+	}
+	if account.IsOAuth() {
+		req.Header.Set("anthropic-beta", claude.DefaultBetaHeader)
+		req.Header.Set("Authorization", "Bearer "+authToken)
+	} else {
+		if !standard {
+			req.Header.Set("anthropic-beta", claude.APIKeyBetaHeader)
+		}
+		setAnthropicAPIKeyAuthHeader(req.Header, account, authToken, account.GetBaseURL())
+	}
+	account.ApplyHeaderOverrides(req.Context(), req.Header)
+}
+
+// standardProbeIdentity applies the same account -> global -> compiled fallback
+// as forwarding, but never treats the Codex client as a Platform API-key probe
+// identity. The compiled fallback is the reviewed OpenAI JS SDK wire profile.
+func (s *AccountTestService) applyStandardProbeIdentity(ctx context.Context, account *Account, req *http.Request, openAIPlatform bool) {
+	if req == nil || account == nil {
+		return
+	}
+	compiled := outboundDefaultIdentity(ctx, "claude")
+	if openAIPlatform {
+		compiled = outboundidentity.Identity{
+			Preset: "openai_sdk", Source: "compiled_default", UserAgent: "OpenAI/JS 6.34.0",
+			Version: "6.34.0", Headers: map[string]string{
+				"X-Stainless-Lang": "js", "X-Stainless-Package-Version": "6.34.0",
+				"X-Stainless-OS": "Linux", "X-Stainless-Arch": "x64",
+				"X-Stainless-Runtime": "node", "X-Stainless-Runtime-Version": "v22.19.0",
+			},
+		}
+	}
+	identity, ok := outboundidentity.FromContext(WithAccountOutboundIdentity(ctx, account))
+	if !ok || identity.Preset == "codex" || identity.UserAgent == "" {
+		identity = compiled
+		if s != nil && s.settingService != nil {
+			if configured := s.settingService.resolveOutboundIdentityKey(ctx, outboundDefaultKey(account)); configured.Preset != "codex" && configured.UserAgent != "" {
+				identity = configured
+			}
+		}
+	}
+	identity.Apply(req.Header)
+}
+
 // TestAccountConnection tests an account's connection by sending a test request
 // All account types use full Claude Code client characteristics, only auth header differs
 // modelID is optional - if empty, defaults to claude.DefaultTestModel
@@ -421,12 +494,6 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 		return s.sendErrorAndEnd(c, "Account not found")
 	}
 	bindAccountTestPlatform(c, account)
-	if accountFingerprintPrompt(ctx) != "" {
-		if accountFingerprintUnsupported(account, modelID) {
-			return s.sendErrorAndEnd(c, "Model fingerprint detection requires a text generation model on a supported account")
-		}
-		mode = "default"
-	}
 
 	// Synthetic UI load-test accounts exercise the real SSE parsing and modal
 	// interactions, but intentionally do not send their placeholder credentials
@@ -442,10 +509,6 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 		return nil
 	}
 
-	if account.Platform == PlatformVideo {
-		return s.sendErrorAndEnd(c, "Video generation requires the channel model protocol and parameters; use the Videos API")
-	}
-
 	// Route to platform-specific test method
 	// Ollama Cloud 有专属测试路径（默认测试模型取账号可出站模型、原生 Responses 探针），
 	// 须先于下面按入站协议分流的通用分支。
@@ -457,7 +520,7 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	if account.RoutesProtocolByInbound() {
 		switch account.GetAPIProtocol() {
 		case APIProtocolAdaptive:
-			if testOpts.singleProtocol || accountFingerprintPrompt(ctx) != "" {
+			if testOpts.singleProtocol {
 				return s.testCNProviderChatCompletionsConnection(c, account, modelID, prompt)
 			}
 			return s.testCNProviderAdaptiveConnection(c, account, modelID, prompt)
@@ -634,8 +697,7 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 	c.Writer.Flush()
 
-	// Create Claude Code style payload (same for all account types)
-	payload, err := createAccountFingerprintMessagesPayload(ctx, testModelID, prompt)
+	payload, err := createClaudeAccountTestPayload(account, testModelID, prompt)
 	if err != nil {
 		return s.sendErrorAndEnd(c, "Failed to create test payload")
 	}
@@ -649,28 +711,10 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, "Failed to create request")
 	}
 
-	// Set common headers
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("anthropic-version", "2023-06-01")
-
-	// Apply Claude Code client headers
-	for key, value := range claude.DefaultHeaders() {
-		req.Header.Set(key, value)
+	applyClaudeAccountTestHeaders(req, account, authToken)
+	if shouldUseStandardAnthropicAPIKeyProbe(account) {
+		s.applyStandardProbeIdentity(req.Context(), account, req, false)
 	}
-
-	// Set authentication header
-	if account.IsOAuth() {
-		req.Header.Set("anthropic-beta", claude.DefaultBetaHeader)
-		req.Header.Set("Authorization", "Bearer "+authToken)
-	} else {
-		req.Header.Set("anthropic-beta", claude.APIKeyBetaHeader)
-		// Ollama Cloud Anthropic 兼容端点按实际 base_url 强制 Bearer，
-		// 其余保持 extra/default 行为。
-		setAnthropicAPIKeyAuthHeader(req.Header, account, authToken, account.GetBaseURL())
-	}
-
-	// 账号级请求头覆写：测试请求与真实转发保持一致的最终头
-	account.ApplyHeaderOverrides(req.Context(), req.Header)
 
 	// Get proxy URL
 	proxyURL := ""
@@ -713,7 +757,7 @@ func (s *AccountTestService) testClaudeVertexServiceAccountConnection(c *gin.Con
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 	c.Writer.Flush()
 
-	payload, err := createAccountFingerprintMessagesPayload(ctx, testModelID, prompt)
+	payload, err := createTestPayload(testModelID, prompt)
 	if err != nil {
 		return s.sendErrorAndEnd(c, "Failed to create test payload")
 	}
@@ -810,9 +854,7 @@ func (s *AccountTestService) testBedrockAccountConnection(c *gin.Context, ctx co
 	c.Writer.Flush()
 
 	// Create a minimal Bedrock-compatible payload (no stream, no cache_control)
-	bedrockPayload := buildBedrockTestPayload(testModelID, prompt)
-	applyAccountFingerprintMessages(ctx, bedrockPayload)
-	bedrockBody, _ := json.Marshal(bedrockPayload)
+	bedrockBody, _ := json.Marshal(buildBedrockTestPayload(testModelID, prompt))
 
 	// Use non-streaming endpoint (response is standard Claude JSON)
 	apiURL := BuildBedrockURL(region, testModelID, false)
@@ -957,7 +999,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 			return s.sendErrorAndEnd(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
 		if !openai_compat.ShouldUseResponsesAPI(account.Extra) {
-			return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
+			return s.testOpenAIChatCompletionsConnection(c, credentialAccount, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = buildOpenAIResponsesURLForPlatform(credentialAccount.Platform, normalizedBaseURL)
 	} else {
@@ -985,8 +1027,11 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	if isOAuth {
 		upstreamTestModelID = normalizeOpenAIModelForUpstream(credentialAccount, testModelID)
 	}
+	officialAPIKey := shouldUseStandardOpenAIAPIKeyProbe(credentialAccount, apiURL)
 	payload := createOpenAITestPayload(upstreamTestModelID, isOAuth, prompt)
-	applyAccountFingerprintResponses(ctx, payload, isOAuth)
+	if officialAPIKey {
+		delete(payload, "instructions")
+	}
 	payloadBytes, _ := json.Marshal(payload)
 
 	// Send test_start event once. A task-invalid Agent Identity response may
@@ -1026,8 +1071,14 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	}
 
 	credentialAccount.applyOpenAIHeaderOverrides(req.Header)
-	applyOpenAICodexBetaFeatures(ctx, c, credentialAccount, req.Header)
-	s.applyOpenAIOutboundIdentity(ctx, credentialAccount, req.Header, true)
+	if !officialAPIKey {
+		applyOpenAICodexBetaFeatures(ctx, c, credentialAccount, req.Header)
+	}
+	if officialAPIKey {
+		s.applyStandardProbeIdentity(ctx, credentialAccount, req, true)
+	} else {
+		s.applyOpenAIOutboundIdentity(ctx, credentialAccount, req.Header, true)
+	}
 
 	// Get proxy URL
 	proxyURL := ""
@@ -1358,7 +1409,6 @@ func (s *AccountTestService) testGrokResponsesConnection(c *gin.Context, ctx con
 	if err != nil {
 		return s.sendErrorAndEnd(c, "Failed to create Grok test payload")
 	}
-	payloadBytes = accountFingerprintJSON(ctx, payloadBytes, "responses")
 
 	if !agentIdentityTaskRecoveryWasTried(ctx) {
 		s.sendEvent(c, TestEvent{Type: "test_start", Model: testModelID})
@@ -2255,7 +2305,6 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 	c.Writer.Flush()
 
 	payload := createOpenAIChatCompletionsTestPayload(testModelID, prompt)
-	applyAccountFingerprintMessages(ctx, payload)
 	payloadBytes, _ := json.Marshal(payload)
 
 	s.sendEvent(c, TestEvent{Type: "test_start", Model: testModelID})
@@ -2273,7 +2322,12 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 	// OpenAI 的身份头由最终收口阶段写入，通用覆写不得影响它们。
 	account.applyOpenAIHeaderOverrides(req.Header)
 	applyOpenCodeSessionHeader(c, account, apiURL, req.Header, payloadBytes)
-	s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
+	officialAPIKey := shouldUseStandardOpenAIAPIKeyProbe(account, apiURL)
+	if officialAPIKey {
+		s.applyStandardProbeIdentity(ctx, account, req, true)
+	} else {
+		s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
+	}
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {
@@ -2555,7 +2609,6 @@ func (s *AccountTestService) testGeminiAccountConnection(c *gin.Context, account
 
 	// Create test payload (Gemini format)
 	payload := createGeminiTestPayload(testModelID, prompt)
-	payload = accountFingerprintJSON(ctx, payload, "gemini")
 
 	// Build request based on account type
 	var req *http.Request
@@ -2840,15 +2893,11 @@ func createGeminiTestPayload(modelID string, prompt string) []byte {
 // processGeminiStream processes SSE stream from Gemini API
 func (s *AccountTestService) processGeminiStream(c *gin.Context, body io.Reader) error {
 	reader := bufio.NewReader(body)
-	fingerprint := accountFingerprintPrompt(c.Request.Context()) != ""
 
 	for {
 		line, err := reader.ReadString('\n')
-		if err != nil && (err != io.EOF || line == "" || !fingerprint) {
+		if err != nil {
 			if err == io.EOF {
-				if fingerprint {
-					return s.sendErrorAndEnd(c, "Gemini fingerprint stream ended before finishReason")
-				}
 				s.sendEvent(c, TestEvent{Type: "test_complete", Success: true})
 				return nil
 			}
@@ -2884,9 +2933,6 @@ func (s *AccountTestService) processGeminiStream(c *gin.Context, body io.Reader)
 					if parts, ok := content["parts"].([]any); ok {
 						for _, part := range parts {
 							if partMap, ok := part.(map[string]any); ok {
-								if fingerprint && partMap["thought"] == true {
-									continue
-								}
 								if text, ok := partMap["text"].(string); ok && text != "" {
 									s.sendEvent(c, TestEvent{Type: "content", Text: text})
 								}
@@ -2978,15 +3024,11 @@ func createOpenAIChatCompletionsTestPayload(modelID string, prompt string) map[s
 // processClaudeStream processes the SSE stream from Claude API
 func (s *AccountTestService) processClaudeStream(c *gin.Context, body io.Reader) error {
 	reader := bufio.NewReader(body)
-	fingerprint := accountFingerprintPrompt(c.Request.Context()) != ""
 
 	for {
 		line, err := reader.ReadString('\n')
-		if err != nil && (err != io.EOF || line == "" || !fingerprint) {
+		if err != nil {
 			if err == io.EOF {
-				if fingerprint {
-					return s.sendErrorAndEnd(c, "Anthropic fingerprint stream ended before message_stop")
-				}
 				s.sendEvent(c, TestEvent{Type: "test_complete", Success: true})
 				return nil
 			}

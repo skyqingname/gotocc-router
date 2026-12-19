@@ -564,10 +564,12 @@ function getRingOffset(ring: RingItem): number {
 }
 
 let ringAnimationToken = 0
+let unmounted = false
 
 // Browser frames drive the count-up; non-visual environments (jsdom, SSR)
 // fall back to timers so a pending animation cannot throw after teardown.
 function scheduleRingFrame(callback: () => void) {
+  if (unmounted) return
   if (typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(callback)
     return
@@ -576,6 +578,7 @@ function scheduleRingFrame(callback: () => void) {
 }
 
 function triggerRingAnimation(items: RingItem[]) {
+  if (unmounted) return
   ringAnimated.value = false
   displayPcts.value = items.map(() => 0)
   const token = ++ringAnimationToken
@@ -943,7 +946,7 @@ async function queryKey() {
 
     // Trigger ring animations after DOM update
     nextTick(() => {
-      triggerRingAnimation(ringItems.value)
+      if (!unmounted) triggerRingAnimation(ringItems.value)
     })
 
     appStore.showSuccess(t('keyUsage.querySuccess'))
@@ -987,6 +990,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  unmounted = true
   ringAnimationToken += 1
   if (resetTimer) clearInterval(resetTimer)
 })

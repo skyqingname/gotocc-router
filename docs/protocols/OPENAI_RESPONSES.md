@@ -117,7 +117,12 @@ lower ceiling. On this model, an object at
 `reasoning.experimental.persistent` also obeys an active group ceiling:
 deny mode rejects the request and cap mode removes the object. The gateway
 applies the policy to the final routed model, including passthrough, Chat
-adapters and subsequent WebSocket turns.
+adapters and subsequent WebSocket turns. Historical
+`configuration_update` items remain part of the prompt-cache prefix; only the
+latest recognized active effort is evaluated and rewritten. Empty or unknown
+trailing updates do not shadow it. Usage retains the original requested effort
+separately from the normalized effort actually forwarded, and Responses-to-Chat
+fallback reads the serialized Chat effort after policy application.
 
 The built-in `gpt-6.3-astra` card, including its dated snapshot, is distinct
 from `gpt-6-astra`. Per million tokens it charges $8 input, $40 output,
@@ -166,7 +171,22 @@ a trailing `compaction_trigger`. When the caller supplied no tools, the injected
 declaration keeps tool invocation disabled with `tool_choice=none`. Existing
 explicit choices and caller tools retain their semantics. The dedicated
 `/responses/compact` endpoint is excluded. HTTP normal/passthrough and WS use
-the same normalization after ingress audit.
+the same normalization after ingress audit, except that native upstream
+WebSocket keeps hyphenated `at_` UUIDs in `additional_tools` and matching
+`item_reference` items. OAuth HTTP and a WS turn bridged to HTTP compact both
+IDs together. An HTTP request upgraded to WebSocket retains the original IDs.
+If the upgrade fails before submission, the HTTP fallback compacts the pair.
+API-key traffic and unrelated IDs keep their original spelling.
+Each retry starts from the immutable inbound body so an HTTP transform cannot
+leak into a later native-WS attempt.
+
+For GPT-6.2/6.3 Codex OAuth, system input is rewritten in place to `developer`.
+A synthesized default prefix is inserted once only for an eligible initial
+user-first request, after leading `additional_tools` and `configuration_update`
+items in their original order. Continuations, tool-only input, compact requests
+and requests with explicit instructions do not receive a duplicate prefix.
+System or developer guidance anywhere in the input, including after an earlier
+user turn, also suppresses the synthesized prefix.
 
 A 400 `thinking_signature_invalid` response is eligible for the existing
 encrypted-reasoning recovery only when it identifies encrypted content that
@@ -184,12 +204,14 @@ behavior.
 
 Chat compatibility preserves `developer` roles, named tool choices and legacy
 function-call/result pairing. Responses refusal output maps to Chat's
-`message.refusal`/`delta.refusal` field separately from ordinary content. Delta,
-done and terminal aggregates remain deduplicated. Aggregate-only output does
-not start or extend the token clock. Anthropic thinking blocks retain a
-`signature` field even when empty; an empty field does not represent a verified
-signature. Converted Chat streams retain SSE heartbeat comments without
-counting them as token output.
+`message.refusal`/`delta.refusal` field separately from ordinary content. Chat
+refusal deltas map back to Responses refusal parts and events, and a
+`content_filter` finish reason maps to `incomplete` with reason `content_filter`;
+reasoning is never promoted into a substitute answer. Delta, done and terminal
+aggregates remain deduplicated. Aggregate-only output does not start or extend
+the token clock. Anthropic thinking blocks retain a `signature` field even when
+empty; an empty field does not represent a verified signature. Converted Chat
+streams retain SSE heartbeat comments without counting them as token output.
 
 When Responses is converted to Chat Completions, reported zero-valued token
 details remain present: `input_tokens_details` becomes `prompt_tokens_details`
@@ -470,6 +492,16 @@ account/user/policy authorization domain. Neither policy allows one tenant's
 raw session string to acquire another tenant's routing binding. Legacy
 tenant-less route bindings are not a fallback source.
 
+Responses WebSocket affinity is published only for a final account that passes
+transport eligibility after slot acquisition. A batch fallback wait plan does
+not bind the session; sequential eager binding retains its existing behavior.
+Rejected batch or non-batch WS candidates cannot create, delete, replace or
+extend a valid HTTP fallback binding. This includes losing WS support during
+acquisition or wait planning. A stale completion cannot overwrite a concurrent
+rebind or its TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
+both passthrough and pooled WS; retries and account switches reset the cached
+first body so a previous turn cannot leak into usage logs, filtering or totals.
+
 Execution session, thread and turn identities have a different scope: they are
 mapped for the selected credential owner, and therefore change on owner
 failover while remaining stable for repeated sends to the same owner. Native
@@ -477,7 +509,7 @@ sessions and threads use UUIDv7. Valid incoming UUIDv7 timestamps are retained;
 legacy IDs use an atomic durable UUIDv7 mapping. Installation uses a preserved
 configured device pin or a persistent UUIDv4 mapping. It is carried in body
 `client_metadata` and canonical turn metadata. For authenticated HTTPS/WSS
-Responses on supported official origins, Codex 0.177.3 also sends the mapped
+Responses on supported official origins, Codex 0.177.4 also sends the mapped
 `x-codex-installation-id` when available. Inbound and override values are
 removed before projection. Custom relays, other paths and unauthenticated
 requests receive no direct installation header. Both OAuth and API-key native
@@ -542,8 +574,8 @@ temporarily bypasses a degraded account, a movable Responses continuation does
 not fall back to that account through its older response ID; the temporary
 candidate order is derived from the shared session identity, while the
 canonical sticky binding remains unchanged. Removing an account from the
-requesting group, disabling it, or making it incompatible is always a hard
-invalidation: both ordinary sticky routing and `previous_response_id` routing
+requesting group, disabling it, or making it incompatible with the session
+invalidates the binding. Both ordinary sticky routing and `previous_response_id` routing
 recheck the current account before reuse. Long-lived Responses WebSocket
 connections also run current billing and reload the selected account before
 every turn in `ctx_pool`, `http_bridge`, and `passthrough` modes. The refreshed
@@ -597,30 +629,42 @@ requires fresh evidence of an available credit.
 
 OpenAI capacity-shed signals (`server_is_overloaded`, `slow_down`, and messages
 such as `Our servers are currently overloaded` or `Selected model is at
-capacity`) are request-scoped. The gateway does not retry the same account and
+capacity`) are request-scoped. By default the gateway does not retry the same account and
 does not switch accounts. The first upstream response is returned to the
 client as HTTP 503. Account health, account-wide scheduling, and pause state
 are unchanged. An enabled explicit model-scoped temporary-unschedulable rule
 may park only the already mapped model when its status and error fields match;
 output text, request metadata, and model names cannot trigger that rule. The
-no-retry rule applies whether or not a model cooldown matches.
+default no-retry rule applies whether or not a model cooldown matches.
+
+An administrator can enable [per-reason account switching](CODEX_PUBLIC_ERRORS.md#按错误原因自动切换账号)
+independently of custom text. Only a recognized original error code can opt in.
+For example, `model_overloaded` permits an attempt on a different eligible
+account for `server_is_overloaded` or `slow_down` before semantic output. A
+message-only match, `policy_capacity_unavailable` or the shared public code
+does not activate that switch. The scheduler retains its owner exclusions,
+session and replay checks, account health attribution and switch limits.
+Optional same-account retries yield to owner selection. A recovered attempt
+stays out of the client response. Exhaustion uses the final failure's catalog
+entry. Native WS requires a replayable first turn. Later WS-to-HTTP bridge
+turns must supply a safe current-turn replay payload.
 
 When forwarding these capacity events, Plus uses `server_error` for both
-`server_is_overloaded` and `slow_down`, preserving the original message.
+`server_is_overloaded` and `slow_down`. The public error layer applies the effective catalog message.
 The rewritten event omits embedded retry-delay headers and reset hints.
 This does not remove the reset metadata from real rate-limit events.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
-Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+With switching disabled, Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.
 
 Anthropic `overloaded_error` / HTTP 529 and Grok shared model-capacity errors
 follow the same no-retry rule for the current request.
 
-Transport failures, account-scoped 401/403/429, and OAuth 429 windows keep
-their existing retry and failover behavior.
+Without a matching switch rule, transport failures, account-scoped 401/403/429
+and OAuth 429 windows keep their existing retry and failover behavior.
 
 Account health scoring and permission to try another account are independent.
 A connection failure or gateway timeout explicitly permits a bounded attempt
@@ -680,7 +724,7 @@ Explicit custom-status exclusions retain their existing meaning. Other
 passthrough statuses continue to use their documented classifications.
 
 The replacement becomes the session owner only after accepted semantic output
-or a successful metered result. Later turns retain that owner. Capacity shedding,
+or a successful metered result. Later turns retain that owner. Capacity shedding without an explicit switch rule,
 unsafe continuations that cannot be reconstructed, and failures after actual
 output retain their existing no-replay boundaries on HTTP and WebSocket paths.
 
@@ -1059,6 +1103,22 @@ The complete protocol/source matrix is maintained in
 [`docs/SECURITY_AUDIT_CONTENT_COVERAGE.md`](../SECURITY_AUDIT_CONTENT_COVERAGE.md).
 
 ## Request Replay and Upstream Failures
+
+Custom temporary scheduling rules for HTTP 200 and WebSocket errors inspect only the
+event's error fields, using its explicit 400–599 status before the mapped
+status. Built-in classification and credential-level authentication handling
+retain priority. This includes model-scoped 401 and capacity-shed 503 exceptions
+where eligible, plus 429 and 529 handling. A matching account or model rule
+can write only against the credential generation that sent the request.
+Failure to verify that owner cannot trigger a second, unconditional write.
+Output and instructions cannot supply a matching keyword. WebSocket semantic
+quota signals and transient errors use this same rule. HTTP handshake failures
+retain their original HTTP policy.
+
+Raw Chat and Chat-backed Responses and Messages use the
+[stream idle and client disconnect rules](../GATEWAY_INGRESS_TIMEOUTS.md).
+Losing the downstream during a silent interval stops output while preserving
+observed usage. A drain timeout cannot trigger failover or an upstream penalty.
 
 When a Responses request replays a previous tool call, the gateway preserves an
 item `id` only when its prefix matches the item type. In particular,
@@ -1524,9 +1584,8 @@ first meaningful output remain separate. The obsolete TTFT setting stays removed
 ## v0.2.22 compatibility
 
 Codex `additional_tools` declarations retain their IDs when history storage is
-disabled. UUID-shaped `at_` IDs are compacted consistently with matching
-`item_reference` IDs. Other provider IDs retain their spelling. The raw HTTP/WS
-compatibility path patches the same declarations and references.
+disabled. The transport rules above govern the spelling of UUID-shaped `at_`
+IDs and their matching `item_reference` IDs.
 
 The OpenAI tool-schema adapter removes unsupported regex constraints from
 `pattern` and `patternProperties` while retaining ordinary patterns. JSON

@@ -515,8 +515,11 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	// Official Codex carries its base prompt as a developer input item and sends
 	// no top-level instructions; never add a second, gateway-owned base prompt
 	// for that shape (A07).
-	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses &&
-		!openAIRequestBodyCarriesInstructionContent(body) {
+	// Keep the decision across patch flushes and the subsequent OAuth transform.
+	synthesize := instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses &&
+		!openAIRequestBodyCarriesInstructionContent(body)
+	cacheableDefault := synthesize && !isCompactRequest && usesCacheableCodexDeveloperPrefix(upstreamModel)
+	if synthesize && !cacheableDefault {
 		markPatchSet("instructions", defaultCodexSynthInstructions(upstreamModel))
 	}
 	if billingModel != requestedModel {
@@ -541,6 +544,15 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		markPatchSet("reasoning.effort", effort)
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized reasoning.effort: minimal -> %s (account: %s)", effort, account.Name)
+	}
+	if cacheableDefault {
+		decoded, decodeErr := ensureReqBody()
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if applyCacheableCodexDefault(decoded, upstreamModel) {
+			markDecodedModified()
+		}
 	}
 	if requestView.TextFormatType == "json_schema" || requestView.ResponseFormatType == "json_schema" {
 		decoded, decodeErr := ensureReqBody()
@@ -649,6 +661,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				SkipDefaultInstructions:             true,
 				PreserveToolCallIDs:                 true,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
+				PreserveAdditionalToolsIDs:          account.IsOpenAIOAuthLike(),
 				ResponsesLite:                       responsesLite,
 			})
 			ensureCodexOAuthInstructionsField(decoded)
@@ -657,7 +670,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCodexCLI:                          isCodexCLI,
 				IsCompact:                           isCompactRequest,
+				SkipDefaultInstructions:             cacheableDefault,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
+				PreserveAdditionalToolsIDs:          account.IsOpenAIOAuthLike(),
 				ResponsesLite:                       responsesLite,
 			})
 		}
@@ -931,7 +946,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		if account.UsesOpenAICodexProtocol() && owner.GetOpenAIDeviceID() != "" {
 			var decoded map[string]any
-			if err := json.Unmarshal(body, &decoded); err != nil {
+			if err := decodeOpenAIJSONUseNumber(body, &decoded); err != nil {
 				return nil, err
 			}
 			if applyCodexClientMetadata(decoded, owner) {
@@ -1268,6 +1283,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			s.writeOpenAIWSFallbackErrorResponse(c, account, wsErr)
 			return nil, wsErr
 		}
+	}
+
+	if body, err = compactOpenAIHTTPAdditionalToolsIDs(account, body); err != nil {
+		return nil, fmt.Errorf("normalize HTTP additional_tools ids: %w", err)
 	}
 
 	reasoningEffort := extractOpenAIReasoningEffortFromView(requestView, upstreamModel, billingModel, originalModel)

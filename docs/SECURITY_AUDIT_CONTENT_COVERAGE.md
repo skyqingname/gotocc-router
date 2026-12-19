@@ -59,6 +59,17 @@ Both engines consume the original envelope before outbound namespace migration;
 recognized current user siblings remain auditable, and an unknown-only current
 item passes without an audit supplier request. The shared real-shape fixture is
 `backend/internal/testdata/official_agents/codex_incremental_exec.json`.
+The fixture also includes an object-shaped turn metadata carrier. Its fields
+are context, never current user text. Identity mapping and conversion to the
+official JSON string happen only after audit, on the outbound copy.
+
+For Responses the last-item rule below uses the last recognized boundary.
+An unsupported trailing item alone does not conceal an adjacent recognized
+user message. A recognized control such as a compaction trigger ends the
+preceding user turn, even if an unknown item follows it. Never search the
+whole history for a user message. See `responsesCurrentStart` and
+`TestPromptSnapshotUnknownItemPassesEmptyAndKeepsExtractedSibling`.
+
 `handler/TestCodexIncrementalExecCanonicalAudits` covers HTTP and flat/nested
 WS envelopes; `TestCodexIncrementalExecRealAuditsBeforeSideEffects` exercises
 both real engines, HTTP/WS, and OAuth/API-key candidate types, with zero account
@@ -142,8 +153,9 @@ endpoint or authorize pre-audit provider writes. Scoped administrator Codex
 import parses credentials without creating a gateway inference exemption.
 
 Provider Files ingress uses the same boundary for authenticated
-`POST /v1/files`, `POST /v1/files/upload`, `GET /v1/files`, and
-`GET/DELETE /v1/files/:file_id`. Basic multipart/ID validation precedes audit;
+`POST /v1/files`, `POST /v1/files/upload`, `GET /v1/files`,
+`GET /v1/files/:file_id` and `DELETE /v1/files/:file_id`. Each route has exactly
+one unified handler registration. Basic multipart/ID validation precedes audit;
 account selection, user/account concurrency, ACL/mapping reads and writes, and
 provider traffic follow it. The canonical `provider_files` upload envelope
 contains only an operation and sanitized binary byte count. File bytes are
@@ -162,7 +174,9 @@ unsupported-bridge rejection; its ordinary extracted text remains auditable.
 Model allowlisting leaves the two exact Files upload routes' binary bodies
 unread so the owning handler can enforce bounded private spooling after basic
 validation. This exemption does not bypass authentication, audit, or inference
-model admission.
+model admission. The upstream video PRs' `/files` Prompt Audit exclusion is
+rejected; all five operations retain deny-before-side-effect coverage, and no
+OpenAI video staging or bridge is introduced.
 
 Gateway model discovery and usage metadata (`/v1/models`, model retrieval,
 Codex manifests and local quota, Antigravity models, Gemini native list/get,
@@ -309,12 +323,22 @@ generation in their detached worker after the submit request finishes.
 
 Forwarding-account outbound identity presets are resolved after this boundary
 and account selection. UA/SDK declarations are never audit inputs or an audit bypass.
-Claude billing-header version rewriting uses the selected outbound identity;
-the canonical inbound content shared by both audit engines stays unchanged.
+Claude billing-header version rewriting uses the selected outbound identity.
+Transport-specific `additional_tools`/`item_reference` ID compaction, GPT-6.2/6.3
+system-to-developer rewriting, default-prefix insertion, refusal/content-filter
+mapping and Anthropic server-tool filtering all operate on the outbound document
+after both engines consume the original inbound content. HTTP upgrades keep
+the original tool IDs on WebSocket. A pre-submit fallback compacts IDs only
+on the outgoing HTTP request. Gemini and Antigravity billing-marker filtering
+and Antigravity schema ordering also run only after both audits. The canonical inbound
+content shared by both audit engines stays unchanged.
 OAuth, API-key, Bedrock, Vertex and compatible adapters retain the same ordering.
 Token-count forwarding captures its identity only after ingress audit and
 account selection, before token acquisition or request construction. Signature
 retries reuse that snapshot; they do not re-extract or change the audited input.
+Anthropic Vertex service-account `count_tokens` returns `404 not_found_error`
+after that audit and applicable Claude 5.5 validation, before token acquisition,
+dispatch, usage charge or account penalty.
 All Anthropic-shaped `POST /v1/messages/count_tokens` handlers, including the
 OpenAI bridge and Grok's local estimator, enter the same Anthropic Messages
 audit contract after authentication and basic validation. They retain the raw
@@ -482,7 +506,7 @@ to the retired Prompt Audit production configuration.
 | --- | --- | --- | --- |
 | OpenAI Chat Completions | `instructions`; `tools` and `functions`; `messages[].content`; `messages[].reasoning_content`; `tool_calls[].function.arguments`; `function_call.arguments`; tool/function-role results, including structured content | Last message is current; if the tail contains tool/function results, every consecutive trailing result is current; system/developer context is current audit context. Assistant reasoning is classified as reasoning, while user-role reasoning retains direct-user attribution. | Recognized image/video content blocks |
 | Anthropic Messages | `system`; `tools`; message text and thinking text; client/server tool-use input; tool-result content, including structured content. `POST /v1/messages/count_tokens` uses the same original document for native forwarding, the OpenAI bridge, and Grok local estimation. | Last message is current; system and tool definitions remain current audit context | Recognized image blocks and encrypted `redacted_thinking` blocks; unknown valid blocks do not hide recognized sibling content |
-| OpenAI Responses HTTP and WebSocket | Top-level, `response`-nested, or session-update `instructions`, `tools`, native `input`, legacy Chat-shaped `messages`, legacy string `prompt`, and reusable `prompt.variables`; message/reasoning/refusal text; visible `compaction`, `compaction_summary`, and `compaction_trigger` fields; function/custom/tool-search outputs; local/hosted shell, apply-patch, computer, MCP, code-interpreter, program/program-output, additional-tools, and accepted search call payloads. `POST /v1/responses/input_tokens` uses the same Responses document before any token-count account selection. Fast `service_tier` is a routing/billing field and does not bypass the audit hook. | A present non-null native `input` takes precedence over legacy `messages` and string `prompt`; otherwise `messages` precedes `prompt`. Last input item is current; every consecutive trailing recognized output is current; `tool_search_output.tools` and other dynamic definitions are current context; a claimed system/developer role remains context and all other current roles remain client-controlled. | Encrypted compaction content, IDs, status, fingerprints, recognized media/opaque items, and control envelopes produce no text; unknown frames, item types, sibling fields, and valid-JSON unrecognized structures pass through without an audit-derived block |
+| OpenAI Responses HTTP and WebSocket | Top-level, `response`-nested, or session-update `instructions`, `tools`, native `input`, legacy Chat-shaped `messages`, legacy string `prompt`, and reusable `prompt.variables`; message/reasoning/refusal text; visible `compaction`, `compaction_summary`, and `compaction_trigger` fields; function/custom/tool-search outputs; local/hosted shell, apply-patch, computer, MCP, code-interpreter, program/program-output, additional-tools, and accepted search call payloads. `POST /v1/responses/input_tokens` uses the same Responses document before any token-count account selection. Fast `service_tier` is a routing/billing field and does not bypass the audit hook. | A present non-null native `input` takes precedence over legacy `messages` and string `prompt`; otherwise `messages` precedes `prompt`. Use the last recognized input boundary; an unsupported trailing item does not hide an adjacent extractable sibling; every consecutive trailing recognized output is current; `tool_search_output.tools` and other dynamic definitions are current context; a claimed system/developer role remains context and all other current roles remain client-controlled. | Encrypted compaction content, IDs, status, fingerprints, recognized media/opaque items, and control envelopes produce no text; unknown frames, item types, sibling fields, and valid-JSON unrecognized structures pass through without an audit-derived block |
 | OpenAI Live | Initial session instructions, tools, input, legacy `input_audio_transcription.prompt`/`keywords`, current `audio.input.transcription.prompt`/`keywords`; `session.update`; `transcription_session.update`; `conversation.item.create`; Live-shaped `response.create` | Every initial HTTP session, content-free Sideband connection admission, and accepted Sideband client frame enters the audit hook before its downstream side effect or upstream write | Known control events and unknown frames, session/config fields, item types, or valid-JSON structures may produce no audit input and pass through without an audit-derived close |
 | Managed Codex CLI tasks | String `input` and optional `instructions` through the existing canonical Responses extractor | Input is current direct-user content and instructions remain context; audit precedes every admission effect, private file write and CLI process start | Only the endpoint's documented single-turn text envelope is accepted by basic validation; CLI-internal turns and tools are not client ingress turns |
 | Alpha Search | Deterministically serialized, media-sanitized `commands`, `settings`, and top-level `input`, including `commands.search_query[].q` and Responses-shaped input items | Every extracted value is current; Responses-shaped input retains its item attribution. Successfully extracted siblings remain auditable when another field is incomplete. | Empty collections and media-only values; URLs, base64 payloads, and opaque media fields are omitted from structured text |
@@ -1325,7 +1349,7 @@ empty input, and `TestOfficialCodexGIFBothRealAuditsPrecedeImageSideEffects`
 covers real moderation and Prompt Audit rejection on OAuth/API-key image
 requests before account reads, slots, billing, transport or task effects.
 
-The reviewed managed executable is now `0.177.3`, matching the compiled default
+The reviewed managed executable is now `0.177.4`, matching the compiled default
 outbound identity. Its unchanged `responses-api-proxy` source forwards the
 already-admitted body through the private nonce relay; installation/update
 cannot admit traffic, change credential owners, or bypass either audit engine.
