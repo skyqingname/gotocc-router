@@ -203,6 +203,11 @@
     "Video model for text-to-video, image-to-video, video editing and extension with native synchronized audio": "视频模型，支持文生视频、图生视频、视频编辑和续写，原生同步生成音频",
     "xAI's Grok for chat, coding, agentic tools, and lower hallucination risk": "xAI 的 Grok，适合对话、编程和智能体工具调用，幻觉风险更低",
     "xAI's Grok model for chat, coding, agentic tools, and lower hallucination risk": "xAI 的 Grok 模型，适合对话、编程和智能体工具调用，幻觉风险更低",
-    "xAI's frontier model for long-running agents, coding, knowledge work, and visual projects": "xAI 的前沿模型，适合长时间运行的智能体、编程、知识工作和视觉项目"
+    "xAI's frontier model for long-running agents, coding, knowledge work, and visual projects": "xAI 的前沿模型，适合长时间运行的智能体、编程、知识工作和视觉项目",
+    "ByteDance Seed character model for role-play and story narration, with long narrated stories and multi-character plot interaction": "字节跳动 Seed 角色模型，适合角色扮演和故事讲述，支持长篇叙事与多角色剧情互动",
+    "First model in ByteDance's Coze series, tuned for enterprise production work with stronger coding and agent capabilities and better token efficiency": "字节跳动 Coze 系列首款模型，面向企业生产场景优化，编程和智能体能力更强，token 效率更高",
+    "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window": "Google 高速高效 Gemini 模型，适合高并发工作负载、并行智能体和日常编程，支持五档思考级别和 100 万 token 上下文",
+    "Mistral's 422B-parameter (24B active) multimodal MoE reasoning model for agentic and coding work": "Mistral 4220 亿参数（激活 240 亿）多模态 MoE 推理模型，适合智能体和编程任务",
+    "Mistral's compact 95B-parameter (7B active) multimodal MoE reasoning model that runs on a single GPU": "Mistral 紧凑型 950 亿参数（激活 70 亿）多模态 MoE 推理模型，可在单张 GPU 上运行"
   }
 }

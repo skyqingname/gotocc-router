@@ -6,12 +6,14 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-GoToCC `0.2.29+custom.003` (2026-12-16, branch `codex/release-0.2.29-custom.003`)
-builds on owned main `f8504b73be498f8566bc3897d7ffc8f2db6516cf` and keeps
-`LuckyKuang/sub2api-plus v0.2.29+custom.001` at `05d85bbf6280aa9a7a3eb1f7e84f345e5cc098ab`.
-The signed-in task owner can fetch a completed video directly from the
-configured storage origin using a short-lived file URL. API downloads retain
-the gateway stream. This release adds no database migration.
+GoToCC `0.2.29+custom.003` (2026-12-19, branch `codex/release-0.2.29-custom.003`)
+builds on owned main `f8504b73be498f8566bc3897d7ffc8f2db6516cf` and integrates
+`LuckyKuang/sub2api-plus v0.2.30+custom.001` at `e48bb7965738708200a38650a148d7fb5f27e956`
+with merge commit `35af69f199e36f37918be0c764f248f0052e6be3`. The signed-in task owner can fetch a completed video directly from the
+configured storage origin using a short-lived file URL. API downloads retain the gateway stream.
+This candidate also excludes incompatible account capabilities for file input, returns a clear MP3
+message before upstream selection, and refreshes the models.dev catalog and Dubias fingerprint bank.
+No database migration is included.
 
 GoToCC `0.2.29+custom.002` (2026-12-16, branch `codex/release-0.2.29-custom.002`)
 builds on owned main `e210562bc64d843a95a5e8f12f6e832c4d015438` and keeps

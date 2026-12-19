@@ -125,6 +125,9 @@ const (
 	// credentials["openai_capabilities"] 配置集。仅用于生图意图的 /v1/responses
 	// 调度，避免把请求调度到会在 forward 阶段被降级为 Chat Completions 的账号（#4417）。
 	OpenAIEndpointCapabilityResponses OpenAIEndpointCapability = "responses"
+	// OpenAIEndpointCapabilityFileInput 表示上游可以接收 Responses API 文件输入。
+	// 这是比 Responses 更窄的能力，允许按账号实测结果排除不兼容的中转站。
+	OpenAIEndpointCapabilityFileInput OpenAIEndpointCapability = "file_input"
 )
 
 const openAIEndpointCapabilitiesCredentialKey = "openai_capabilities"
@@ -2177,6 +2180,9 @@ func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapa
 		configured, _ := a.openAIEndpointCapabilitySet()
 		return configured["seedance"] && a.Platform == PlatformOpenAI && a.Type == AccountTypeAPIKey &&
 			strings.TrimSpace(a.GetCredential("base_url")) != ""
+	}
+	if capability == OpenAIEndpointCapabilityFileInput {
+		return a.SupportsOpenAIInputFile()
 	}
 	if capability == "" {
 		return true

@@ -608,6 +608,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		return
 	}
 	service.MarkOpenAIRequestBodyJSONValidated(c)
+	if service.OpenAIRequestContainsMP3Input(body) {
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "当前网关暂不支持 MP3 音频文件输入，请先转写为文本后再提交")
+		return
+	}
+	containsInputFile := service.OpenAIRequestContainsInputFile(body)
 
 	// 使用 gjson 只读提取字段做校验，避免完整 Unmarshal
 	if service.IsCodexCLITask(c.Request.Context()) {
@@ -870,6 +875,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
+	if containsInputFile && requestPlatform == service.PlatformOpenAI {
+		requiredCapability = service.OpenAIEndpointCapabilityFileInput
+	}
 	imageSizeRouted := imageIntent && requestPlatform == service.PlatformOpenAI
 	imageSize := ""
 	if imageSizeRouted {
@@ -1603,6 +1611,11 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		h.anthropicErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
 		return
 	}
+	if service.OpenAIRequestContainsMP3Input(body) {
+		h.anthropicErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "当前网关暂不支持 MP3 音频文件输入，请先转写为文本后再提交")
+		return
+	}
+	containsInputFile := service.OpenAIRequestContainsInputFile(body)
 
 	modelResult := gjson.GetBytes(body, "model")
 	if !modelResult.Exists() || modelResult.Type != gjson.String || modelResult.String() == "" {
@@ -1722,6 +1735,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	// 原请求 ctx 的候选池 immutable，不把选中账号写回。非池请求恒不生效。
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
+	messageCapability := service.OpenAIEndpointCapabilityChatCompletions
+	if containsInputFile && requestPlatform == service.PlatformOpenAI {
+		messageCapability = service.OpenAIEndpointCapabilityFileInput
+	}
 
 	for {
 		if failoverClientGone(c) {
@@ -1741,7 +1758,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			currentRoutingModel,
 			failedAccountIDs,
 			service.OpenAIUpstreamTransportAny,
-			service.OpenAIEndpointCapabilityChatCompletions,
+			messageCapability,
 			false,
 			false,
 			true,
