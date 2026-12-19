@@ -10,7 +10,7 @@ The optional [managed CLI mode](CODEX_CLI.md) uses the fixed official
 `responses-api-proxy` for existing gateway traffic only when both the global
 bridge environment and credential-owning account switches are enabled. It also
 retains the distinct `POST /v1/codex-cli/responses` agent task route. Both modes
-require global permission. Its pinned executable version is `0.177.3`; installing
+require global permission. Its pinned executable version is `0.177.4`; installing
 it never automatically enables a transport or updates Codex identity declarations.
 Runtime installation and wire identity are
 separate checks. A system CLI can execute only after both its exact version and
@@ -21,8 +21,8 @@ Bridge and task execution resolve the same credential-owning account identity as
 gateway forwarding: valid `credentials.user_agent` → valid global
 `openai_codex_user_agent` → compiled default. Invalid/empty candidates fall
 through only to the next source. The exact default remains
-`codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color`, with
-`Originator: codex_cli_rs` and `Version: 0.177.3`. Running an official binary
+`codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color`, with
+`Originator: codex_cli_rs` and `Version: 0.177.4`. Running an official binary
 does not authorize its ambient OS, architecture, terminal or default headers
 to replace the selected identity.
 
@@ -167,9 +167,11 @@ credential-owner metadata. Existing API-key explicit keys may see one cache
 miss when upgrading to this shared derivation; subsequent owner changes keep
 the key stable. Explicit OAuth sharing retains its authorized scope.
 The Codex source-priority matrix below is unchanged. Its manually reviewed
-compiled version is `0.177.3`; the client family and environment stay fixed.
-The manual December 12 upgrade retains the account/global/default source matrix
-and administrator version pins. Government endpoint selection for recognized
+compiled version is `0.177.4`; the client family and environment stay fixed.
+The manual December 13 upgrade retains the account/global/default source matrix
+and administrator version pins. The compiled `0.177.4` identity is independently
+checked against every `minimal_client_version` in the pinned catalog; that check
+does not clamp a valid manual pin. Government endpoint selection for recognized
 native OpenAI API-key issuance prefixes and `X-OpenAI-Fedramp` comes from the
 acquired credential owner, never from the inbound client or a generic header
 override. Explicit base URLs remain authoritative. See
@@ -186,7 +188,7 @@ SDK versions do not update this baseline.
 
 | Preset | Exact default OS/architecture declarations |
 | --- | --- |
-| Codex | `codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color` |
+| Codex | `codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color` |
 | Claude | `X-Stainless-OS: Linux`, `X-Stainless-Arch: x64` |
 | Gemini | `GeminiCLI/0.1.5 (Linux; x64)` |
 | Grok | `grok-shell/1.0.100 (linux; x86_64)` |
@@ -263,6 +265,17 @@ MiniMax API keys use `minimax_apikey`, whereas OAuth uses `minimax`. Bedrock and
 Vertex Claude retain `claude`; Vertex Gemini retains `gemini`. Valid account
 parameters can override global declarations within that family. A custom base
 URL or proxy does not change this rule.
+
+Official `api.anthropic.com` and `api.openai.com` API-key connection tests use
+standard Messages, Responses or Chat Completions probe payloads. They remain provider-bound
+requests: authentication, strict proxy binding and account → global → compiled
+identity precedence still apply. Codex is not a valid identity candidate for the
+standard OpenAI Platform probe, so an absent or invalid non-Codex account/global
+candidate falls through to the probe-only compiled
+[`OpenAI/JS 6.34.0`](https://www.npmjs.com/package/openai/v/6.34.0) SDK identity
+with matching Stainless declarations. OAuth, custom relays, lookalike hosts,
+automatic capability detection and special test modes retain their existing
+payload, identity and transport paths.
 
 Cline and Command Code use the existing compatible-supplier Codex preset by
 default. Their API-key forwarding, model discovery, model protocol catalogs,
@@ -1602,7 +1615,7 @@ The reviewed sources and selected releases are recorded in
 Only the four manually selected product defaults changed; all source-priority
 matrices, administrator version pins, OS/architecture/terminal declarations and
 locked SDK fingerprints retain their contracts. The managed CLI executable is
-pinned at `0.177.3`, matching the reviewed compiled default identity. Settings
+pinned at `0.177.4`, matching the reviewed compiled default identity. Settings
 can explicitly install or update this reviewed runtime; archive and native
 executable digests remain independently pinned. The version-consistency gate
 rejects a runtime or browser catalog that lags behind the compiled default.
@@ -1645,6 +1658,14 @@ A direct caller header, arbitrary override, raw body value or previous owner's
 projection is never a source. Without a mapped value or on a custom relay,
 omit this header. Session and thread IDs remain separate. Manual identity
 selection stays credential owner → global Codex setting → compiled default.
+
+Typed references in string and object forms of embedded turn metadata share
+the same owner mapping, including when fingerprint projection is off.
+The [carrier contract](protocols/CODEX_CLIENT_PROFILES.md) applies to HTTP,
+passthrough, Responses Lite, WS and the WS-to-HTTP bridge. Wire regressions
+cover precision, retries and owner changes in
+`openai_codex_typed_identity_regression_test.go`, `openai_codex_metadata_owner_test.go`
+and `openai_ws_credential_state_regression_test.go`.
 
 Ollama Cloud uses the compatible `ollama_cloud:apikey` policy. Its native
 preset is Codex; explicit account and compatible global mappings take

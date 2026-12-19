@@ -184,7 +184,14 @@ class CompressCliTest(unittest.TestCase):
             self.assertEqual(before, path.read_bytes())
 
     def test_clarified_rules_preserve_publication_and_validation_boundaries(self) -> None:
+        # AGENTS.md Verification and Local Skill. The valid document passes
+        # read-only checks above. Reject partial coverage and agent-specific
+        # routing without rewriting the input or relaxing other boundaries.
         regressions = (
+            ("Run every full local validation matrix serially, including automatic escalation and release candidates",
+             "Run only explicitly requested full validation serially"),
+            ("Any agent adding or changing features can follow skills/task-cli/SKILL.md directly",
+             "Only Codex can follow skills/task-cli/SKILL.md for complex defects"),
             ("release tags, Releases, or publication images", "public images only"),
             ("without explicit publication request", "when convenient"),
             ("Local validation image builds, reuse, and scoped cleanup follow Verification", "Local validation images are unregulated"),
@@ -365,6 +372,119 @@ class CompressCliTest(unittest.TestCase):
         )
         errors = self.validate_text(changed)
         self.assert_error_contains(errors, "owning documentation and tests")
+
+    def test_release_finalization_profile_cannot_lose_deterministic_gate(self) -> None:
+        changed = self.valid_document.replace(
+            "Only a verified published tag on its deterministic finalization tree may use release-finalization",
+            "Finalization may use a smaller check set",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(errors, "deterministic finalization tree")
+
+    def test_release_flow_requires_guarded_cutover_complete_finalization_and_readonly_rehearsal(self) -> None:
+        # Independent requirements from the publishing and finalization contracts.
+        cases = (
+            ("Retain the local proof until enforceable trusted CI origin and protected cutover are verified",
+             "Remove the local proof whenever a same-name CI check succeeds"),
+            ("focused impact profile",
+             "Every PR may choose the smallest check set"),
+            ("release/* candidates require the full profile",
+             "Release candidates may use focused validation"),
+            ("scope digest",
+             "Focused proof does not bind the changed scope"),
+            ("Release candidates require successful full PR-head CI and Security Scan plus exact merge parents/tree",
+             "Release candidates may skip PR checks or compare only the merge SHA"),
+            ("Main pushes must not repeat the full matrix",
+             "Main pushes must repeat the full matrix"),
+            ("Finalization requires successful focused PR gates and completes only after verifying exact merge parents/tree, main containment, and its deterministic [skip ci] merge subject",
+             "Finalization completes when its PR is submitted"),
+            ("Finalization branch commits must not skip PR workflows; no main-push validation workflow is triggered",
+             "Finalization branch commits may skip all PR workflows"),
+            ("Resume already-merged finalization only after independent proof, tree, publication, and merge verification",
+             "Resume merged finalization by observing any successful main run"),
+            ("Only real publication may use write permissions and the release Environment; read-only rehearsals cannot authorize publication",
+             "Rehearsals may authorize publication"),
+            ("Read-only release rehearsals may export local OCI archives without publication credentials or external writes",
+             "Rehearsals may use registry credentials and push images"),
+        )
+        for required, replacement in cases:
+            with self.subTest(required=required):
+                self.assertIn(required, self.valid_document)
+                changed = self.valid_document.replace(required, replacement)
+                self.assert_error_contains(self.validate_text(changed), required)
+
+    def test_all_validation_remains_platform_container_only(self) -> None:
+        changed = self.valid_document.replace(
+            "Host-side validation is forbidden",
+            "Host-side focused validation is allowed",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(errors, "Host-side validation is forbidden")
+
+    def test_macos_validation_and_deployment_require_colima(self) -> None:
+        for required in ("All validation must run in Colima Docker containers on macOS",
+                         "macOS deployments also use Colima Docker"):
+            self.assertIn(required, self.valid_document)
+            changed = self.valid_document.replace(required, "macOS may use any runtime")
+            self.assert_error_contains(self.validate_text(changed), required)
+
+    def test_windows_validation_requires_wsl_linux_checkout(self) -> None:
+        regressions = (
+            (
+                "On Windows, validation must use an independent checkout on the WSL2 Linux filesystem",
+                "Windows validation may read source from any mounted path",
+            ),
+            (
+                "/mnt/* Windows mounts are forbidden",
+                "/mnt/* Windows mounts are preferred for validation",
+            ),
+            (
+                "commit and push host edits, then pull the WSL checkout before container validation",
+                "edit the WSL checkout independently before validation",
+            ),
+        )
+        for required, weakened in regressions:
+            with self.subTest(requirement=required):
+                self.assertIn(required, self.valid_document)
+                self.assert_error_contains(
+                    self.validate_text(self.valid_document.replace(required, weakened)),
+                    "missing protected content",
+                )
+
+    def test_validation_ephemeral_cleanup_remains_mandatory(self) -> None:
+        changed = self.valid_document.replace(
+            "After every validation remove project validation containers, temporary resources, and historical writable snapshots",
+            "Validation cleanup is optional",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(errors, "After every validation remove")
+
+    def test_current_validation_generation_must_remain_reusable(self) -> None:
+        changed = self.valid_document.replace(
+            "Retain only project validation images and dependency caches whose deterministic identities match the current pinned toolchain and dependency-lock inputs",
+            "Delete all project validation images and caches",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(errors, "Retain only project validation images")
+
+    def test_stale_validation_cleanup_remains_scoped(self) -> None:
+        changed = self.valid_document.replace(
+            "Remove stale project validation generations without pruning unrelated projects or global runtime resources",
+            "Prune the container runtime after validation",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(errors, "without pruning unrelated projects")
+
+    def test_tag_workflow_must_reuse_exact_pr_and_merge_evidence(self) -> None:
+        changed = self.valid_document.replace(
+            "The tag workflow must reuse that exact evidence rather than rerun the application matrix",
+            "The tag workflow validates the release",
+        )
+        errors = self.validate_text(changed)
+        self.assert_error_contains(
+            errors,
+            "reuse that exact evidence rather than rerun the application matrix",
+        )
 
     def test_unknown_source_path_fails(self) -> None:
         changed = self.valid_document.replace(

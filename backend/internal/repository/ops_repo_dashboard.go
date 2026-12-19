@@ -32,6 +32,12 @@ func (r *opsRepository) GetDashboardOverview(ctx context.Context, filter *servic
 	if !mode.IsValid() {
 		mode = service.OpsQueryModeRaw
 	}
+	// Overall pre-aggregated buckets may have been computed before video groups
+	// were removed from the monitoring surface. Raw aggregation applies the same
+	// exclusion to the complete window and keeps the displayed rate accurate.
+	if strings.TrimSpace(filter.Platform) == "" && (filter.GroupID == nil || *filter.GroupID <= 0) {
+		mode = service.OpsQueryModeRaw
+	}
 
 	var overview *service.OpsDashboardOverview
 	var err error
@@ -430,7 +436,7 @@ func (r *opsRepository) listHourlyMetricsRows(ctx context.Context, filter *servi
 		return []opsHourlyMetricsRow{}, nil
 	}
 
-	where := "bucket_start >= $1 AND bucket_start < $2"
+	where := "bucket_start >= $1 AND bucket_start < $2 AND COALESCE(platform, '') <> 'video'"
 	args := []any{start.UTC(), end.UTC()}
 	idx := 3
 
@@ -1029,8 +1035,13 @@ func buildUsageWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 	}
 
 	idx := startIndex
-	clauses := make([]string, 0, 4)
+	clauses := make([]string, 0, 5)
 	args = make([]any, 0, 4)
+
+	// Video groups stay routable and continue to write their operational records,
+	// but are deliberately outside the Ops monitoring surface.
+	join = "LEFT JOIN groups g ON g.id = ul.group_id LEFT JOIN accounts a ON a.id = ul.account_id"
+	clauses = append(clauses, "COALESCE(NULLIF(g.platform,''), NULLIF(a.platform,''), '') <> 'video'")
 
 	args = append(args, start)
 	clauses = append(clauses, fmt.Sprintf("ul.created_at >= $%d", idx))
@@ -1047,7 +1058,6 @@ func buildUsageWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 	if platform != "" {
 		// Prefer group.platform when available; fall back to account.platform so we don't
 		// drop rows where group_id is NULL.
-		join = "LEFT JOIN groups g ON g.id = ul.group_id LEFT JOIN accounts a ON a.id = ul.account_id"
 		args = append(args, platform)
 		clauses = append(clauses, fmt.Sprintf("COALESCE(NULLIF(g.platform,''), a.platform) = $%d", idx))
 		idx++
@@ -1077,6 +1087,7 @@ func buildErrorWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 	idx++
 
 	clauses = append(clauses, "is_count_tokens = FALSE")
+	clauses = append(clauses, "COALESCE(platform, '') <> 'video'")
 
 	if groupID != nil && *groupID > 0 {
 		args = append(args, *groupID)

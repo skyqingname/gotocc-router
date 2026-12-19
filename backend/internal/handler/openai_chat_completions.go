@@ -70,6 +70,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
 		return
 	}
+	if service.OpenAIRequestContainsMP3Input(body) {
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "当前网关暂不支持 MP3 音频文件输入，请先转写为文本后再提交")
+		return
+	}
+	containsInputFile := service.OpenAIRequestContainsInputFile(body)
 
 	modelResult := gjson.GetBytes(body, "model")
 	if !modelResult.Exists() || modelResult.Type != gjson.String || modelResult.String() == "" {
@@ -199,6 +204,10 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	// 原请求 ctx 的候选池 immutable，不把选中账号写回。非池请求恒不生效。
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
+	chatCapability := service.OpenAIEndpointCapabilityChatCompletions
+	if containsInputFile && requestPlatform == service.PlatformOpenAI {
+		chatCapability = service.OpenAIEndpointCapabilityFileInput
+	}
 
 	for {
 		if failoverClientGone(c) {
@@ -214,7 +223,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			forwardModel,
 			failedAccountIDs,
 			service.OpenAIUpstreamTransportAny,
-			service.OpenAIEndpointCapabilityChatCompletions,
+			chatCapability,
 			false,
 			false,
 			true,

@@ -218,6 +218,10 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 		rulesEnabled++
 
 		scopePlatform, scopeGroupID, scopeRegion := parseOpsAlertRuleScope(rule.Filters)
+		if strings.EqualFold(strings.TrimSpace(scopePlatform), PlatformVideo) {
+			s.resetRuleState(rule.ID, now)
+			continue
+		}
 
 		windowMinutes := rule.WindowMinutes
 		if windowMinutes <= 0 {

@@ -1,10 +1,19 @@
 # Database Migrations
 
+<<<<<<< HEAD
 GoToCC maps Plus 321–326 to 352–357 in order. Migration 357 enables Ollama Cloud
 monitors. Migration 354 adds order principal and refund fields and keeps the
 per-order, per-recipient uniqueness from 268 for three-generation rebates.
 
 Migration `356_affiliate_order_available_quota.sql` tracks the available
+=======
+Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
+The empty default retains all-day checking. A nonempty value specifies one
+daily `HH:mm-HH:mm` window with distinct endpoints, including overnight ranges.
+See [channel monitoring](../../docs/CHANNEL_MONITOR.md#v1-每日监控时段).
+
+Migration `325_affiliate_order_available_quota.sql` tracks the available
+>>>>>>> refs/tags/v0.2.30+custom.001
 portion of each order rebate so a pending refund holds only that order's
 unpaid quota. On deployments that already used migration 354, the backfill
 attributes the existing aggregate to the newest remaining credits first.

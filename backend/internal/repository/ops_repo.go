@@ -966,9 +966,9 @@ func escapeLikePattern(s string) string {
 }
 
 func buildOpsErrorLogsWhere(filter *service.OpsErrorLogFilter) (string, []any) {
-	clauses := make([]string, 0, 12)
+	clauses := make([]string, 0, 13)
 	args := make([]any, 0, 12)
-	clauses = append(clauses, "1=1")
+	clauses = append(clauses, "1=1", "COALESCE(e.platform, '') <> 'video'")
 
 	phaseFilter := ""
 	if filter != nil {
@@ -1143,9 +1143,9 @@ func opsFilterIncludesRecoveredProviderRows(filter *service.OpsErrorLogFilter, p
 }
 
 func buildOpsSystemLogsWhere(filter *service.OpsSystemLogFilter) (string, []any, bool) {
-	clauses := make([]string, 0, 10)
+	clauses := make([]string, 0, 11)
 	args := make([]any, 0, 10)
-	clauses = append(clauses, "1=1")
+	clauses = append(clauses, "1=1", "COALESCE(l.platform, '') <> 'video'")
 	hasConstraint := false
 
 	if filter != nil && filter.StartTime != nil && !filter.StartTime.IsZero() {

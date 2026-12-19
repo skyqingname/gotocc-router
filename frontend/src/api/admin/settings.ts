@@ -1168,6 +1168,8 @@ export interface UpdateSettingsRequest {
 }
 
 export interface CodexPublicErrorItem {
+  auto_switch_allowed: boolean;
+  auto_switch: boolean;
   key: string;
   group: "request" | "service" | "transport" | "media" | string;
   public_code: string | null;
@@ -1183,6 +1185,7 @@ export interface CodexPublicErrorSnapshot {
 }
 
 export interface PatchCodexPublicErrorMessagesRequest {
+  auto_switch?: Record<string, boolean>;
   revision: string;
   custom_enabled?: boolean;
   changes?: Record<string, string | null>;

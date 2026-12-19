@@ -18,8 +18,9 @@ func (r *opsRepository) ListRequestDetails(ctx context.Context, filter *service.
 	page, pageSize, startTime, endTime := filter.Normalize()
 	offset := (page - 1) * pageSize
 
-	conditions := make([]string, 0, 16)
+	conditions := make([]string, 0, 17)
 	args := make([]any, 0, 24)
+	conditions = append(conditions, "COALESCE(platform, '') <> 'video'")
 
 	// Placeholders $1/$2 reserved for time window inside the CTE.
 	args = append(args, startTime.UTC(), endTime.UTC())

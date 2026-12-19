@@ -1,6 +1,6 @@
 {
   "reference_repository": "https://github.com/Ikaleio/dubias",
-  "reference_commit": "720dadf3589b2db2ca4f3646f688915349631bfb",
+  "reference_commit": "9db0f219503bbad738f98d26624992486e47108a",
   "reference_website": "https://lm.ikale.io/",
   "challenge_count": 3,
   "max_output_tokens": 8192,

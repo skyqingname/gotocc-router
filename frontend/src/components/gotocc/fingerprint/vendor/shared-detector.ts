@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 import { countNumbers, hellingerFeature, orderedBlockFeature, parseNumbers, requestedNumbers } from './fingerprint-core.js'
+import { rerank } from './rerank'
 import { positionalDecision, type PositionalHead } from './positional'
 import type { Analysis, Bank, Output } from './types'
 
@@ -37,8 +38,10 @@ export interface SharedDetector {
   bank_built_at:string
   model_ids:string[]
   response_counts:number[]
+  rerank?:Matrix
+  rerank_version?:1|2
   calibration_sha256?:string|null
-  calibration?:null|{schema:'shared-confidence-v2';method:'ranking-temperature';tau:number;
+  calibration?:null|{schema:'shared-confidence-v2';method:'ranking-temperature';tau:number;rerank_tau?:number;transition_tau?:number;
     binding:{base_sha256:string;reference_sha256:string;model_ids:string[]};calibration_run:string}
   ranker:{head_params:Preprocessing;full_params:Preprocessing;lda_weights:Matrix;lda_bias:Vector;
     references:Matrix[];bank:{hellinger:FeatureBank;ordered_blocks:FeatureBank & {environment_centroids:Matrix[]}}
@@ -96,21 +99,33 @@ export function nearestModels(artifact:SharedDetector,count=5) {
   })
 }
 
+export function rankingTemperature(artifact:SharedDetector) {
+  const head=artifact.calibration
+  if (!artifact.rerank) return head?.tau
+  return artifact.rerank_version===2 ? head?.transition_tau : head?.rerank_tau
+}
+
 /** Closed-set probabilities from the calibration bound to this ranker; null when none matches. */
 export function calibrateRanking(ranking:Vector,artifact:SharedDetector):Vector|null {
   const head=artifact.calibration,binding=head?.binding
-  if(!head || !binding || head.schema!=='shared-confidence-v2' || head.method!=='ranking-temperature' ||
-    !Number.isFinite(head.tau) || head.tau<.001 || head.tau>1000 ||
+  const tau=rankingTemperature(artifact)
+  if(tau===undefined || !head || !binding || head.schema!=='shared-confidence-v2' || head.method!=='ranking-temperature' ||
+    !Number.isFinite(tau) || tau<.001 || tau>1000 ||
     binding.base_sha256!==artifact.base_sha256 || binding.reference_sha256!==artifact.source_reference_sha256 ||
     binding.model_ids.length!==ranking.length || ranking.length!==artifact.model_ids.length || !ranking.every(Number.isFinite) ||
     !binding.model_ids.every((id,i)=>id===artifact.model_ids[i]))return null
-  const logits=ranking.map(score=>head.tau*score)
+  const logits=ranking.map(score=>tau*score)
   const maximum=Math.max(...logits),weights=logits.map(value=>Math.exp(value-maximum)),sum=weights.reduce((a,b)=>a+b,0)
   return weights.map(value=>value/sum)
 }
 
 export function rankSharedNumbers(numbers:Matrix,artifact:SharedDetector):Vector {
-  const a=artifact.ranker,full=numbers.map(blocks)
+  const scores=baseRanking(numbers,artifact.ranker)
+  return artifact.rerank?rerank(scores,numbers,artifact.rerank,artifact.rerank_version??1):scores
+}
+
+export function baseRanking(numbers:Matrix,a:SharedDetector['ranker']):Vector {
+  const full=numbers.map(blocks)
   const ax=full.map(b=>transform(b,a.full_params))
   const lda=numbers.map(n=>{
     const x=transform(blocks(n.slice(0,128)),a.head_params)
@@ -125,9 +140,9 @@ export function rankSharedNumbers(numbers:Matrix,artifact:SharedDetector):Vector
   return ranking
 }
 
-// The adjacent-pair limits are the 99.5% quantiles over reference three-answer groups.
+// Keep the original shape gate for detectors trained before shortlist scoring.
 // Some models avoid nearby values across several positions despite weak lag-1 signals (#40).
-const SEQUENCE_LIMITS={autocorrelation:-.23,small_step_share:.05,nearby_pair_share:.07}
+const SEQUENCE_LIMITS={autocorrelation:-.23,small_step_share:.05,nearby_pair_share:.07,rerank_nearby_share:.08}
 
 function nearbyPairShare(numbers:Vector):number {
   let close=0, pairs=0
@@ -140,7 +155,7 @@ function nearbyPairShare(numbers:Vector):number {
   return close/pairs
 }
 
-function sequenceShape(numbers:Matrix) {
+function sequenceShape(numbers:Matrix,hasRerank:boolean) {
   const shapes=numbers.map(n=>{
     const m=mean(n),variance=mean(n.map(x=>(x-m)**2)),steps=n.slice(1).map((x,i)=>x-n[i])
     return {autocorrelation:variance?mean(steps.map((_,i)=>(n[i+1]-m)*(n[i]-m)))/variance:1,
@@ -149,7 +164,7 @@ function sequenceShape(numbers:Matrix) {
   const autocorrelation=median(shapes.map(s=>s.autocorrelation)),small_step_share=median(shapes.map(s=>s.small_step_share))
   return {autocorrelation,small_step_share,
     model_like:autocorrelation<=SEQUENCE_LIMITS.autocorrelation || small_step_share<=SEQUENCE_LIMITS.small_step_share ||
-      median(numbers.map(nearbyPairShare))<=SEQUENCE_LIMITS.nearby_pair_share}
+      median(numbers.map(nearbyPairShare))<=(hasRerank?SEQUENCE_LIMITS.rerank_nearby_share:SEQUENCE_LIMITS.nearby_pair_share)}
 }
 
 export function analyzeSharedOutputs(outputs:Output[],bank:Bank,artifact:SharedDetector,options:{allowPartial?:boolean}={}):Analysis {
@@ -166,7 +181,7 @@ export function analyzeSharedOutputs(outputs:Output[],bank:Bank,artifact:SharedD
   // Diagnostics count what was written; the ranking sees what enrollment kept of every reference answer.
   const scored=parsed.map((numbers,i)=>requestedNumbers(numbers,outputs[i].expected_count))
   const accepted=scored.filter((_,i)=>diagnostics[i].accepted)
-  const sequence=used?sequenceShape(accepted):null
+  const sequence=used?sequenceShape(accepted,!!artifact.rerank):null
   const common={probability:null,probability_status:'unavailable',
     used_outputs:used,diagnostics,sequence,method:'shared-detector-v2',
     model_version:{base_sha256:artifact.base_sha256}}
@@ -207,7 +222,7 @@ export function analyzeSharedOutputs(outputs:Output[],bank:Bank,artifact:SharedD
     probability_status:probabilities?'reference_calibrated':'unavailable',
     probability_scope:probabilities?'reference-closed-set':null,
     calibration:probabilities?{method:artifact.calibration!.method,run:artifact.calibration!.calibration_run,
-      tau:artifact.calibration!.tau,sha256:artifact.calibration_sha256??null}:null,
+      tau:rankingTemperature(artifact)!,sha256:artifact.calibration_sha256??null}:null,
     evidence:{insufficient:true,
       label:probabilities?'库内校准排名':'未校准排名',
       reason:probabilities?'置信度是参考库内的闭集相对概率，不包含库外模型。':'校准参数与当前检测器不匹配，置信度不可用。候选顺序由排名分数决定。',

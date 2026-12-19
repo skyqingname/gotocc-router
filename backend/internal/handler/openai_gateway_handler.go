@@ -608,6 +608,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		return
 	}
 	service.MarkOpenAIRequestBodyJSONValidated(c)
+	if service.OpenAIRequestContainsMP3Input(body) {
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "当前网关暂不支持 MP3 音频文件输入，请先转写为文本后再提交")
+		return
+	}
+	containsInputFile := service.OpenAIRequestContainsInputFile(body)
 
 	// 使用 gjson 只读提取字段做校验，避免完整 Unmarshal
 	if service.IsCodexCLITask(c.Request.Context()) {
@@ -870,6 +875,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
+	if containsInputFile && requestPlatform == service.PlatformOpenAI {
+		requiredCapability = service.OpenAIEndpointCapabilityFileInput
+	}
 	imageSizeRouted := imageIntent && requestPlatform == service.PlatformOpenAI
 	imageSize := ""
 	if imageSizeRouted {
@@ -1603,6 +1611,11 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		h.anthropicErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
 		return
 	}
+	if service.OpenAIRequestContainsMP3Input(body) {
+		h.anthropicErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "当前网关暂不支持 MP3 音频文件输入，请先转写为文本后再提交")
+		return
+	}
+	containsInputFile := service.OpenAIRequestContainsInputFile(body)
 
 	modelResult := gjson.GetBytes(body, "model")
 	if !modelResult.Exists() || modelResult.Type != gjson.String || modelResult.String() == "" {
@@ -1722,6 +1735,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	// 原请求 ctx 的候选池 immutable，不把选中账号写回。非池请求恒不生效。
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
+	messageCapability := service.OpenAIEndpointCapabilityChatCompletions
+	if containsInputFile && requestPlatform == service.PlatformOpenAI {
+		messageCapability = service.OpenAIEndpointCapabilityFileInput
+	}
 
 	for {
 		if failoverClientGone(c) {
@@ -1741,7 +1758,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			currentRoutingModel,
 			failedAccountIDs,
 			service.OpenAIUpstreamTransportAny,
-			service.OpenAIEndpointCapabilityChatCompletions,
+			messageCapability,
 			false,
 			false,
 			true,
@@ -3046,7 +3063,13 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	cyberBlockedThisConn := false
 	cyberBlockPendingAfterFailover := false
 	var cyberTurnBodiesMu sync.Mutex
-	cyberTurnBodies := map[int][]byte{1: append([]byte(nil), firstMessage...)}
+	cyberTurnBodies := make(map[int][]byte)
+	resetCyberTurnBodies := func(firstPayload []byte) {
+		cyberTurnBodiesMu.Lock()
+		clear(cyberTurnBodies)
+		cyberTurnBodies[1] = append([]byte(nil), firstPayload...)
+		cyberTurnBodiesMu.Unlock()
+	}
 	setCyberTurnBody := func(turn int, payload []byte) {
 		cyberTurnBodiesMu.Lock()
 		cyberTurnBodies[turn] = append([]byte(nil), payload...)
@@ -4144,6 +4167,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				turnBillingAPIKey := turnBillingAPIKeys.forTurn(turn, apiKey)
 				turnPricingSnapshot := turnPricing.snapshotForTurn(turn)
 				cyberBlocked := service.GetOpsCyberPolicy(c) != nil
+				nativeV2 := service.HasCompactionTriggerInInput(cyberBlockBody)
 				h.submitOpenAIUsageRecordTask(usageObservationCtx, result, func(taskCtx context.Context) {
 					if err := h.gatewayService.RecordUsage(taskCtx, &service.OpenAIRecordUsageInput{
 						PricingSnapshot:    turnPricingSnapshot,
@@ -4162,6 +4186,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						QuotaPlatform:      quotaPlatform,
 						SessionID:          sessionID,
 						ChannelUsageFields: turnUsageFields,
+						NativeCompactionV2: nativeV2,
 						PricingAt:          turnRecordPricingAt,
 						CyberBlocked:       cyberBlocked,
 					}); err != nil {
@@ -4183,6 +4208,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		}
 
 		for {
+			// Every proxy attempt starts again at turn 1. A failover continuation
+			// must not inherit bodies or compaction markers from the prior attempt.
+			resetCyberTurnBodies(wsFirstMessage)
 			if err := prepareAttemptInflight(account, wsFirstMessage); err != nil {
 				reqLog.Info("openai.websocket_retry_inflight_reservation_rejected", zap.Int64("account_id", account.ID), zap.Error(err))
 				closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
@@ -5222,6 +5250,10 @@ func (h *OpenAIGatewayHandler) closeOpenAIWSFailoverExhausted(c *gin.Context, co
 	if failoverErr != nil {
 		statusCode = failoverErr.StatusCode
 		responseBody = failoverErr.ResponseBody
+		if frame := failoverErr.StreamFailedFrame; frame != nil && frame.Platform == service.PlatformOpenAI {
+			// The sanitized stream envelope may have dropped the original code.
+			responseBody = frame.Payload
+		}
 		stage = failoverErr.Stage
 	}
 	key, publicStatus := service.ClassifyCodexPublicFailure(statusCode, responseBody)
@@ -5673,6 +5705,11 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 	// 提前拍成标量，避免在下方 goroutine 内访问 gin.Context。
 	sessionID := service.ExtractClientSessionID(c)
 	nativeCompactionV2 := service.IsOpenAINativeCompactionV2(c)
+	if len(cyberBlockBody) > 0 {
+		// WS reuses one gin context across turns; the current body, not the
+		// first turn's marker, defines native compaction for logging and billing.
+		nativeCompactionV2 = service.HasCompactionTriggerInInput(cyberBlockBody)
+	}
 	upstreamModel := strings.TrimSpace(c.GetString(service.OpsUpstreamModelKey))
 	pricingAt := service.RequestPricingAtFromContext(requestCtx)
 	apiKeyPrefix := ""

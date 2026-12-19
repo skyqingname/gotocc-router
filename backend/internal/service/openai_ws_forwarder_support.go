@@ -341,7 +341,7 @@ func (s *OpenAIGatewayService) handleOpenAIWSErrorEventTransientFailure(ctx cont
 		if status == http.StatusTooManyRequests {
 			headers = openAIWSSemantic429Headers(account, canonicalModel, headers)
 		}
-		s.handleOpenAIAccountUpstreamError(ctx, account, status, headers, payload, canonicalModel)
+		s.handleOpenAIInbandAccountError(ctx, account, status, headers, payload, canonicalModel)
 	}
 }
 
@@ -351,10 +351,6 @@ func (s *OpenAIGatewayService) handleOpenAIWSErrorEventTransientFailure(ctx cont
 func (s *OpenAIGatewayService) handleOpenAIWSFailureAccountSideEffects(ctx context.Context, account *Account, canonicalModel string, headers http.Header, payload []byte) bool {
 	message := extractOpenAISSEErrorMessage(payload)
 	status := openAIStreamFailureStatus(payload, message)
-	if status == http.StatusTooManyRequests && account != nil && account.IsOpenAIApiKey() && openAIRouteAttempt(ctx) != nil {
-		s.handleOpenAIAccountUpstreamError(ctx, account, status, openAIWSSemantic429Headers(account, canonicalModel, headers), payload, canonicalModel)
-		return true
-	}
 	switch status {
 	case http.StatusUnauthorized, http.StatusTooManyRequests, 529:
 		s.handleOpenAIStreamTerminalAccountSideEffectsContext(ctx, account, payload, message, headers, canonicalModel)
@@ -371,7 +367,7 @@ func (s *OpenAIGatewayService) handleOpenAIWSFailureAccountSideEffects(ctx conte
 	if status == 0 {
 		return false
 	}
-	s.handleOpenAIAccountUpstreamError(ctx, account, status, headers, payload, canonicalModel)
+	s.handleOpenAIInbandAccountError(ctx, account, status, headers, payload, canonicalModel)
 	return true
 }
 
@@ -859,6 +855,8 @@ func (s *OpenAIGatewayService) persistOpenAIWSRateLimitSignal(ctx context.Contex
 	// 实际拨号 HTTP 429 使用 nil responseBody，必须保留响应头。
 	if len(responseBody) > 0 {
 		headers = openAIWSSemantic429Headers(account, model, headers)
+		s.handleOpenAIInbandAccountError(ctx, account, http.StatusTooManyRequests, headers, responseBody, model)
+		return
 	}
 	s.handleOpenAIAccountUpstreamError(ctx, account, http.StatusTooManyRequests, headers, responseBody, model)
 }
