@@ -95,6 +95,9 @@ func routeAutoAPIKey(c *gin.Context, resolver autoIngressResolver) {
 		}
 	default:
 		model, err = pkghttputil.ExtractGatewayRoutingModel(c.GetHeader("Content-Type"), body, endpoint == service.AutoRouteEndpointLive)
+		if err != nil && strings.HasSuffix(c.FullPath(), "/media/videos") && gjson.ValidBytes(body) {
+			model, err = "gpt-6.3-astra", nil
+		}
 	}
 	if err != nil {
 		middleware.WriteAutoRoutingError(c, infraerrors.BadRequest("invalid_request_error", "Request must contain one unambiguous model string"))
@@ -199,8 +202,10 @@ func autoRouteOperation(c *gin.Context) (string, service.AutoRouteDeferredKind) 
 		return service.CompositeRouteEndpointMessages, ""
 	case "messages/count_tokens":
 		return service.CompositeRouteEndpointCountTokens, ""
-	case "responses", "responses/*subpath":
+	case "responses", "responses/*subpath", "media/videos":
 		return service.CompositeRouteEndpointResponses, ""
+	case "media/videos/:video_id/complete", "media/videos/:video_id/read":
+		return "", service.AutoRouteDeferredResource
 	case "chat/completions":
 		return service.CompositeRouteEndpointChatCompletions, ""
 	case "embeddings":

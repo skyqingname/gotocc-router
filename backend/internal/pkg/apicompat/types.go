@@ -856,6 +856,8 @@ type ChatContentPart struct {
 	ImageURL              *ChatImageURL   `json:"image_url,omitempty"`
 	AudioURL              json.RawMessage `json:"audio_url,omitempty"`
 	InputAudio            *ChatAudioInput `json:"input_audio,omitempty"`
+	VideoURL              json.RawMessage `json:"video_url,omitempty"`
+	InputVideo            json.RawMessage `json:"input_video,omitempty"`
 	File                  *ChatFile       `json:"file,omitempty"`
 }
 

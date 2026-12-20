@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -19,7 +21,22 @@ const (
 	mediaVideoReadLimit  = 36 << 20
 )
 
-var mediaVideoIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+var (
+	mediaVideoIDPattern          = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	ErrMediaVideoBindingNotFound = errors.New("media video binding not found")
+	ErrInvalidMediaVideoRequest  = errors.New("invalid media video request")
+
+	sharedMediaVideoHTTPClient = &http.Client{
+		Transport: &http.Transport{
+			ForceAttemptHTTP2:   false,
+			MaxIdleConns:        64,
+			MaxIdleConnsPerHost: 16,
+			IdleConnTimeout:     90 * time.Second,
+		},
+		Timeout:       120 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+)
 
 // MediaVideoBinding is the key/account ownership recorded for a MuxSense session.
 type MediaVideoBinding struct {
@@ -35,11 +52,10 @@ type MediaVideoBindingCache interface {
 	GetMediaVideoBinding(context.Context, string) (MediaVideoBinding, error)
 }
 
-var ErrMediaVideoBindingNotFound = errors.New("media video binding not found")
-
 func ValidMediaVideoIDForHandler(videoID string) bool {
 	return mediaVideoIDPattern.MatchString(strings.TrimSpace(videoID))
 }
+
 func validMediaVideoID(videoID string) bool { return ValidMediaVideoIDForHandler(videoID) }
 
 func mediaVideoBaseURL(account *Account) (string, error) {
@@ -51,7 +67,7 @@ func mediaVideoBaseURL(account *Account) (string, error) {
 		base = strings.TrimRight(account.GetOpenAIBaseURL(), "/")
 	}
 	u, err := url.Parse(base)
-	if err != nil || u.Scheme == "" || u.Host == "" {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", errors.New("invalid media video account base URL")
 	}
 	if !strings.HasSuffix(strings.TrimRight(u.Path, "/"), "/v1") {
@@ -60,30 +76,35 @@ func mediaVideoBaseURL(account *Account) (string, error) {
 	return strings.TrimRight(u.String(), "/"), nil
 }
 
-func mediaVideoHTTPClient() *http.Client {
-	return &http.Client{Transport: &http.Transport{ForceAttemptHTTP2: false}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+func isUsableMediaVideoAccount(account *Account) bool {
+	return account != nil &&
+		account.IsActive() &&
+		account.IsSchedulable() &&
+		account.IsOpenAIApiKey() &&
+		account.MediaVideoUnderstandingEnabled()
 }
 
-func (s *OpenAIGatewayService) mediaVideoAccount(ctx context.Context, groupID *int64, accountID int64) (*Account, error) {
+func (s *OpenAIGatewayService) mediaVideoAccount(ctx context.Context, groupID *int64, accountID int64, requestedModel string) (*Account, error) {
 	if accountID > 0 {
 		account, err := s.accountRepo.GetByID(ctx, accountID)
-		if err != nil || account == nil || !account.IsActive() || !account.Schedulable || !account.MediaVideoUnderstandingEnabled() || !account.IsOpenAIApiKey() {
+		if err != nil || !isUsableMediaVideoAccount(account) {
 			return nil, ErrNoAvailableAccounts
 		}
-		if groupID != nil && !accountBelongsToGroup(account, *groupID) {
+		if groupID != nil && *groupID > 0 && !accountBelongsToGroup(account, *groupID) {
 			return nil, ErrNoAvailableAccounts
 		}
 		return account, nil
 	}
+	if groupID == nil || *groupID <= 0 {
+		return nil, ErrNoAvailableAccounts
+	}
+
 	accounts, err := s.listSchedulableAccounts(ctx, groupID, PlatformOpenAI)
 	if err != nil {
 		return nil, err
 	}
-	if groupID != nil {
-		fresh, freshErr := s.accountRepo.ListSchedulableByGroupIDAndPlatform(ctx, *groupID, PlatformOpenAI)
-		if freshErr != nil {
-			return nil, freshErr
-		}
+	fresh, freshErr := s.accountRepo.ListSchedulableByGroupIDAndPlatform(ctx, *groupID, PlatformOpenAI)
+	if freshErr == nil {
 		seen := make(map[int64]struct{}, len(accounts))
 		for i := range accounts {
 			seen[accounts[i].ID] = struct{}{}
@@ -94,32 +115,32 @@ func (s *OpenAIGatewayService) mediaVideoAccount(ctx context.Context, groupID *i
 			}
 		}
 	}
-	all, allErr := s.accountRepo.ListSchedulableByPlatform(ctx, PlatformOpenAI)
-	if allErr == nil {
-		seen := make(map[int64]struct{}, len(accounts))
-		for i := range accounts {
-			seen[accounts[i].ID] = struct{}{}
-		}
-		for i := range all {
-			if _, exists := seen[all[i].ID]; !exists {
-				accounts = append(accounts, all[i])
-			}
-		}
-	}
+
+	candidates := make([]Account, 0, len(accounts))
 	for i := range accounts {
-		if accounts[i].MediaVideoUnderstandingEnabled() && accounts[i].IsActive() && accounts[i].IsOpenAIApiKey() {
-			return &accounts[i], nil
+		if isUsableMediaVideoAccount(&accounts[i]) {
+			candidates = append(candidates, accounts[i])
 		}
 	}
-	marked, markedErr := s.accountRepo.FindByExtraField(ctx, accountExtraMediaVideoUnderstanding, true)
-	if markedErr == nil {
-		for i := range marked {
-			if marked[i].MediaVideoUnderstandingEnabled() && marked[i].IsActive() && marked[i].IsOpenAIApiKey() && (groupID == nil || accountBelongsToGroup(&marked[i], *groupID)) {
-				return &marked[i], nil
+	if len(candidates) == 0 {
+		return nil, ErrNoAvailableAccounts
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		if candidates[i].Priority != candidates[j].Priority {
+			return candidates[i].Priority < candidates[j].Priority
+		}
+		return candidates[i].ID < candidates[j].ID
+	})
+	if model := strings.TrimSpace(requestedModel); model != "" {
+		for i := range candidates {
+			if candidates[i].IsModelSupported(model) {
+				selected := candidates[i]
+				return &selected, nil
 			}
 		}
 	}
-	return nil, ErrNoAvailableAccounts
+	selected := candidates[0]
+	return &selected, nil
 }
 
 func accountBelongsToGroup(account *Account, groupID int64) bool {
@@ -144,13 +165,13 @@ func (s *OpenAIGatewayService) forwardMediaVideo(ctx context.Context, account *A
 	if err != nil {
 		return 0, "", nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+endpoint, strings.NewReader(string(body)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+endpoint, bytes.NewReader(body))
 	if err != nil {
 		return 0, "", nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+account.GetCredential("api_key"))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := mediaVideoHTTPClient().Do(req)
+	resp, err := sharedMediaVideoHTTPClient.Do(req)
 	if err != nil {
 		return 0, "", nil, err
 	}
@@ -165,23 +186,38 @@ func (s *OpenAIGatewayService) forwardMediaVideo(ctx context.Context, account *A
 	return resp.StatusCode, resp.Header.Get("Content-Type"), payload, nil
 }
 
+func parseMediaVideoJSONObject(body []byte) (map[string]any, error) {
+	var obj map[string]any
+	if err := json.Unmarshal(body, &obj); err != nil || obj == nil {
+		return nil, ErrInvalidMediaVideoRequest
+	}
+	return obj, nil
+}
+
 func (s *OpenAIGatewayService) CreateMediaVideo(ctx context.Context, groupID *int64, binding MediaVideoBinding, body []byte) (int, string, []byte, error) {
-	var input struct {
-		Model string `json:"model"`
+	obj, err := parseMediaVideoJSONObject(body)
+	if err != nil {
+		return http.StatusBadRequest, "application/json", nil, ErrInvalidMediaVideoRequest
 	}
-	if err := json.Unmarshal(body, &input); err != nil {
-		return 400, "application/json", nil, err
+	model, _ := obj["model"].(string)
+	model = strings.TrimSpace(model)
+	forwardBody := body
+	if model == "" {
+		model = "gpt-6.3-astra"
+		obj["model"] = model
+		encoded, encErr := json.Marshal(obj)
+		if encErr != nil {
+			return http.StatusBadRequest, "application/json", nil, ErrInvalidMediaVideoRequest
+		}
+		forwardBody = encoded
 	}
-	if strings.TrimSpace(input.Model) == "" {
-		input.Model = "gpt-6.3-astra"
-	}
-	account, err := s.mediaVideoAccount(ctx, groupID, 0)
+	account, err := s.mediaVideoAccount(ctx, groupID, 0, model)
 	if err != nil {
 		return http.StatusServiceUnavailable, "application/json", nil, err
 	}
-	status, contentType, payload, err := s.forwardMediaVideo(ctx, account, "/media/videos", body, mediaVideoBodyLimit)
+	status, contentType, payload, err := s.forwardMediaVideo(ctx, account, "/media/videos", forwardBody, mediaVideoBodyLimit)
 	if err != nil {
-		return 502, "application/json", nil, err
+		return http.StatusBadGateway, "application/json", nil, err
 	}
 	if status >= 200 && status < 300 {
 		var response struct {
@@ -191,10 +227,10 @@ func (s *OpenAIGatewayService) CreateMediaVideo(ctx context.Context, groupID *in
 			binding.AccountID, binding.GroupID = account.ID, derefGroupID(groupID)
 			cache, ok := s.cache.(MediaVideoBindingCache)
 			if !ok {
-				return 503, "application/json", nil, errors.New("media video binding cache unavailable")
+				return http.StatusServiceUnavailable, "application/json", nil, errors.New("media video binding cache unavailable")
 			}
 			if err := cache.SetMediaVideoBinding(ctx, response.VideoID, binding, mediaVideoBindingTTL); err != nil {
-				return 502, "application/json", nil, err
+				return http.StatusBadGateway, "application/json", nil, err
 			}
 		}
 	}
@@ -202,23 +238,32 @@ func (s *OpenAIGatewayService) CreateMediaVideo(ctx context.Context, groupID *in
 }
 
 func (s *OpenAIGatewayService) ContinueMediaVideo(ctx context.Context, videoID string, callerAPIKeyID int64, action string, body []byte) (int, string, []byte, error) {
-	if !validMediaVideoID(videoID) {
-		return 404, "application/json", nil, ErrMediaVideoBindingNotFound
+	if !validMediaVideoID(videoID) || (action != "complete" && action != "read") {
+		return http.StatusNotFound, "application/json", nil, ErrMediaVideoBindingNotFound
+	}
+	if _, err := parseMediaVideoJSONObject(body); err != nil {
+		return http.StatusBadRequest, "application/json", nil, ErrInvalidMediaVideoRequest
 	}
 	cache, ok := s.cache.(MediaVideoBindingCache)
 	if !ok {
-		return 503, "application/json", nil, errors.New("media video binding cache unavailable")
+		return http.StatusServiceUnavailable, "application/json", nil, errors.New("media video binding cache unavailable")
 	}
 	binding, err := cache.GetMediaVideoBinding(ctx, videoID)
 	if err != nil || binding.APIKeyID != callerAPIKeyID {
-		return 404, "application/json", nil, ErrMediaVideoBindingNotFound
+		return http.StatusNotFound, "application/json", nil, ErrMediaVideoBindingNotFound
 	}
-	account, err := s.mediaVideoAccount(ctx, nil, binding.AccountID)
+	var boundGroup *int64
+	if binding.GroupID > 0 {
+		gid := binding.GroupID
+		boundGroup = &gid
+	}
+	account, err := s.mediaVideoAccount(ctx, boundGroup, binding.AccountID, "")
 	if err != nil {
-		return 404, "application/json", nil, ErrMediaVideoBindingNotFound
+		return http.StatusNotFound, "application/json", nil, ErrMediaVideoBindingNotFound
 	}
-	if action != "complete" && action != "read" {
-		return 404, "application/json", nil, ErrMediaVideoBindingNotFound
+	limit := int64(mediaVideoBodyLimit)
+	if action == "read" {
+		limit = mediaVideoReadLimit
 	}
-	return s.forwardMediaVideo(ctx, account, fmt.Sprintf("/media/videos/%s/%s", videoID, action), body, mediaVideoReadLimit)
+	return s.forwardMediaVideo(ctx, account, fmt.Sprintf("/media/videos/%s/%s", videoID, action), body, limit)
 }

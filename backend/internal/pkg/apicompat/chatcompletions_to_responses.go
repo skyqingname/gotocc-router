@@ -474,6 +474,14 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 			if audioURL := chatAudioURLValue(p.AudioURL); audioURL != "" && !isEmptyBase64DataURI(audioURL) {
 				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
 			}
+		case "video_url":
+			if videoURL := chatAudioURLValue(p.VideoURL); strings.HasPrefix(strings.ToLower(videoURL), "data:video/") && !isEmptyBase64DataURI(videoURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_file", Filename: "inline-video", FileData: videoURL})
+			}
+		case "input_video":
+			if videoURL := chatAudioURLValue(p.InputVideo); strings.HasPrefix(strings.ToLower(videoURL), "data:video/") && !isEmptyBase64DataURI(videoURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_file", Filename: "inline-video", FileData: videoURL})
+			}
 		case "file":
 			if p.File != nil && (p.File.FileData != "" || p.File.FileID != "") {
 				if audioURL := audioFileDataURL(p.File); audioURL != "" {
