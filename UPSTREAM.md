@@ -6,6 +6,14 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.30+custom.004` (2026-12-21, branch `codex/release-0.2.30-custom.004`)
+builds on owned main `022d8c5baafd88eaca172ef5ef40e72c552c41fd` (`v0.2.30+custom.003`)
+and keeps `LuckyKuang/sub2api-plus v0.2.30+custom.002` at
+`943bd3e2e5ffc3f86e2369164b5c1a739df498f0`. It rotates the Dubias model
+fingerprint Worker asset hash so browsers and CDN edge caches never reuse
+pre-`wasm-unsafe-eval` immutable Worker CSP headers. No database migration is
+included.
+
 GoToCC `0.2.30+custom.003` (2026-12-20, branch `codex/stage1-0.2.30-custom.003`)
 builds on owned main `86069a9520196a6ddbf1809173df80c0d3064004` (`v0.2.29+custom.004`)
 and integrates `LuckyKuang/sub2api-plus v0.2.30+custom.002` at
