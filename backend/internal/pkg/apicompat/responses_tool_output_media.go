@@ -9,6 +9,7 @@ import (
 type responsesToolOutputMedia struct {
 	callID   string
 	imageURL string
+	audioURL string
 }
 
 // LiftResponsesToolOutputMedia moves image parts out of Responses tool outputs
@@ -104,17 +105,18 @@ func liftResponsesToolOutputMediaItem(item map[string]any) (any, []responsesTool
 	callID := strings.TrimSpace(stringValue(item["call_id"]))
 	lifted := make([]responsesToolOutputMedia, 0, len(media))
 	for _, part := range media {
-		if part.ImageURL == nil {
-			continue
+		if part.ImageURL != nil {
+			imageURL := strings.TrimSpace(part.ImageURL.URL)
+			if imageURL != "" {
+				lifted = append(lifted, responsesToolOutputMedia{callID: callID, imageURL: imageURL})
+			}
 		}
-		imageURL := strings.TrimSpace(part.ImageURL.URL)
-		if imageURL == "" {
-			continue
+		if part.Type == "audio_url" {
+			audioURL := chatAudioURLValue(part.AudioURL)
+			if audioURL != "" {
+				lifted = append(lifted, responsesToolOutputMedia{callID: callID, audioURL: audioURL})
+			}
 		}
-		lifted = append(lifted, responsesToolOutputMedia{
-			callID:   callID,
-			imageURL: imageURL,
-		})
 	}
 	return item, lifted, true
 }
@@ -134,10 +136,11 @@ func buildResponsesToolOutputMediaMessage(pending []responsesToolOutputMedia) ma
 			})
 			lastCallID = media.callID
 		}
-		content = append(content, map[string]any{
-			"type":      "input_image",
-			"image_url": media.imageURL,
-		})
+		if media.imageURL != "" {
+			content = append(content, map[string]any{"type": "input_image", "image_url": media.imageURL})
+		} else if media.audioURL != "" {
+			content = append(content, map[string]any{"type": "input_audio", "audio_url": media.audioURL})
+		}
 	}
 
 	return map[string]any{

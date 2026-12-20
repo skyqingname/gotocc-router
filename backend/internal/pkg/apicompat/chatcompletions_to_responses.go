@@ -450,7 +450,7 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 	var responseParts []ResponsesContentPart
 	for _, p := range parts {
 		switch p.Type {
-		case "text":
+		case "text", "input_text":
 			if p.Text != "" || len(p.PromptCacheBreakpoint) > 0 {
 				responseParts = append(responseParts, ResponsesContentPart{
 					PromptCacheBreakpoint: p.PromptCacheBreakpoint,
@@ -458,7 +458,7 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 					Text:                  p.Text,
 				})
 			}
-		case "image_url":
+		case "image_url", "input_image":
 			if p.ImageURL != nil && p.ImageURL.URL != "" && !isEmptyBase64DataURI(p.ImageURL.URL) {
 				responseParts = append(responseParts, ResponsesContentPart{
 					PromptCacheBreakpoint: p.PromptCacheBreakpoint,
@@ -466,19 +466,107 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 					ImageURL:              p.ImageURL.URL,
 				})
 			}
+		case "input_audio":
+			if audioURL := chatAudioDataURL(p.InputAudio, ""); audioURL != "" {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
+			} else if audioURL := chatAudioURLValue(p.AudioURL); audioURL != "" && !isEmptyBase64DataURI(audioURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
+			}
+		case "audio_url":
+			if audioURL := chatAudioURLValue(p.AudioURL); audioURL != "" && !isEmptyBase64DataURI(audioURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
+			}
+		case "video_url":
+			if videoURL := chatAudioURLValue(p.VideoURL); strings.HasPrefix(strings.ToLower(videoURL), "data:video/") && !isEmptyBase64DataURI(videoURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_file", Filename: "inline-video", FileData: videoURL})
+			}
+		case "input_video":
+			if videoURL := chatAudioURLValue(p.InputVideo); strings.HasPrefix(strings.ToLower(videoURL), "data:video/") && !isEmptyBase64DataURI(videoURL) {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_file", Filename: "inline-video", FileData: videoURL})
+			}
 		case "file":
 			if p.File != nil && (p.File.FileData != "" || p.File.FileID != "") {
-				responseParts = append(responseParts, ResponsesContentPart{
-					PromptCacheBreakpoint: p.PromptCacheBreakpoint,
-					Type:                  "input_file",
-					Filename:              p.File.Filename,
-					FileData:              p.File.FileData,
-					FileID:                p.File.FileID,
-				})
+				if audioURL := audioFileDataURL(p.File); audioURL != "" {
+					responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
+				} else {
+					responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_file", Filename: p.File.Filename, FileData: p.File.FileData, FileID: p.File.FileID})
+				}
 			}
 		}
 	}
 	return responseParts
+}
+
+func chatAudioURLValue(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var value string
+	if json.Unmarshal(raw, &value) == nil {
+		return strings.TrimSpace(value)
+	}
+	var object struct {
+		URL string `json:"url"`
+	}
+	if json.Unmarshal(raw, &object) == nil {
+		return strings.TrimSpace(object.URL)
+	}
+	return ""
+}
+
+func audioMime(format string) string {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "mp3":
+		return "audio/mpeg"
+	case "m4a":
+		return "audio/mp4"
+	case "wav":
+		return "audio/wav"
+	case "ogg":
+		return "audio/ogg"
+	case "flac":
+		return "audio/flac"
+	case "aac":
+		return "audio/aac"
+	case "webm":
+		return "audio/webm"
+	default:
+		return "audio/" + strings.ToLower(strings.TrimSpace(format))
+	}
+}
+
+func chatAudioDataURL(input *ChatAudioInput, format string) string {
+	if input == nil || strings.TrimSpace(input.Data) == "" {
+		return ""
+	}
+	if strings.HasPrefix(input.Data, "data:audio/") {
+		return input.Data
+	}
+	if strings.TrimSpace(format) == "" {
+		format = input.Format
+	}
+	format = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(format)), ".")
+	if format == "" {
+		format = "wav"
+	}
+	return "data:" + audioMime(format) + ";base64," + strings.TrimSpace(input.Data)
+}
+
+func audioFileDataURL(file *ChatFile) string {
+	if file == nil || strings.TrimSpace(file.FileData) == "" {
+		return ""
+	}
+	raw := strings.TrimSpace(file.FileData)
+	if strings.HasPrefix(strings.ToLower(raw), "data:audio/") {
+		return raw
+	}
+	name := strings.ToLower(strings.TrimSpace(file.Filename))
+	for _, ext := range []string{"mp3", "wav", "m4a", "aac", "ogg", "flac", "webm"} {
+		if strings.HasSuffix(name, "."+ext) && strings.Contains(raw, ";base64,") {
+			return "data:" + audioMime(ext) + ";base64," + strings.TrimSpace(strings.SplitN(raw, ";base64,", 2)[1])
+		}
+	}
+	return ""
 }
 
 func isEmptyBase64DataURI(raw string) bool {

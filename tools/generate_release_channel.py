@@ -41,7 +41,21 @@ CHANNEL_IMAGE_FILES = (
 )
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 VERSION_RE = re.compile(r"^v\d+\.\d+\.\d+\+custom\.\d{3}$")
+OWNED_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+\+custom\.\d{3}$")
 RUNTIME_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$")
+
+
+def parse_version(value: str, *, label: str) -> tuple[int, int, int, int]:
+    match = (VERSION_RE if value.startswith("v") else OWNED_VERSION_RE).fullmatch(value)
+    if match is None:
+        raise ValueError(f"{label} must use X.Y.Z+custom.NNN")
+    version = value.removeprefix("v")
+    base, custom = version.split("+custom.", 1)
+    major, minor, patch = (int(part) for part in base.split("."))
+    iteration = int(custom)
+    if iteration <= 0:
+        raise ValueError(f"{label} custom iteration must be greater than zero")
+    return major, minor, patch, iteration
 
 
 def quoted(value: str) -> str:
@@ -75,6 +89,17 @@ def load_config() -> dict[str, object]:
     baseline = data["upstream_baseline"]
     if not isinstance(baseline, str) or VERSION_RE.fullmatch(baseline) is None:
         raise ValueError("upstream_baseline must use vX.Y.Z+custom.NNN")
+    owned_path = ROOT / "backend/cmd/server/VERSION"
+    if not owned_path.exists():
+        raise ValueError("backend/cmd/server/VERSION is missing")
+    owned = owned_path.read_text(encoding="utf-8").strip()
+    owned_version = parse_version(owned, label="backend/cmd/server/VERSION")
+    baseline_version = parse_version(baseline, label="upstream_baseline")
+    if owned_version < baseline_version:
+        raise ValueError(
+            "owned version " + owned + " is lower than upstream baseline " + baseline
+            + "; update backend/cmd/server/VERSION before generating release channel"
+        )
 
     runtime_files = data["runtime_files"]
     if not isinstance(runtime_files, list) or not runtime_files:
@@ -218,4 +243,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except ValueError as exc:
+        raise SystemExit(str(exc))

@@ -322,6 +322,16 @@ func RegisterGatewayRoutes(
 		gateway.POST("/images/batches/:id/cancel", h.BatchImage.Cancel)
 		gateway.DELETE("/images/batches/:id", h.BatchImage.DeleteRecord)
 		gateway.DELETE("/images/batches/:id/outputs", h.BatchImage.DeleteOutputs)
+		// MuxSense media understanding is separate from the legacy /videos API.
+		gateway.POST("/media/videos", h.OpenAIGateway.MediaVideoCreate)
+		gateway.POST("/media/videos/:video_id/complete", func(c *gin.Context) {
+			c.Params = append(c.Params, gin.Param{Key: "action", Value: "complete"})
+			h.OpenAIGateway.MediaVideoContinue(c)
+		})
+		gateway.POST("/media/videos/:video_id/read", func(c *gin.Context) {
+			c.Params = append(c.Params, gin.Param{Key: "action", Value: "read"})
+			h.OpenAIGateway.MediaVideoContinue(c)
+		})
 		// OpenAI-compatible clients may create through /videos; xAI receives the
 		// canonical /videos/generations route inside the Grok media forwarder.
 		gateway.POST("/videos", videoCreationHandler)

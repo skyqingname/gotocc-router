@@ -208,6 +208,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	if containsInputFile && requestPlatform == service.PlatformOpenAI {
 		chatCapability = service.OpenAIEndpointCapabilityFileInput
 	}
+	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
+		chatCapability = service.OpenAIEndpointCapabilityMediaVideo
+	}
 
 	for {
 		if failoverClientGone(c) {
@@ -369,6 +372,20 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		// 公开模型 → 选中平台渠道映射 → 账号 model_mapping（forward 服务内应用）。
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
+		}
+		if !gjson.GetBytes(forwardBody, "messages").Exists() && gjson.GetBytes(forwardBody, "input").Exists() {
+			forwardBody = service.NormalizeOpenAIResponsesAudioInput(forwardBody)
+		}
+		if service.OpenAIRequestContainsInlineVideo(forwardBody) {
+			bridgedBody, bridgeErr := h.gatewayService.BridgeInlineVideo(c.Request.Context(), account, forwardBody)
+			if bridgeErr != nil {
+				if accountReleaseFunc != nil {
+					accountReleaseFunc()
+				}
+				h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", bridgeErr.Error(), streamStarted)
+				return
+			}
+			forwardBody = bridgedBody
 		}
 		writerSizeBeforeForward := c.Writer.Size()
 		result, err := func() (*service.OpenAIForwardResult, error) {

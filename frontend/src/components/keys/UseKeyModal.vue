@@ -105,6 +105,14 @@
           {{ t(activeClientTab === 'codex-ws' ? 'keys.useKeyModal.openai.wsTransportHint' : 'keys.useKeyModal.openai.httpTransportHint') }}
         </p>
 
+        <div v-if="showMuxsenseToggle" class="flex items-center justify-between gap-4 rounded-lg border border-gray-200 p-3 dark:border-dark-700" data-testid="muxsense-toggle-row">
+          <div>
+            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ t('keys.useKeyModal.openai.muxsenseTitle') }}</p>
+            <p class="mt-0.5 text-xs surface-muted">{{ t('keys.useKeyModal.openai.muxsenseDescription') }}</p>
+          </div>
+          <Toggle v-model="muxsenseEnabled" data-testid="muxsense-toggle" />
+        </div>
+
         <!-- Codex Authentication Mode -->
         <div
           v-if="showCodexAuthMode"
@@ -319,6 +327,7 @@
 
 <script setup lang="ts">
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import { ref, computed, h, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
@@ -386,6 +395,7 @@ const activeTab = ref<string>('unix')
 const activeClientTab = ref<string>('claude')
 type CodexAuthMode = 'legacy' | 'api-key'
 const codexAuthMode = ref<CodexAuthMode>('api-key')
+const muxsenseEnabled = ref(false)
 type CodexModelManifestState = 'idle' | 'loading' | 'ready' | 'error'
 const codexModelManifestState = ref<CodexModelManifestState>('idle')
 const codexModelManifestContent = ref('')
@@ -508,11 +518,13 @@ watch(() => [props.platform, props.claudeCodeOnly], () => {
   activeTab.value = 'unix'
   activeClientTab.value = defaultClientTab.value
   codexAuthMode.value = 'api-key'
+  muxsenseEnabled.value = false
 }, { immediate: true })
 
 watch(() => props.show, (show) => {
   if (show) {
     codexAuthMode.value = 'api-key'
+  muxsenseEnabled.value = false
   } else {
     resetCodexModelManifest()
   }
@@ -674,6 +686,27 @@ const showCodexAuthMode = computed(() =>
   props.platform === 'openai' &&
   (activeClientTab.value === 'codex' || activeClientTab.value === 'codex-ws')
 )
+
+const showMuxsenseToggle = computed(() =>
+  props.platform === 'openai' &&
+  (activeClientTab.value === 'codex' || activeClientTab.value === 'codex-ws')
+)
+
+function muxsenseGatewayBaseURL(baseUrl: string): string {
+  const normalized = baseUrl.replace(/\/+$/, '')
+  return normalized.endsWith('/v1') ? normalized : `${normalized}/v1`
+}
+
+function muxsenseTomlBlock(baseUrl: string, apiKey: string, model: string): string {
+  if (!muxsenseEnabled.value) return ''
+  return `\n[mcp_servers.muxsense]
+command = "npx"
+args = ["-y", "muxsense-mcp@latest"]
+[mcp_servers.muxsense.env]
+GATEWAY_BASE_URL = "${escapeTomlBasicString(muxsenseGatewayBaseURL(baseUrl))}"
+GATEWAY_API_KEY = "${escapeTomlBasicString(apiKey)}"
+GATEWAY_MODEL = "${escapeTomlBasicString(model)}"\n`
+}
 
 const currentTabs = computed(() => {
   if (!showShellTabs.value) return []
@@ -1168,7 +1201,7 @@ supports_websockets = false
 ${generateCodexProviderAuthConfig(apiKey)}
 
 [features]
-${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}goals = true`
+${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}goals = true${muxsenseTomlBlock(baseUrl, apiKey, model)}`
 
   return buildOpenAICodexFileConfigs(configDir, configContent, apiKey)
 }
@@ -1520,7 +1553,7 @@ ${generateCodexProviderAuthConfig(apiKey)}
 
 [features]
 ${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}responses_websockets_v2 = true
-goals = true`
+goals = true${muxsenseTomlBlock(baseUrl, apiKey, model)}`
 
   return buildOpenAICodexFileConfigs(configDir, configContent, apiKey)
 }

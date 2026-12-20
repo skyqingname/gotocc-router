@@ -43,6 +43,7 @@ type AutoRouteRequest struct {
 	ForcePlatform     string
 	Provider          string
 	ImageGeneration   bool
+	MediaVideo        bool
 	ClaudeCodeClient  bool
 	RequiredGroupID   *int64
 	RequiredAccountID int64
@@ -361,6 +362,9 @@ func autoRouteEndpointSupportsGroup(group *Group, platform, endpoint string) boo
 }
 
 func (s *AutoGroupResolver) accountSupportsEndpoint(account *Account, input AutoRouteRequest) bool {
+	if input.MediaVideo && !account.MediaVideoUnderstandingEnabled() {
+		return false
+	}
 	switch input.Endpoint {
 	case AutoRouteEndpointVideos:
 		if account.Platform == PlatformOpenAI {

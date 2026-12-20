@@ -303,6 +303,8 @@ export default {
       openai: {
         httpTransportHint: 'This uses HTTP streaming (SSE) with incremental output. To reuse a WebSocket connection, select Codex CLI (WebSocket) and confirm group/account support with your administrator. Queuing, retries and model reasoning can also delay first text.',
         wsTransportHint: 'WebSocket can reuse connections. The client-to-gateway and gateway-to-upstream transports are independent; upstreams without WS may use an HTTP/SSE bridge. Enabling WS does not guarantee faster first text.',
+        muxsenseTitle: 'Enable audio and video understanding',
+        muxsenseDescription: 'Add the MuxSense MCP server to this Codex configuration.',
         description: 'Add the following configuration files to your Codex CLI config directory.',
         authModeTitle: 'Codex authentication mode',
         authModeDescription: 'The configuration enables live web search. API Key mode supports native Codex image generation by default. Choose compatibility mode for older clients.',

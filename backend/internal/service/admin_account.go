@@ -501,7 +501,7 @@ func normalizeOpenAIIgnoreDefaultServiceTierDowngradeExtra(platform, accountType
 
 func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]any) (*Account, error) {
 	var err error
-	accountExtra, err = normalizeImageEditsMultipartExtra(input.Platform, input.Type, accountExtra, nil)
+	accountExtra, err = normalizeAccountCapabilityExtras(input.Platform, input.Type, accountExtra, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -749,7 +749,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		if input.Type != "" {
 			effectiveType = input.Type
 		}
-		normalizedExtra, err = normalizeImageEditsMultipartExtra(account.Platform, effectiveType, normalizedExtra, account.Extra)
+		normalizedExtra, err = normalizeAccountCapabilityExtras(account.Platform, effectiveType, normalizedExtra, account.Extra)
 		if err != nil {
 			return nil, err
 		}
@@ -1146,7 +1146,7 @@ func (s *adminServiceImpl) normalizeOpenAIAccountUserAgent(ctx context.Context, 
 // UpdateAccountExtra 仅对 Extra JSONB 做 key 级合并，避免覆盖其它运行态键
 // （如 model_rate_limits / passive_usage_* 等）。
 func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, updates map[string]any) error {
-	if err := validateImageEditsMultipartExtra(updates); err != nil {
+	if err := validateAccountCapabilityExtras(updates); err != nil {
 		return err
 	}
 	if _, policyUpdateRequested := updates[OpenAIOAuthSessionPolicyExtraKey]; policyUpdateRequested {
@@ -1227,7 +1227,7 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 // BulkUpdateAccounts updates multiple accounts in one request.
 // It merges credentials/extra keys instead of overwriting the whole object.
 func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUpdateAccountsInput) (*BulkUpdateAccountsResult, error) {
-	if err := validateImageEditsMultipartExtra(input.Extra); err != nil {
+	if err := validateAccountCapabilityExtras(input.Extra); err != nil {
 		return nil, err
 	}
 	if _, policyUpdateRequested := input.Extra[OpenAIOAuthSessionPolicyExtraKey]; policyUpdateRequested {

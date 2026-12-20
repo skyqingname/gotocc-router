@@ -878,6 +878,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if containsInputFile && requestPlatform == service.PlatformOpenAI {
 		requiredCapability = service.OpenAIEndpointCapabilityFileInput
 	}
+	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
+		requiredCapability = service.OpenAIEndpointCapabilityMediaVideo
+	}
 	imageSizeRouted := imageIntent && requestPlatform == service.PlatformOpenAI
 	imageSize := ""
 	if imageSizeRouted {
@@ -1161,6 +1164,18 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			attemptChannelBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
 		attemptBody := h.deriveOpenAIForwardAttemptBody(reqLog, attemptChannelBody, account, &passthroughFailoverState)
+		attemptBody = service.NormalizeOpenAIResponsesAudioInput(attemptBody)
+		if service.OpenAIRequestContainsInlineVideo(attemptBody) {
+			bridgedBody, bridgeErr := h.gatewayService.BridgeInlineVideo(c.Request.Context(), account, attemptBody)
+			if bridgeErr != nil {
+				if accountReleaseFunc != nil {
+					accountReleaseFunc()
+				}
+				h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", bridgeErr.Error(), streamStarted)
+				return
+			}
+			attemptBody = bridgedBody
+		}
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
 				if accountReleaseFunc != nil {

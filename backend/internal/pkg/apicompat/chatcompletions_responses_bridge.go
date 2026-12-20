@@ -809,6 +809,10 @@ func rewriteToolOutputMediaValue(value any) (any, []ChatContentPart, bool) {
 			}, []ChatContentPart{toolOutputImagePart(imageURL)}, true
 		}
 
+		if audioURL, ok := recognizedToolOutputAudioURL(typed); ok {
+			return map[string]any{"type": "input_text", "text": toolOutputMediaMarker}, []ChatContentPart{{Type: "audio_url", AudioURL: mustRawJSON(audioURL)}}, true
+		}
+
 		content, ok := typed["content"]
 		if !ok {
 			return typed, nil, false
@@ -836,6 +840,22 @@ func recognizedToolOutputImageURL(value map[string]any) (string, bool) {
 	case map[string]any:
 		url, _ := imageURL["url"].(string)
 		return url, strings.TrimSpace(url) != ""
+	default:
+		return "", false
+	}
+}
+
+func recognizedToolOutputAudioURL(value map[string]any) (string, bool) {
+	partType, _ := value["type"].(string)
+	if partType != "input_audio" && partType != "audio" && partType != "audio_url" {
+		return "", false
+	}
+	switch audio := value["audio_url"].(type) {
+	case string:
+		return strings.TrimSpace(audio), strings.TrimSpace(audio) != ""
+	case map[string]any:
+		url, _ := audio["url"].(string)
+		return strings.TrimSpace(url), strings.TrimSpace(url) != ""
 	default:
 		return "", false
 	}
@@ -1070,6 +1090,11 @@ func responsesContentToChatContent(raw json.RawMessage, role string) (json.RawMe
 	return raw, nil
 }
 
+func mustRawJSON(value string) json.RawMessage {
+	raw, _ := json.Marshal(value)
+	return raw
+}
+
 func responsesContentPartsToChatContent(rawParts []json.RawMessage, role string) (json.RawMessage, error) {
 	var textParts []string
 	var chatParts []ChatContentPart
@@ -1089,6 +1114,15 @@ func responsesContentPartsToChatContent(rawParts []json.RawMessage, role string)
 			}
 			textParts = append(textParts, text)
 			chatParts = append(chatParts, ChatContentPart{Type: "text", Text: text})
+		case "input_audio", "audio":
+			audioURL := rawString(part["audio_url"])
+			if audioURL == "" {
+				audioURL = rawNestedString(part["audio_url"], "url")
+			}
+			if audioURL != "" {
+				hasNonText = true
+				chatParts = append(chatParts, ChatContentPart{Type: "audio_url", AudioURL: mustRawJSON(audioURL)})
+			}
 		case "input_image", "image_url":
 			imageURL := rawString(part["image_url"])
 			if imageURL == "" {
@@ -1122,6 +1156,12 @@ func responsesContentPartsToChatContent(rawParts []json.RawMessage, role string)
 
 func chatContentFromSingleResponsesPart(partType string, part map[string]json.RawMessage) (json.RawMessage, error) {
 	switch partType {
+	case "input_audio", "audio":
+		audioURL := rawString(part["audio_url"])
+		if audioURL == "" {
+			audioURL = rawNestedString(part["audio_url"], "url")
+		}
+		return json.Marshal([]ChatContentPart{{Type: "audio_url", AudioURL: mustRawJSON(audioURL)}})
 	case "input_image", "image_url":
 		imageURL := rawString(part["image_url"])
 		if imageURL == "" {
