@@ -127,7 +127,8 @@ const (
 	OpenAIEndpointCapabilityResponses OpenAIEndpointCapability = "responses"
 	// OpenAIEndpointCapabilityFileInput 表示上游可以接收 Responses API 文件输入。
 	// 这是比 Responses 更窄的能力，允许按账号实测结果排除不兼容的中转站。
-	OpenAIEndpointCapabilityFileInput OpenAIEndpointCapability = "file_input"
+	OpenAIEndpointCapabilityFileInput  OpenAIEndpointCapability = "file_input"
+	OpenAIEndpointCapabilityMediaVideo OpenAIEndpointCapability = "media_video_understanding"
 )
 
 const openAIEndpointCapabilitiesCredentialKey = "openai_capabilities"
@@ -2183,6 +2184,9 @@ func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapa
 	}
 	if capability == OpenAIEndpointCapabilityFileInput {
 		return a.SupportsOpenAIInputFile()
+	}
+	if capability == OpenAIEndpointCapabilityMediaVideo {
+		return a.MediaVideoUnderstandingEnabled()
 	}
 	if capability == "" {
 		return true

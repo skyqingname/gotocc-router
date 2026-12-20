@@ -684,3 +684,39 @@ func (c *gatewayCache) MarkLiveCallClosed(ctx context.Context, callHash string, 
 	result, err := markLiveCallClosedScript.Run(ctx, c.rdb, []string{liveCallKey(callHash)}, int64(ttl.Seconds())).Int()
 	return result == 1, err
 }
+
+const mediaVideoBindingPrefix = "gotocc:media_video:"
+
+func (c *gatewayCache) SetMediaVideoBinding(ctx context.Context, videoID string, binding service.MediaVideoBinding, ttl time.Duration) error {
+	if c == nil || c.rdb == nil {
+		return errors.New("gateway cache unavailable")
+	}
+	if !service.ValidMediaVideoIDForHandler(videoID) {
+		return errors.New("invalid media video id")
+	}
+	payload, err := json.Marshal(binding)
+	if err != nil {
+		return err
+	}
+	return c.rdb.Set(ctx, mediaVideoBindingPrefix+videoID, payload, ttl).Err()
+}
+
+func (c *gatewayCache) GetMediaVideoBinding(ctx context.Context, videoID string) (service.MediaVideoBinding, error) {
+	var binding service.MediaVideoBinding
+	if c == nil || c.rdb == nil {
+		return binding, errors.New("gateway cache unavailable")
+	}
+	payload, err := c.rdb.Get(ctx, mediaVideoBindingPrefix+videoID).Bytes()
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return binding, service.ErrMediaVideoBindingNotFound
+		}
+		return binding, err
+	}
+	if err := json.Unmarshal(payload, &binding); err != nil {
+		return binding, err
+	}
+	return binding, nil
+}
+
+var _ service.MediaVideoBindingCache = (*gatewayCache)(nil)

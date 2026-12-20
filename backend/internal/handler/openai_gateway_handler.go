@@ -875,6 +875,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
+	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
+		requiredCapability = service.OpenAIEndpointCapabilityMediaVideo
+	}
 	if containsInputFile && requestPlatform == service.PlatformOpenAI {
 		requiredCapability = service.OpenAIEndpointCapabilityFileInput
 	}
@@ -1161,6 +1164,17 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			attemptChannelBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
 		attemptBody := h.deriveOpenAIForwardAttemptBody(reqLog, attemptChannelBody, account, &passthroughFailoverState)
+		if service.OpenAIRequestContainsInlineVideo(attemptBody) {
+			bridgedBody, bridgeErr := h.gatewayService.BridgeInlineVideo(c.Request.Context(), account, attemptBody)
+			if bridgeErr != nil {
+				if accountReleaseFunc != nil {
+					accountReleaseFunc()
+				}
+				h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", bridgeErr.Error(), streamStarted)
+				return
+			}
+			attemptBody = bridgedBody
+		}
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
 				if accountReleaseFunc != nil {
