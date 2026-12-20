@@ -133,6 +133,7 @@ func routeAutoAPIKey(c *gin.Context, resolver autoIngressResolver) {
 		ClaudeCodeClient: service.IsClaudeCodeClient(c.Request.Context()),
 		Provider:         gjson.GetBytes(body, "provider").String(),
 		ImageGeneration:  service.IsExplicitImageGenerationIntent(c.Request.URL.Path, model, body),
+		MediaVideo:       strings.HasSuffix(c.FullPath(), "/media/videos") || service.OpenAIRequestContainsInlineVideo(body),
 	}
 	if affinity != nil {
 		input.RequiredGroupID = &affinity.GroupID
