@@ -303,6 +303,8 @@ export default {
       openai: {
         httpTransportHint: '当前使用 HTTP 流式传输（SSE），会逐段输出。若要复用 WebSocket 连接，请选择 Codex CLI (WebSocket)，并确认管理员已为分组与账号启用支持；首字慢也可能来自排队、重试或模型推理。',
         wsTransportHint: 'WebSocket 可复用连接，客户端连接本项目和本项目连接上游是两段独立传输。上游不支持 WS 时可能使用 HTTP/SSE 桥接；启用 WS 不保证首字一定更快。',
+        muxsenseTitle: '开启音视频理解支持',
+        muxsenseDescription: '在此 Codex 配置中加入 MuxSense MCP 服务。',
         description: '将以下配置文件添加到 Codex CLI 配置目录中。',
         authModeTitle: 'Codex 认证模式',
         authModeDescription: '兼容模式保留旧版 Codex 配置；API 密钥模式用于授权客户端图片执行器。',

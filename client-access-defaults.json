@@ -1,5 +1,5 @@
 {
-  "openai_model": "gpt-6-astra",
+  "openai_model": "gpt-6.3-astra",
   "grok_model": "grok-4.5",
   "claude_model": "claude-sonnet-5-5",
   "gemini_model": "gemini-3.8-flash",

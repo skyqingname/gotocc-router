@@ -846,6 +846,8 @@ export default {
         responsesModeTextDisabledHint: '未启用 Responses / Chat Completions 端点时，此设置不适用。',
         imageEditsMultipart: '图片编辑转为文件表单',
         imageEditsMultipartDesc:
+        mediaVideoUnderstanding: '支持音视频理解（MuxSense 媒体接口）',
+        mediaVideoUnderstandingDesc: '允许此 OpenAI API Key 账号使用 MuxSense 媒体接口。',
           '上游仅支持 multipart 图片编辑时启用，将 JSON 中的参考图和遮罩转为文件上传。对该账号所有图片编辑模型生效，更换 API 地址后保持；关闭时保留原请求格式。文生图不受影响。',
         imagesUrlToB64Json: '生图结果 URL 转 base64',
         imagesUrlToB64JsonDesc:

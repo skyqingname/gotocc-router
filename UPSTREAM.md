@@ -6,7 +6,10 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-GoToCC `0.2.29+custom.003` (2026-12-19, branch `codex/release-0.2.29-custom.003`)
+GoToCC `0.2.30+custom.003` (2026-12-20, branch `codex/stage1-0.2.30-custom.003`) integrates the current `LuckyKuang/sub2api-plus v0.2.30+custom.002` tag. This candidate adds the release version-floor guard, Dubias WASM CSP allowance, zero-config audio normalization, and the MuxSense media capability surface.
+
+
+Previous GoToCC `0.2.29+custom.003` (2026-12-19, branch `codex/release-0.2.29-custom.003`)
 builds on owned main `f8504b73be498f8566bc3897d7ffc8f2db6516cf` and integrates
 `LuckyKuang/sub2api-plus v0.2.30+custom.001` at `e48bb7965738708200a38650a148d7fb5f27e956`
 with merge commit `35af69f199e36f37918be0c764f248f0052e6be3`. The signed-in task owner can fetch a completed video directly from the

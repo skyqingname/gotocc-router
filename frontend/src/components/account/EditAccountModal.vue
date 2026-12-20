@@ -2177,6 +2177,13 @@
             </div>
             <Toggle v-model="openAIImageEditsMultipartEnabled" data-testid="openai-image-edits-multipart-toggle" />
           </div>
+          <div class="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <label class="input-label mb-0">{{ t('admin.accounts.openai.mediaVideoUnderstanding') }}</label>
+              <p class="mt-1 text-xs surface-muted">{{ t('admin.accounts.openai.mediaVideoUnderstandingDesc') }}</p>
+            </div>
+            <Toggle v-model="mediaVideoUnderstandingEnabled" data-testid="openai-media-video-understanding-toggle" />
+          </div>
           <label class="input-label mb-2 block">{{ t('admin.accounts.openai.endpointCapabilities') }}</label>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label
@@ -3930,6 +3937,7 @@ const openAIResponsesMode = ref<OpenAIResponsesMode>('auto')
 const upstreamRequestIdHeader = ref('')
 const openAIImagesUrlToB64JsonEnabled = ref(false)
 const openAIImageEditsMultipartEnabled = ref(upstreamRequestAdaptations.image_edits_multipart.default)
+const mediaVideoUnderstandingEnabled = ref(false)
 const openAIImageGenerationEnabled = ref(true)
 const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
 const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>(['chat_completions', 'embeddings'])
@@ -4424,6 +4432,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   openAIImageEditsMultipartEnabled.value = typeof extra?.image_edits_multipart === 'boolean'
     ? extra.image_edits_multipart
     : upstreamRequestAdaptations.image_edits_multipart.default
+  mediaVideoUnderstandingEnabled.value = extra?.media_video_understanding === true
   openAIImageGenerationEnabled.value = extra?.openai_image_generation_enabled !== false
   openAIImageSizeTiers.value = readOpenAIImageSizeTiers(extra)
 	autoPause5hThreshold.value = typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null
@@ -6177,6 +6186,7 @@ const handleSubmit = async () => {
       }
 		if (props.account.type === 'apikey') {
         newExtra.image_edits_multipart = openAIImageEditsMultipartEnabled.value
+        newExtra.media_video_understanding = mediaVideoUnderstandingEnabled.value
         if (!openAITextGenerationCapabilityEnabled.value || openAIResponsesMode.value === 'auto') {
           delete newExtra.openai_responses_mode
         } else {

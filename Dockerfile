@@ -59,9 +59,9 @@ FROM --platform=${BUILDPLATFORM} ${GOLANG_IMAGE} AS backend-builder
 
 # Build arguments for version info (set by CI)
 <<<<<<< HEAD
-ARG VERSION=0.2.29+custom.003
+ARG VERSION=0.2.30+custom.003
 =======
-ARG VERSION=0.2.30+custom.001
+ARG VERSION=0.2.30+custom.003
 >>>>>>> refs/tags/v0.2.30+custom.001
 ARG COMMIT=docker
 ARG DATE
@@ -117,9 +117,9 @@ FROM ${POSTGRES_IMAGE} AS pg-client
 FROM ${ALPINE_IMAGE}
 
 <<<<<<< HEAD
-ARG VERSION=0.2.29+custom.003
+ARG VERSION=0.2.30+custom.003
 =======
-ARG VERSION=0.2.30+custom.001
+ARG VERSION=0.2.30+custom.003
 >>>>>>> refs/tags/v0.2.30+custom.001
 
 # Labels

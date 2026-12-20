@@ -750,6 +750,8 @@ export default {
           'Not applicable when the Responses / Chat Completions endpoint is not enabled.',
         imageEditsMultipart: 'Send image edits as multipart',
         imageEditsMultipartDesc:
+        mediaVideoUnderstanding: 'Enable audio and video understanding',
+        mediaVideoUnderstandingDesc: 'Allow this OpenAI API-key account to use the MuxSense media interface.',
           'Enable when the upstream only supports multipart image edits. JSON reference images and masks are uploaded as files for all image edit models on this account, even after its API address changes. Disabled preserves the request format. Image generation is unaffected.',
         imagesUrlToB64Json: 'Image result URL to base64',
         imagesUrlToB64JsonDesc:

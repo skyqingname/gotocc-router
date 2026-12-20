@@ -1,9 +1,9 @@
 FROM golang:1.27.5-alpine
 
 <<<<<<< HEAD
-ARG VERSION=0.2.29+custom.003
+ARG VERSION=0.2.30+custom.003
 =======
-ARG VERSION=0.2.30+custom.001
+ARG VERSION=0.2.30+custom.003
 >>>>>>> refs/tags/v0.2.30+custom.001
 
 WORKDIR /app

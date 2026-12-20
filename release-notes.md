@@ -1,3 +1,16 @@
+## GoToCC 0.2.30+custom.003
+
+### Stage 1 网关适配
+
+- 合入 `LuckyKuang/sub2api-plus v0.2.30+custom.002`，并加入自有版本不得低于上游基线的永久校验。
+- 为默认和自定义 CSP 策略加入 `wasm-unsafe-eval`，使 Dubias 指纹识别的 WASM 重排器可在 Worker 中运行。
+- Chat Completions 与 Responses 之间保留并规范化 `input_audio`、`audio_url` 和音频文件数据。
+- 增加 MuxSense 媒体能力标记与 Codex 配置入口。
+
+### 升级说明
+
+本候选包用于本地验收，尚未发布或部署到生产。
+
 ## GoToCC 0.2.29+custom.004
 
 ### 运维监控移除视频分组并增加上游错误率提醒
