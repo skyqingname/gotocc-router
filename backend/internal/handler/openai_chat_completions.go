@@ -373,7 +373,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
-		forwardBody = service.NormalizeOpenAIResponsesAudioInput(forwardBody)
+		if !gjson.GetBytes(forwardBody, "messages").Exists() && gjson.GetBytes(forwardBody, "input").Exists() {
+			forwardBody = service.NormalizeOpenAIResponsesAudioInput(forwardBody)
+		}
 		if service.OpenAIRequestContainsInlineVideo(forwardBody) {
 			bridgedBody, bridgeErr := h.gatewayService.BridgeInlineVideo(c.Request.Context(), account, forwardBody)
 			if bridgeErr != nil {

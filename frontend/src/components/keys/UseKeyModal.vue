@@ -697,7 +697,7 @@ function muxsenseGatewayBaseURL(baseUrl: string): string {
   return normalized.endsWith('/v1') ? normalized : `${normalized}/v1`
 }
 
-function muxsenseTomlBlock(baseUrl: string, apiKey: string): string {
+function muxsenseTomlBlock(baseUrl: string, apiKey: string, model: string): string {
   if (!muxsenseEnabled.value) return ''
   return `\n[mcp_servers.muxsense]
 command = "npx"
@@ -705,7 +705,7 @@ args = ["-y", "muxsense-mcp@latest"]
 [mcp_servers.muxsense.env]
 GATEWAY_BASE_URL = "${escapeTomlBasicString(muxsenseGatewayBaseURL(baseUrl))}"
 GATEWAY_API_KEY = "${escapeTomlBasicString(apiKey)}"
-GATEWAY_MODEL = "gpt-6.3-astra"\n`
+GATEWAY_MODEL = "${escapeTomlBasicString(model)}"\n`
 }
 
 const currentTabs = computed(() => {
@@ -1201,7 +1201,7 @@ supports_websockets = false
 ${generateCodexProviderAuthConfig(apiKey)}
 
 [features]
-${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}goals = true${muxsenseTomlBlock(baseUrl, apiKey)}`
+${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}goals = true${muxsenseTomlBlock(baseUrl, apiKey, model)}`
 
   return buildOpenAICodexFileConfigs(configDir, configContent, apiKey)
 }
@@ -1553,7 +1553,7 @@ ${generateCodexProviderAuthConfig(apiKey)}
 
 [features]
 ${codexModelCatalogMode.value === 'remote' ? 'api_key_model_discovery = true\n' : ''}${codexAuthMode.value === 'api-key' ? 'image_generation = true\n' : ''}responses_websockets_v2 = true
-goals = true${muxsenseTomlBlock(baseUrl, apiKey)}`
+goals = true${muxsenseTomlBlock(baseUrl, apiKey, model)}`
 
   return buildOpenAICodexFileConfigs(configDir, configContent, apiKey)
 }

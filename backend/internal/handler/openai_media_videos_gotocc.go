@@ -40,6 +40,25 @@ func (h *OpenAIGatewayHandler) MediaVideoCreate(c *gin.Context) {
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
+	if !admitAutoHTTPRoute(c, h.autoGroupResolver, &key) {
+		return
+	}
+	subscription, _ := middleware.GetSubscriptionFromContext(c)
+	if h.billingCacheService != nil && key.User != nil {
+		if err := h.billingCacheService.CheckBillingEligibility(
+			c.Request.Context(),
+			key.User,
+			key,
+			key.Group,
+			subscription,
+			service.QuotaPlatform(c.Request.Context(), key),
+		); err != nil {
+			status, code, message, retryAfter := billingErrorDetails(err)
+			applyBillingQuotaHeaders(c, err, retryAfter)
+			mediaVideoError(c, status, code, code, message)
+			return
+		}
+	}
 	body, ok := readMediaVideoJSON(c)
 	if !ok {
 		return

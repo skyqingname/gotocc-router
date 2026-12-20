@@ -558,7 +558,17 @@ videoReady:
 				if mt == "" {
 					mt = "audio/wav"
 				}
-				replacement = append(replacement, map[string]any{"type": "input_audio", "audio_url": "data:" + mt + ";base64," + data})
+				if isChatRequest {
+					replacement = append(replacement, map[string]any{
+						"type": "input_audio",
+						"input_audio": map[string]any{
+							"data":   data,
+							"format": chatAudioFormatFromMime(mt),
+						},
+					})
+				} else {
+					replacement = append(replacement, map[string]any{"type": "input_audio", "audio_url": "data:" + mt + ";base64," + data})
+				}
 			}
 		}
 		if totalMediaBytes > maxBridgedMediaDecodedBytes {
@@ -601,6 +611,25 @@ videoReady:
 		}
 	}
 	return json.Marshal(replace(root))
+}
+
+func chatAudioFormatFromMime(mime string) string {
+	switch strings.ToLower(strings.TrimSpace(mime)) {
+	case "audio/mpeg", "audio/mp3":
+		return "mp3"
+	case "audio/mp4", "audio/m4a":
+		return "m4a"
+	case "audio/ogg":
+		return "ogg"
+	case "audio/flac":
+		return "flac"
+	case "audio/aac":
+		return "aac"
+	case "audio/webm":
+		return "webm"
+	default:
+		return "wav"
+	}
 }
 
 // BridgeInlineVideo performs the zero-config MuxSense extraction after account selection.
