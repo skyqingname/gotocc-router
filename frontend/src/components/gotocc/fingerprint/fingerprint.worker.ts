@@ -13,7 +13,7 @@ self.onmessage = async (event: MessageEvent<{ type: 'load' | 'analyze'; outputs?
       if (!response.ok || !response.body) throw new Error(`Reference data: HTTP ${response.status}`)
       const decoded = response.body.pipeThrough(new DecompressionStream('gzip'))
       detector = decodeDetector(new Uint8Array(await new Response(decoded).arrayBuffer()))
-      self.postMessage({ type: 'ready' })
+      self.postMessage({ type: 'ready', cspRevision: 'wasm-v2' })
       return
     }
     const analysis = analyzeSharedOutputs(event.data.outputs!, bank, detector, { allowPartial: true })

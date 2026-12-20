@@ -1,3 +1,13 @@
+## GoToCC 0.2.30+custom.004
+
+### 刷新模型指纹 Worker 构建哈希以绕过历史 immutable 缓存
+
+- 更新账号模型指纹检测 Worker 构建产物哈希（替代旧版被浏览器及 CDN `immutable` 缓存锁死旧 CSP 响应头的 `fingerprint.worker-BqN5DXg8.js`），确保在线升级后无需手动清理 Cloudflare 或浏览器缓存即可直接拉取带 `'wasm-unsafe-eval'` 响应头的新 Worker 完成 WebAssembly 重排识别。
+
+### 升级说明
+
+从 `0.2.30+custom.003` 升级无新增数据库迁移。本次提供 Linux arm64 和 amd64 安装包。
+
 ## GoToCC 0.2.30+custom.003
 
 ### 音视频理解网关适配、模型指纹修复与上游基线同步
