@@ -809,6 +809,10 @@ func rewriteToolOutputMediaValue(value any) (any, []ChatContentPart, bool) {
 			}, []ChatContentPart{toolOutputImagePart(imageURL)}, true
 		}
 
+		if audioURL, ok := recognizedToolOutputAudioURL(typed); ok {
+			return map[string]any{"type": "input_text", "text": toolOutputMediaMarker}, []ChatContentPart{{Type: "audio_url", AudioURL: mustRawJSON(audioURL)}}, true
+		}
+
 		content, ok := typed["content"]
 		if !ok {
 			return typed, nil, false
@@ -836,6 +840,22 @@ func recognizedToolOutputImageURL(value map[string]any) (string, bool) {
 	case map[string]any:
 		url, _ := imageURL["url"].(string)
 		return url, strings.TrimSpace(url) != ""
+	default:
+		return "", false
+	}
+}
+
+func recognizedToolOutputAudioURL(value map[string]any) (string, bool) {
+	partType, _ := value["type"].(string)
+	if partType != "input_audio" && partType != "audio" && partType != "audio_url" {
+		return "", false
+	}
+	switch audio := value["audio_url"].(type) {
+	case string:
+		return strings.TrimSpace(audio), strings.TrimSpace(audio) != ""
+	case map[string]any:
+		url, _ := audio["url"].(string)
+		return strings.TrimSpace(url), strings.TrimSpace(url) != ""
 	default:
 		return "", false
 	}
