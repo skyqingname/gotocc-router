@@ -205,11 +205,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
 	chatCapability := service.OpenAIEndpointCapabilityChatCompletions
-	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
-		chatCapability = service.OpenAIEndpointCapabilityMediaVideo
-	}
 	if containsInputFile && requestPlatform == service.PlatformOpenAI {
 		chatCapability = service.OpenAIEndpointCapabilityFileInput
+	}
+	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
+		chatCapability = service.OpenAIEndpointCapabilityMediaVideo
 	}
 
 	for {
@@ -373,6 +373,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
+		forwardBody = service.NormalizeOpenAIResponsesAudioInput(forwardBody)
 		if service.OpenAIRequestContainsInlineVideo(forwardBody) {
 			bridgedBody, bridgeErr := h.gatewayService.BridgeInlineVideo(c.Request.Context(), account, forwardBody)
 			if bridgeErr != nil {

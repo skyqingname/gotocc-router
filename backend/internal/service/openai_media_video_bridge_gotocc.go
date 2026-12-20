@@ -476,6 +476,7 @@ func (s *OpenAIGatewayService) bridgeInlineVideo(ctx context.Context, account *A
 	}
 
 videoReady:
+	isChatRequest := gjson.GetBytes(body, "messages").Exists() && !gjson.GetBytes(body, "input").Exists()
 	replacement := make([]any, 0, 16)
 	totalMediaBytes := 0
 	cursor := ""
@@ -512,7 +513,11 @@ videoReady:
 			switch blockType {
 			case "text":
 				if txt, _ := block["text"].(string); strings.TrimSpace(txt) != "" {
-					replacement = append(replacement, map[string]any{"type": "input_text", "text": txt})
+					if isChatRequest {
+						replacement = append(replacement, map[string]any{"type": "text", "text": txt})
+					} else {
+						replacement = append(replacement, map[string]any{"type": "input_text", "text": txt})
+					}
 				}
 			case "image":
 				data, _ := block["data"].(string)
@@ -531,7 +536,11 @@ videoReady:
 				if mt == "" {
 					mt = "image/jpeg"
 				}
-				replacement = append(replacement, map[string]any{"type": "input_image", "image_url": "data:" + mt + ";base64," + data})
+				if isChatRequest {
+					replacement = append(replacement, map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:" + mt + ";base64," + data}})
+				} else {
+					replacement = append(replacement, map[string]any{"type": "input_image", "image_url": "data:" + mt + ";base64," + data})
+				}
 			case "audio":
 				data, _ := block["data"].(string)
 				data = strings.TrimSpace(data)

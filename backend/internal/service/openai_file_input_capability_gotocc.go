@@ -53,6 +53,10 @@ func OpenAIRequestContainsMP3Input(body []byte) bool {
 }
 
 func inspectOpenAIInputFile(body []byte) (bool, bool) {
+	s := string(body)
+	if !strings.Contains(s, "input_file") && !strings.Contains(s, "file_data") && !strings.Contains(s, "file_id") {
+		return false, false
+	}
 	var root any
 	if err := json.Unmarshal(body, &root); err != nil {
 		return false, false
@@ -90,6 +94,17 @@ func inspectOpenAIInputFileValue(value any, fileContext bool) (bool, bool) {
 				hasMP3 = hasMP3 || childMP3
 			}
 			return hasFile, hasMP3
+		}
+		// Inline base64 audio (data:audio/...) and inline base64 video (data:video/...)
+		// are normalized into input_audio or bridged via media_video_understanding,
+		// so they are neither unsupported MP3 file_ids nor document input_file items.
+		for _, field := range []string{"file_data", "fileData", "data", "url"} {
+			if raw, ok := current[field].(string); ok {
+				lower := strings.ToLower(strings.TrimSpace(raw))
+				if strings.HasPrefix(lower, "data:audio/") || strings.HasPrefix(lower, "data:video/") {
+					return false, false
+				}
+			}
 		}
 		hasMP3 := false
 		for key, item := range current {

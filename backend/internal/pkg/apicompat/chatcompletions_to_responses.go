@@ -450,7 +450,7 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 	var responseParts []ResponsesContentPart
 	for _, p := range parts {
 		switch p.Type {
-		case "text":
+		case "text", "input_text":
 			if p.Text != "" || len(p.PromptCacheBreakpoint) > 0 {
 				responseParts = append(responseParts, ResponsesContentPart{
 					PromptCacheBreakpoint: p.PromptCacheBreakpoint,
@@ -458,7 +458,7 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 					Text:                  p.Text,
 				})
 			}
-		case "image_url":
+		case "image_url", "input_image":
 			if p.ImageURL != nil && p.ImageURL.URL != "" && !isEmptyBase64DataURI(p.ImageURL.URL) {
 				responseParts = append(responseParts, ResponsesContentPart{
 					PromptCacheBreakpoint: p.PromptCacheBreakpoint,
@@ -468,6 +468,8 @@ func convertChatContentPartsToResponses(parts []ChatContentPart) []ResponsesCont
 			}
 		case "input_audio":
 			if audioURL := chatAudioDataURL(p.InputAudio, ""); audioURL != "" {
+				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
+			} else if audioURL := chatAudioURLValue(p.AudioURL); audioURL != "" && !isEmptyBase64DataURI(audioURL) {
 				responseParts = append(responseParts, ResponsesContentPart{PromptCacheBreakpoint: p.PromptCacheBreakpoint, Type: "input_audio", AudioURL: audioURL})
 			}
 		case "audio_url":

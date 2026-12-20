@@ -875,11 +875,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
-	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
-		requiredCapability = service.OpenAIEndpointCapabilityMediaVideo
-	}
 	if containsInputFile && requestPlatform == service.PlatformOpenAI {
 		requiredCapability = service.OpenAIEndpointCapabilityFileInput
+	}
+	if requestPlatform == service.PlatformOpenAI && service.OpenAIRequestContainsInlineVideo(body) {
+		requiredCapability = service.OpenAIEndpointCapabilityMediaVideo
 	}
 	imageSizeRouted := imageIntent && requestPlatform == service.PlatformOpenAI
 	imageSize := ""
