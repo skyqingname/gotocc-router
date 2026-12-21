@@ -300,7 +300,6 @@ export default {
           gemini: 'Gemini'
         }
       },
-      agent: { title: 'Choose an agent', recommendation: 'Codex is recommended. Download the latest installer from the mirror.', mac: 'Download Mac', windows: 'Download Windows', more: 'Mirror site' },
       openai: {
         httpTransportHint: 'This uses HTTP streaming (SSE) with incremental output. To reuse a WebSocket connection, select Codex CLI (WebSocket) and confirm group/account support with your administrator. Queuing, retries and model reasoning can also delay first text.',
         wsTransportHint: 'WebSocket can reuse connections. The client-to-gateway and gateway-to-upstream transports are independent; upstreams without WS may use an HTTP/SSE bridge. Enabling WS does not guarantee faster first text.',
@@ -433,9 +432,14 @@ export default {
     // Quota and expiration
     quotaLimit: 'Quota Limit',
     quotaAmount: 'Quota Amount ($)',
-    quotaAmountPlaceholder: 'Enter quota limit in $',
+    quotaAmountPlaceholder: 'Enter quota limit',
     quotaAmountHint: 'Set the maximum amount this key can spend. 0 = unlimited.',
-    quotaRpm: { title: 'Quota-triggered RPM queue', hint: 'When this key quota is above the threshold, requests wait in a queue instead of returning a rate-limit error.', threshold: 'Trigger quota threshold (USD)', thresholdPlaceholder: 'e.g. 100', limit: 'Requests per minute (RPM)', limitPlaceholder: 'e.g. 5' },
+    quotaRpm: {
+      title: 'Slow down after a spending limit is reached',
+      hint: 'When any window fills, requests above the RPM limit wait until capacity returns. Normal speed resumes when all windows are below their limits. The lifetime quota still applies.',
+      limit: 'Requests per minute (RPM)',
+      windowRequired: 'Set at least one spending window above zero.'
+    },
     quotaUsed: 'Quota Used',
     reset: 'Reset',
     resetQuotaUsed: 'Reset used quota to 0',

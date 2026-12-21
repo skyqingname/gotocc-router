@@ -104,7 +104,6 @@ func APIKeyFromService(k *service.APIKey) *APIKey {
 		LastUsedIP:         k.LastUsedIP,
 		Quota:              k.Quota,
 		QuotaRPMEnabled:    k.QuotaRPMEnabled,
-		QuotaRPMThreshold:  k.QuotaRPMThreshold,
 		QuotaRPMLimit:      k.QuotaRPMLimit,
 		QuotaUsed:          k.QuotaUsed,
 		ExpiresAt:          k.ExpiresAt,

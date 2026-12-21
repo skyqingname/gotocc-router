@@ -110,6 +110,7 @@ type subscriptionCacheInvalidationPubSub interface {
 // BillingCacheService 计费缓存服务
 // 负责余额和订阅数据的缓存管理，提供高性能的计费资格检查
 type BillingCacheService struct {
+	windowRPM             windowRPMQueue
 	teamWalletRepo        TeamWalletRepository
 	resellerRepo          ResellerRepository
 	cache                 BillingCache
@@ -880,6 +881,9 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 	// API-key monetary windows from the database source of truth.
 	if s.cfg != nil && s.cfg.RunMode == config.RunModeSimple {
 		if s.cfg.SimpleModeKeyRateLimitEnabled {
+			if apiKey.WindowRPMEnabled() {
+				return s.AdmitKeyWindow(ctx, apiKey)
+			}
 			return s.checkSimpleModeAPIKeyRateLimits(ctx, apiKey)
 		}
 		return nil
@@ -921,7 +925,11 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 	}
 
 	// Check API Key rate limits (applies to both billing modes)
-	if apiKey != nil && apiKey.HasRateLimits() {
+	if apiKey.WindowRPMEnabled() {
+		if err := s.AdmitKeyWindow(ctx, apiKey); err != nil {
+			return err
+		}
+	} else if apiKey != nil && apiKey.HasRateLimits() {
 		if err := s.checkAPIKeyRateLimits(ctx, apiKey); err != nil {
 			return err
 		}
@@ -1027,7 +1035,7 @@ func (s *BillingCacheService) checkFixedChargeAPIKey(ctx context.Context, apiKey
 		if apiKey.Quota > 0 && apiKey.QuotaUsed+pending > apiKey.Quota {
 			return ErrAPIKeyQuotaExhausted
 		}
-		if apiKey.HasRateLimits() {
+		if apiKey.HasRateLimits() && !apiKey.WindowRPMEnabled() {
 			return s.checkAPIKeyRateLimitsWithPending(ctx, apiKey, pending)
 		}
 		return nil
@@ -1042,6 +1050,8 @@ func (s *BillingCacheService) checkFixedChargeAPIKey(ctx context.Context, apiKey
 	switch {
 	case exceeds(data.QuotaUsed, apiKey.Quota):
 		return ErrAPIKeyQuotaExhausted
+	case apiKey.WindowRPMEnabled():
+		return nil // Pending costs still count toward the lifetime ceiling, not a soft window.
 	case exceeds(data.EffectiveUsage5h(), apiKey.RateLimit5h):
 		return ErrAPIKeyRateLimit5hExceeded
 	case exceeds(data.EffectiveUsage1d(), apiKey.RateLimit1d):

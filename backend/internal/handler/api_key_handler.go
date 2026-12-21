@@ -53,7 +53,6 @@ type CreateAPIKeyRequest struct {
 	IPBlacklist       []string                `json:"ip_blacklist"` // IP 黑名单
 	Quota             *float64                `json:"quota"`        // 配额限制 (USD)
 	QuotaRPMEnabled   *bool                   `json:"quota_rpm_enabled"`
-	QuotaRPMThreshold *float64                `json:"quota_rpm_threshold"`
 	QuotaRPMLimit     *int                    `json:"quota_rpm_limit"`
 	ExpiresInDays     *int                    `json:"expires_in_days"` // 过期天数
 	ConversionEnabled bool                    `json:"conversion_enabled"`
@@ -78,7 +77,6 @@ type UpdateAPIKeyRequest struct {
 	IPBlacklist       *[]string               `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
 	Quota             *float64                `json:"quota"`        // 配额限制 (USD), 0=无限制
 	QuotaRPMEnabled   *bool                   `json:"quota_rpm_enabled"`
-	QuotaRPMThreshold *float64                `json:"quota_rpm_threshold"`
 	QuotaRPMLimit     *int                    `json:"quota_rpm_limit"`
 	ExpiresAt         *string                 `json:"expires_at"`  // 过期时间 (ISO 8601)
 	ResetQuota        *bool                   `json:"reset_quota"` // 重置已用配额
@@ -111,9 +109,6 @@ func validateAPIKeyCreateRequest(req CreateAPIKeyRequest) error {
 	if req.RateLimit7d != nil && !validAPIKeyLimit(*req.RateLimit7d) {
 		return errors.New("invalid rate_limit_7d")
 	}
-	if req.QuotaRPMThreshold != nil && !validAPIKeyLimit(*req.QuotaRPMThreshold) {
-		return errors.New("invalid quota_rpm_threshold")
-	}
 	if req.QuotaRPMLimit != nil && *req.QuotaRPMLimit < 0 {
 		return errors.New("invalid quota_rpm_limit")
 	}
@@ -138,9 +133,6 @@ func validateAPIKeyUpdateRequest(req UpdateAPIKeyRequest) error {
 	}
 	if req.RateLimit7d != nil && !validAPIKeyLimit(*req.RateLimit7d) {
 		return errors.New("invalid rate_limit_7d")
-	}
-	if req.QuotaRPMThreshold != nil && !validAPIKeyLimit(*req.QuotaRPMThreshold) {
-		return errors.New("invalid quota_rpm_threshold")
 	}
 	if req.QuotaRPMLimit != nil && *req.QuotaRPMLimit < 0 {
 		return errors.New("invalid quota_rpm_limit")
@@ -307,9 +299,6 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	if req.QuotaRPMEnabled != nil {
 		svcReq.QuotaRPMEnabled = *req.QuotaRPMEnabled
 	}
-	if req.QuotaRPMThreshold != nil {
-		svcReq.QuotaRPMThreshold = *req.QuotaRPMThreshold
-	}
 	if req.QuotaRPMLimit != nil {
 		svcReq.QuotaRPMLimit = *req.QuotaRPMLimit
 	}
@@ -369,7 +358,6 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		RateLimit7d:         req.RateLimit7d,
 		ResetRateLimitUsage: req.ResetRateLimitUsage,
 		QuotaRPMEnabled:     req.QuotaRPMEnabled,
-		QuotaRPMThreshold:   req.QuotaRPMThreshold,
 		QuotaRPMLimit:       req.QuotaRPMLimit,
 	}
 	if req.Name != "" {

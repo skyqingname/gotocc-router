@@ -72,6 +72,12 @@ export default {
       celebrateLead: 'Every request now shows its usage and cost in usage records, and failures explain why.',
       toDashboard: 'Back to dashboard',
       toModels: 'Browse models',
+      agent: {
+        title: 'Choose an agent',
+        recommendation: 'We recommend Codex. Select the latest installer for your processor, then connect with your API key.',
+        mirror: 'GitHub mirror',
+        failed: 'Could not find this installer. Check the GitHub mirror for available builds.'
+      },
       watchTour: 'Take the API keys tour',
       tourHint: 'About 30 seconds: entry speed test, creating keys, one-click import and logs.',
       steps: {

@@ -2520,6 +2520,8 @@ func refreshOpenAIWSTurnBillingAPIKey(ctx context.Context, lookup openAIWSTurnAP
 		return conn
 	}
 	turnKey := *conn
+	turnKey.QuotaRPMEnabled, turnKey.QuotaRPMLimit = latest.QuotaRPMEnabled, latest.QuotaRPMLimit
+	turnKey.RateLimit5h, turnKey.RateLimit1d, turnKey.RateLimit7d = latest.RateLimit5h, latest.RateLimit1d, latest.RateLimit7d
 	user := *conn.User
 	user.RPMLimit = latest.User.RPMLimit
 	user.Concurrency = latest.User.Concurrency
@@ -3099,6 +3101,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	}
 
 	ctx = service.WithRPMAdmissionScope(ctx)
+	if err := h.billingCacheService.AdmitKeyWindow(ctx, apiKey); err != nil {
+		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "key admission failed")
+		return
+	}
 	leaseCtx, cancelLease := service.WithConcurrencyLeaseContext(ctx)
 	defer cancelLease(nil)
 	ctx = leaseCtx
@@ -3861,11 +3867,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					currentUserRelease = wrapReleaseOnDone(ctx, release)
 					return nil
 				}
-				if turn > 1 && !turnImage {
-					if err := acquireTurnUserSlot(); err != nil {
-						return err
-					}
-				}
 				// 每个 turn 按当前时刻重装利润门并复核当前账号，越线同样要求
 				// 重连重选（连接绑定单一上游账号，无法中途换号）。本 turn 的
 				// 准入与计费共用同一 pricingAt。
@@ -3897,6 +3898,17 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					turnBillingCtx = compositePoolAttemptContext(turnBillingCtx, account)
 				}
 				turnBillingKey := turnBillingAPIKeys.forTurn(turn, apiKey)
+				if turn > 1 && turnBillingKey.WindowRPMEnabled() {
+					releaseTurnSlots()
+					if err := h.billingCacheService.AdmitKeyWindow(turnBillingCtx, turnBillingKey); err != nil {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "key admission failed", err)
+					}
+				}
+				if turn > 1 && !turnImage {
+					if err := acquireTurnUserSlot(); err != nil {
+						return err
+					}
+				}
 				if h.resellerService != nil {
 					pricingUserID := turnBillingKey.User.ID
 					if turnBillingKey.User.ResellerCustomer != nil {

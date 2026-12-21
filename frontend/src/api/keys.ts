@@ -84,7 +84,7 @@ export async function create(
   ipBlacklist?: string[],
   quota?: number,
   expiresInDays?: number,
-  rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number; quota_rpm_enabled?: boolean; quota_rpm_threshold?: number; quota_rpm_limit?: number },
+  rateLimitData?: Pick<CreateApiKeyRequest, 'rate_limit_5h' | 'rate_limit_1d' | 'rate_limit_7d' | 'quota_rpm_enabled' | 'quota_rpm_limit'>,
   scope?: 'personal' | 'team',
   routingMode: ApiKeyRoutingMode = 'fixed',
   nativeAccess?: { conversion_enabled: boolean; default_client: string; default_endpoint: string },
@@ -127,7 +127,6 @@ export async function create(
   }
   if (rateLimitData?.quota_rpm_enabled) {
     payload.quota_rpm_enabled = true
-    payload.quota_rpm_threshold = rateLimitData.quota_rpm_threshold
     payload.quota_rpm_limit = rateLimitData.quota_rpm_limit
   }
 

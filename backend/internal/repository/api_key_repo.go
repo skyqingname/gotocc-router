@@ -60,7 +60,6 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		SetQuota(key.Quota).
 		SetQuotaUsed(key.QuotaUsed).
 		SetQuotaRpmEnabled(key.QuotaRPMEnabled).
-		SetQuotaRpmThreshold(key.QuotaRPMThreshold).
 		SetQuotaRpmLimit(key.QuotaRPMLimit).
 		SetNillableExpiresAt(key.ExpiresAt).
 		SetRateLimit5h(key.RateLimit5h).
@@ -160,7 +159,6 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 			apikey.FieldQuota,
 			apikey.FieldQuotaUsed,
 			apikey.FieldQuotaRpmEnabled,
-			apikey.FieldQuotaRpmThreshold,
 			apikey.FieldQuotaRpmLimit,
 			apikey.FieldExpiresAt,
 			apikey.FieldRateLimit5h,
@@ -308,7 +306,7 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 		builder.SetQuotaUsed(key.QuotaUsed)
 	}
 	if fields.QuotaRPM {
-		builder.SetQuotaRpmEnabled(key.QuotaRPMEnabled).SetQuotaRpmThreshold(key.QuotaRPMThreshold).SetQuotaRpmLimit(key.QuotaRPMLimit)
+		builder.SetQuotaRpmEnabled(key.QuotaRPMEnabled).SetQuotaRpmLimit(key.QuotaRPMLimit)
 	}
 	if fields.RateLimits {
 		builder.
@@ -958,7 +956,6 @@ func apiKeyEntityToService(m *dbent.APIKey) *service.APIKey {
 		Quota:             m.Quota,
 		QuotaUsed:         m.QuotaUsed,
 		QuotaRPMEnabled:   m.QuotaRpmEnabled,
-		QuotaRPMThreshold: m.QuotaRpmThreshold,
 		QuotaRPMLimit:     m.QuotaRpmLimit,
 		ExpiresAt:         m.ExpiresAt,
 		RateLimit5h:       m.RateLimit5h,

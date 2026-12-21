@@ -363,27 +363,6 @@ func (_u *APIKeyUpdate) SetNillableQuotaRpmEnabled(v *bool) *APIKeyUpdate {
 	return _u
 }
 
-// SetQuotaRpmThreshold sets the "quota_rpm_threshold" field.
-func (_u *APIKeyUpdate) SetQuotaRpmThreshold(v float64) *APIKeyUpdate {
-	_u.mutation.ResetQuotaRpmThreshold()
-	_u.mutation.SetQuotaRpmThreshold(v)
-	return _u
-}
-
-// SetNillableQuotaRpmThreshold sets the "quota_rpm_threshold" field if the given value is not nil.
-func (_u *APIKeyUpdate) SetNillableQuotaRpmThreshold(v *float64) *APIKeyUpdate {
-	if v != nil {
-		_u.SetQuotaRpmThreshold(*v)
-	}
-	return _u
-}
-
-// AddQuotaRpmThreshold adds value to the "quota_rpm_threshold" field.
-func (_u *APIKeyUpdate) AddQuotaRpmThreshold(v float64) *APIKeyUpdate {
-	_u.mutation.AddQuotaRpmThreshold(v)
-	return _u
-}
-
 // SetQuotaRpmLimit sets the "quota_rpm_limit" field.
 func (_u *APIKeyUpdate) SetQuotaRpmLimit(v int) *APIKeyUpdate {
 	_u.mutation.ResetQuotaRpmLimit()
@@ -868,12 +847,6 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.QuotaRpmEnabled(); ok {
 		_spec.SetField(apikey.FieldQuotaRpmEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.QuotaRpmThreshold(); ok {
-		_spec.SetField(apikey.FieldQuotaRpmThreshold, field.TypeFloat64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaRpmThreshold(); ok {
-		_spec.AddField(apikey.FieldQuotaRpmThreshold, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.QuotaRpmLimit(); ok {
 		_spec.SetField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)
@@ -1423,27 +1396,6 @@ func (_u *APIKeyUpdateOne) SetNillableQuotaRpmEnabled(v *bool) *APIKeyUpdateOne 
 	return _u
 }
 
-// SetQuotaRpmThreshold sets the "quota_rpm_threshold" field.
-func (_u *APIKeyUpdateOne) SetQuotaRpmThreshold(v float64) *APIKeyUpdateOne {
-	_u.mutation.ResetQuotaRpmThreshold()
-	_u.mutation.SetQuotaRpmThreshold(v)
-	return _u
-}
-
-// SetNillableQuotaRpmThreshold sets the "quota_rpm_threshold" field if the given value is not nil.
-func (_u *APIKeyUpdateOne) SetNillableQuotaRpmThreshold(v *float64) *APIKeyUpdateOne {
-	if v != nil {
-		_u.SetQuotaRpmThreshold(*v)
-	}
-	return _u
-}
-
-// AddQuotaRpmThreshold adds value to the "quota_rpm_threshold" field.
-func (_u *APIKeyUpdateOne) AddQuotaRpmThreshold(v float64) *APIKeyUpdateOne {
-	_u.mutation.AddQuotaRpmThreshold(v)
-	return _u
-}
-
 // SetQuotaRpmLimit sets the "quota_rpm_limit" field.
 func (_u *APIKeyUpdateOne) SetQuotaRpmLimit(v int) *APIKeyUpdateOne {
 	_u.mutation.ResetQuotaRpmLimit()
@@ -1958,12 +1910,6 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	}
 	if value, ok := _u.mutation.QuotaRpmEnabled(); ok {
 		_spec.SetField(apikey.FieldQuotaRpmEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.QuotaRpmThreshold(); ok {
-		_spec.SetField(apikey.FieldQuotaRpmThreshold, field.TypeFloat64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaRpmThreshold(); ok {
-		_spec.AddField(apikey.FieldQuotaRpmThreshold, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.QuotaRpmLimit(); ok {
 		_spec.SetField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)

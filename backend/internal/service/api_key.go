@@ -71,12 +71,11 @@ type APIKey struct {
 	CurrentConcurrency int
 
 	// Quota fields
-	Quota             float64    // Quota limit in USD (0 = unlimited)
-	QuotaUsed         float64    // Used quota amount
-	QuotaRPMEnabled   bool       // Enable queued RPM after quota threshold
-	QuotaRPMThreshold float64    // Quota threshold in USD
-	QuotaRPMLimit     int        // Requests per minute after threshold (0 = unlimited)
-	ExpiresAt         *time.Time // Expiration time (nil = never expires)
+	Quota           float64    // Quota limit in USD (0 = unlimited)
+	QuotaUsed       float64    // Used quota amount
+	QuotaRPMEnabled bool       // Enable queued RPM after a spending window is exhausted
+	QuotaRPMLimit   int        // Requests per rolling minute after window exhaustion
+	ExpiresAt       *time.Time // Expiration time (nil = never expires)
 
 	// Rate limit fields
 	RateLimit5h   float64    // Rate limit in USD per 5h (0 = unlimited)

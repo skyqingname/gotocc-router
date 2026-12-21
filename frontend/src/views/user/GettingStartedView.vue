@@ -26,6 +26,35 @@
       </div>
       <OnboardingSteps v-else :steps="progress.steps.value" :has-key="progress.hasKey.value" @go="go" />
 
+      <section class="card start-agent" data-test="codex-agent-downloads">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="start-agent-title">{{ t('consoleGuide.start.agent.title') }}</h3>
+          <a class="start-extra-link" :href="releases" target="_blank" rel="noopener noreferrer">
+            {{ t('consoleGuide.start.agent.mirror') }} ↗
+          </a>
+        </div>
+        <p class="start-lead">{{ t('consoleGuide.start.agent.recommendation') }}</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="space-y-2">
+            <h4 class="text-sm font-semibold">macOS</h4>
+            <div class="flex flex-wrap gap-2">
+              <a v-for="(name, arch) in macBuilds" :key="arch" class="btn btn-secondary btn-sm"
+                :href="`${releases}/download/Codex-mac-${arch}.dmg`" rel="noreferrer">{{ name }}</a>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <h4 class="text-sm font-semibold">Windows</h4>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="arch in windowsBuilds" :key="arch" type="button" class="btn btn-secondary btn-sm"
+                :disabled="!!downloading" @click="downloadWindows(arch)">
+                {{ arch === 'x64' ? 'x64' : 'ARM64' }}{{ downloading === arch ? '…' : '' }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <p v-if="downloadFailed" role="alert" class="start-lead">{{ t('consoleGuide.start.agent.failed') }}</p>
+      </section>
+
       <section v-if="progress.allDone.value" class="card start-done" data-test="onboarding-done">
         <CelebrationBurst />
         <div class="min-w-0">
@@ -35,18 +64,6 @@
             <RouterLink to="/dashboard" class="btn btn-primary btn-sm">{{ t('consoleGuide.start.toDashboard') }}</RouterLink>
             <RouterLink to="/model-plaza?embedded=1" class="btn btn-secondary btn-sm">{{ t('consoleGuide.start.toModels') }}</RouterLink>
           </div>
-        </div>
-      </section>
-
-      <section class="card start-agent" data-test="codex-agent-downloads">
-        <div class="min-w-0">
-          <h3 class="start-agent-title">{{ t('keys.useKeyModal.agent.title') }}</h3>
-          <p class="start-lead">{{ t('keys.useKeyModal.agent.recommendation') }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <a class="btn btn-secondary btn-sm" href="https://codexapp.agentsmirror.com/latest/mac-arm64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.mac') }}</a>
-          <a class="btn btn-secondary btn-sm" href="https://codexapp.agentsmirror.com/latest/win-x64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.windows') }}</a>
-          <a class="btn btn-secondary btn-sm" href="https://github.com/Wangnov/codex-app-mirror" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.more') }}</a>
         </div>
       </section>
 
@@ -62,6 +79,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import consoleGuide from '../../../../console-guide.json'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -73,6 +91,31 @@ import { useOnboardingProgress, type OnboardingStepId } from '@/composables/useO
 const { t } = useI18n()
 const router = useRouter()
 const progress = useOnboardingProgress()
+
+const mirror = consoleGuide.onboarding.codex_mirror
+const releases = `https://github.com/${mirror}/releases/latest`
+const macBuilds = { arm64: 'Apple Silicon', x64: 'Intel' }
+const windowsBuilds = ['x64', 'arm64'] as const
+const downloading = ref('')
+const downloadFailed = ref(false)
+
+// Windows MSIX filenames include the build number. Resolve only on a download click.
+async function downloadWindows(arch: typeof windowsBuilds[number]) {
+  downloading.value = arch
+  downloadFailed.value = false
+  try {
+    const response = await fetch(`https://api.github.com/repos/${mirror}/releases/latest`, { referrerPolicy: 'no-referrer' })
+    if (!response.ok) throw new Error('Release unavailable')
+    const { assets }: { assets: { name: string }[] } = await response.json()
+    const asset = assets.find(({ name }) => /^OpenAI\.Codex_[\d.]+_(x64|arm64)__2p2nqsd0c76g0\.msix$/i.test(name) && name.includes(`_${arch}__`))
+    if (!asset) throw new Error('Installer unavailable')
+    window.location.assign(`${releases}/download/${asset.name}`)
+  } catch {
+    downloadFailed.value = true
+  } finally {
+    downloading.value = ''
+  }
+}
 
 function go(id: OnboardingStepId) {
   void router.push(progress.stepRoute(id))
@@ -116,7 +159,7 @@ onMounted(() => { void load() })
 .start-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; font-size: 13px; color: var(--surface-muted); }
 .start-done { display: flex; align-items: center; gap: 18px; padding: 18px 22px; }
 .start-done-title { font-size: 17px; font-weight: 700; color: var(--surface-text); }
-.start-agent { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; padding: 18px 22px; }
+.start-agent { padding: 18px 22px; font-size: 13px; }
 .start-agent-title { font-size: 16px; font-weight: 700; color: var(--surface-text); }
 .start-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-inline: 4px; font-size: 12px; }
 .start-extra-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: theme('colors.primary.600'); }

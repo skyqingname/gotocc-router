@@ -300,7 +300,6 @@ export default {
           gemini: 'Gemini'
         }
       },
-      agent: { title: '选择智能体', recommendation: '推荐使用 Codex。下面是镜像站提供的最新安装包。', mac: '下载 Mac', windows: '下载 Windows', more: '查看镜像站' },
       openai: {
         httpTransportHint: '当前使用 HTTP 流式传输（SSE），会逐段输出。若要复用 WebSocket 连接，请选择 Codex CLI (WebSocket)，并确认管理员已为分组与账号启用支持；首字慢也可能来自排队、重试或模型推理。',
         wsTransportHint: 'WebSocket 可复用连接，客户端连接本项目和本项目连接上游是两段独立传输。上游不支持 WS 时可能使用 HTTP/SSE 桥接；启用 WS 不保证首字一定更快。',
@@ -437,9 +436,14 @@ export default {
     // 配额和有效期
     quotaLimit: '额度限制',
     quotaAmount: '额度金额 ($)',
-    quotaAmountPlaceholder: '输入额度限制（$）',
+    quotaAmountPlaceholder: '输入额度限制',
     quotaAmountHint: '设置此密钥可消费的最大金额。0 = 无限制。',
-    quotaRpm: { title: '额度触发 RPM 排队', hint: '当密钥设置的额度高于阈值时，请求会排队放行，不会返回限速错误。', threshold: '触发额度阈值 (USD)', thresholdPlaceholder: '例如 100', limit: '每分钟请求数 (RPM)', limitPlaceholder: '例如 5' },
+    quotaRpm: {
+      title: '达到限额后降速',
+      hint: '任一时段用满后，超出每分钟请求数的请求会排队。所有时段恢复可用后自动解除。总额度用尽仍会停用。',
+      limit: '每分钟请求数（RPM）',
+      windowRequired: '请先设置至少一个大于 0 的时段限额。'
+    },
     quotaUsed: '已用额度',
     reset: '重置',
     resetQuotaUsed: '将已用额度重置为 0',

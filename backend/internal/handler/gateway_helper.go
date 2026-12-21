@@ -306,7 +306,15 @@ func (h *ConcurrencyHelper) AcquireUserSlot(c *gin.Context, userID int64, maxCon
 		return nil, contextErr
 	}
 
-	// Try to acquire immediately
+	// A soft spending window queues new work only. Reads of existing tasks,
+	// usage and catalog data do not wait behind inference.
+	if c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPatch || c.IsWebsocket() {
+		key, _ := middleware2.GetAPIKeyFromContext(c)
+		if err := h.billingCacheService.AdmitKeyWindow(ctx, key); err != nil {
+			return nil, err
+		}
+	}
+
 	releaseFunc, acquired, err := h.TryAcquireUserSlot(ctx, userID, maxConcurrency)
 	if err != nil {
 		return nil, err

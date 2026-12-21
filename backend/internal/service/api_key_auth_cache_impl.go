@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 37 // v37: quota-triggered RPM queue settings
+const apiKeyAuthSnapshotVersion = 38 // v38: per-key RPM after a spending window is exhausted
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -362,7 +362,6 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		Quota:             apiKey.Quota,
 		QuotaUsed:         apiKey.QuotaUsed,
 		QuotaRPMEnabled:   apiKey.QuotaRPMEnabled,
-		QuotaRPMThreshold: apiKey.QuotaRPMThreshold,
 		QuotaRPMLimit:     apiKey.QuotaRPMLimit,
 		ExpiresAt:         apiKey.ExpiresAt,
 		RateLimit5h:       apiKey.RateLimit5h,
@@ -498,7 +497,6 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		Quota:             snapshot.Quota,
 		QuotaUsed:         snapshot.QuotaUsed,
 		QuotaRPMEnabled:   snapshot.QuotaRPMEnabled,
-		QuotaRPMThreshold: snapshot.QuotaRPMThreshold,
 		QuotaRPMLimit:     snapshot.QuotaRPMLimit,
 		ExpiresAt:         snapshot.ExpiresAt,
 		RateLimit5h:       snapshot.RateLimit5h,
