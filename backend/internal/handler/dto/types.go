@@ -75,7 +75,9 @@ type APIKey struct {
 	IPBlacklist       []string   `json:"ip_blacklist"`
 	LastUsedAt        *time.Time `json:"last_used_at"`
 	LastUsedIP        *string    `json:"last_used_ip"`
-	Quota             float64    `json:"quota"`      // Quota limit in USD (0 = unlimited)
+	Quota             float64    `json:"quota"` // Quota limit in USD (0 = unlimited)
+	QuotaRPMEnabled   bool       `json:"quota_rpm_enabled"`
+	QuotaRPMLimit     int        `json:"quota_rpm_limit"`
 	QuotaUsed         float64    `json:"quota_used"` // Used quota amount in USD
 	ExpiresAt         *time.Time `json:"expires_at"` // Expiration time (nil = never expires)
 	CreatedAt         time.Time  `json:"created_at"`

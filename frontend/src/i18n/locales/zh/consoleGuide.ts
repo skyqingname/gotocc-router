@@ -72,6 +72,12 @@ export default {
       celebrateLead: '之后的每一条请求都能在使用记录里看到用量和费用；出错时那里也会写明原因。',
       toDashboard: '回到仪表盘',
       toModels: '看看有哪些模型',
+      agent: {
+        title: '选择智能体',
+        recommendation: '推荐使用 Codex。按电脑芯片选择最新版安装包，安装后用上方的密钥接入。',
+        mirror: 'GitHub 镜像',
+        failed: '暂时无法获取该架构的安装包，请打开 GitHub 镜像查看可用版本。'
+      },
       watchTour: '看一遍密钥页导览',
       tourHint: '约 30 秒，讲清入口测速、创建密钥、一键导入和查看日志。',
       steps: {

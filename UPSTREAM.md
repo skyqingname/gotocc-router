@@ -6,6 +6,13 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.30+custom.005` (2026-12-21, branch `codex/release-0.2.30-custom.005-window`)
+builds on owned main `f6818a7bad2c2097e133bcfe06c8e0c65140bb07` (`v0.2.30+custom.004`)
+and retains `LuckyKuang/sub2api-plus v0.2.30+custom.002` at
+`943bd3e2e5ffc3f86e2369164b5c1a739df498f0`. Migration 359 adds opt-in
+per-key throttling when a spending window is exhausted. Lifetime quotas remain
+hard limits. The console fixes currency fields and adds Codex installer links.
+
 GoToCC `0.2.30+custom.004` (2026-12-21, branch `codex/release-0.2.30-custom.004`)
 builds on owned main `022d8c5baafd88eaca172ef5ef40e72c552c41fd` (`v0.2.30+custom.003`)
 and keeps `LuckyKuang/sub2api-plus v0.2.30+custom.002` at

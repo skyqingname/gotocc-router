@@ -47,11 +47,13 @@ type CreateAPIKeyRequest struct {
 	RoutingMode       dto.NullableStringField `json:"routing_mode"`
 	Name              string                  `json:"name" binding:"required"`
 	Scope             string                  `json:"scope" binding:"omitempty,oneof=personal team"`
-	GroupID           *int64                  `json:"group_id"`        // nullable
-	CustomKey         *string                 `json:"custom_key"`      // 可选的自定义key
-	IPWhitelist       []string                `json:"ip_whitelist"`    // IP 白名单
-	IPBlacklist       []string                `json:"ip_blacklist"`    // IP 黑名单
-	Quota             *float64                `json:"quota"`           // 配额限制 (USD)
+	GroupID           *int64                  `json:"group_id"`     // nullable
+	CustomKey         *string                 `json:"custom_key"`   // 可选的自定义key
+	IPWhitelist       []string                `json:"ip_whitelist"` // IP 白名单
+	IPBlacklist       []string                `json:"ip_blacklist"` // IP 黑名单
+	Quota             *float64                `json:"quota"`        // 配额限制 (USD)
+	QuotaRPMEnabled   *bool                   `json:"quota_rpm_enabled"`
+	QuotaRPMLimit     *int                    `json:"quota_rpm_limit"`
 	ExpiresInDays     *int                    `json:"expires_in_days"` // 过期天数
 	ConversionEnabled bool                    `json:"conversion_enabled"`
 	DefaultClient     string                  `json:"default_client"`
@@ -74,8 +76,10 @@ type UpdateAPIKeyRequest struct {
 	IPWhitelist       *[]string               `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
 	IPBlacklist       *[]string               `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
 	Quota             *float64                `json:"quota"`        // 配额限制 (USD), 0=无限制
-	ExpiresAt         *string                 `json:"expires_at"`   // 过期时间 (ISO 8601)
-	ResetQuota        *bool                   `json:"reset_quota"`  // 重置已用配额
+	QuotaRPMEnabled   *bool                   `json:"quota_rpm_enabled"`
+	QuotaRPMLimit     *int                    `json:"quota_rpm_limit"`
+	ExpiresAt         *string                 `json:"expires_at"`  // 过期时间 (ISO 8601)
+	ResetQuota        *bool                   `json:"reset_quota"` // 重置已用配额
 	ConversionEnabled *bool                   `json:"conversion_enabled"`
 	DefaultClient     *string                 `json:"default_client"`
 	DefaultEndpoint   *string                 `json:"default_endpoint"`
@@ -105,6 +109,9 @@ func validateAPIKeyCreateRequest(req CreateAPIKeyRequest) error {
 	if req.RateLimit7d != nil && !validAPIKeyLimit(*req.RateLimit7d) {
 		return errors.New("invalid rate_limit_7d")
 	}
+	if req.QuotaRPMLimit != nil && *req.QuotaRPMLimit < 0 {
+		return errors.New("invalid quota_rpm_limit")
+	}
 	if req.ExpiresInDays != nil && *req.ExpiresInDays <= 0 {
 		return errors.New("invalid expires_in_days")
 	}
@@ -126,6 +133,9 @@ func validateAPIKeyUpdateRequest(req UpdateAPIKeyRequest) error {
 	}
 	if req.RateLimit7d != nil && !validAPIKeyLimit(*req.RateLimit7d) {
 		return errors.New("invalid rate_limit_7d")
+	}
+	if req.QuotaRPMLimit != nil && *req.QuotaRPMLimit < 0 {
+		return errors.New("invalid quota_rpm_limit")
 	}
 	return nil
 }
@@ -286,6 +296,12 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	if req.RateLimit7d != nil {
 		svcReq.RateLimit7d = *req.RateLimit7d
 	}
+	if req.QuotaRPMEnabled != nil {
+		svcReq.QuotaRPMEnabled = *req.QuotaRPMEnabled
+	}
+	if req.QuotaRPMLimit != nil {
+		svcReq.QuotaRPMLimit = *req.QuotaRPMLimit
+	}
 
 	executeUserIdempotentJSON(c, "user.api_keys.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		key, err := h.apiKeyService.Create(ctx, subject.UserID, svcReq)
@@ -341,6 +357,8 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		RateLimit1d:         req.RateLimit1d,
 		RateLimit7d:         req.RateLimit7d,
 		ResetRateLimitUsage: req.ResetRateLimitUsage,
+		QuotaRPMEnabled:     req.QuotaRPMEnabled,
+		QuotaRPMLimit:       req.QuotaRPMLimit,
 	}
 	if req.Name != "" {
 		svcReq.Name = &req.Name

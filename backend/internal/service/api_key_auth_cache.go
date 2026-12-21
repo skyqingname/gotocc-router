@@ -33,8 +33,10 @@ type APIKeyAuthSnapshot struct {
 	Group             *APIKeyAuthGroupSnapshot `json:"group,omitempty"`
 
 	// Quota fields for API Key independent quota feature
-	Quota     float64 `json:"quota"`      // Quota limit in USD (0 = unlimited)
-	QuotaUsed float64 `json:"quota_used"` // Used quota amount
+	Quota           float64 `json:"quota"`      // Quota limit in USD (0 = unlimited)
+	QuotaUsed       float64 `json:"quota_used"` // Used quota amount
+	QuotaRPMEnabled bool    `json:"quota_rpm_enabled"`
+	QuotaRPMLimit   int     `json:"quota_rpm_limit"`
 
 	// Expiration field for API Key expiration feature
 	ExpiresAt *time.Time `json:"expires_at,omitempty"` // Expiration time (nil = never expires)

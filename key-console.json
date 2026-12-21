@@ -1,4 +1,5 @@
 {
+  "window_rpm_default": 5,
   "endpoint_probe": {
     "timeout_ms": 8000,
     "primary_probe_path": "/health",

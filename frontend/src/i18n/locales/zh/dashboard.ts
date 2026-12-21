@@ -436,8 +436,14 @@ export default {
     // 配额和有效期
     quotaLimit: '额度限制',
     quotaAmount: '额度金额 ($)',
-    quotaAmountPlaceholder: '输入额度限制（$）',
+    quotaAmountPlaceholder: '输入额度限制',
     quotaAmountHint: '设置此密钥可消费的最大金额。0 = 无限制。',
+    quotaRpm: {
+      title: '达到限额后降速',
+      hint: '任一时段用满后，超出每分钟请求数的请求会排队。所有时段恢复可用后自动解除。总额度用尽仍会停用。',
+      limit: '每分钟请求数（RPM）',
+      windowRequired: '请先设置至少一个大于 0 的时段限额。'
+    },
     quotaUsed: '已用额度',
     reset: '重置',
     resetQuotaUsed: '将已用额度重置为 0',

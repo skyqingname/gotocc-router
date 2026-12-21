@@ -164,6 +164,9 @@ type APIKeyMutation struct {
 	addquota                  *float64
 	quota_used                *float64
 	addquota_used             *float64
+	quota_rpm_enabled         *bool
+	quota_rpm_limit           *int
+	addquota_rpm_limit        *int
 	expires_at                *time.Time
 	rate_limit_5h             *float64
 	addrate_limit_5h          *float64
@@ -1214,6 +1217,98 @@ func (m *APIKeyMutation) ResetQuotaUsed() {
 	m.addquota_used = nil
 }
 
+// SetQuotaRpmEnabled sets the "quota_rpm_enabled" field.
+func (m *APIKeyMutation) SetQuotaRpmEnabled(b bool) {
+	m.quota_rpm_enabled = &b
+}
+
+// QuotaRpmEnabled returns the value of the "quota_rpm_enabled" field in the mutation.
+func (m *APIKeyMutation) QuotaRpmEnabled() (r bool, exists bool) {
+	v := m.quota_rpm_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaRpmEnabled returns the old "quota_rpm_enabled" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldQuotaRpmEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaRpmEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaRpmEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaRpmEnabled: %w", err)
+	}
+	return oldValue.QuotaRpmEnabled, nil
+}
+
+// ResetQuotaRpmEnabled resets all changes to the "quota_rpm_enabled" field.
+func (m *APIKeyMutation) ResetQuotaRpmEnabled() {
+	m.quota_rpm_enabled = nil
+}
+
+// SetQuotaRpmLimit sets the "quota_rpm_limit" field.
+func (m *APIKeyMutation) SetQuotaRpmLimit(i int) {
+	m.quota_rpm_limit = &i
+	m.addquota_rpm_limit = nil
+}
+
+// QuotaRpmLimit returns the value of the "quota_rpm_limit" field in the mutation.
+func (m *APIKeyMutation) QuotaRpmLimit() (r int, exists bool) {
+	v := m.quota_rpm_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotaRpmLimit returns the old "quota_rpm_limit" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldQuotaRpmLimit(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotaRpmLimit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotaRpmLimit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotaRpmLimit: %w", err)
+	}
+	return oldValue.QuotaRpmLimit, nil
+}
+
+// AddQuotaRpmLimit adds i to the "quota_rpm_limit" field.
+func (m *APIKeyMutation) AddQuotaRpmLimit(i int) {
+	if m.addquota_rpm_limit != nil {
+		*m.addquota_rpm_limit += i
+	} else {
+		m.addquota_rpm_limit = &i
+	}
+}
+
+// AddedQuotaRpmLimit returns the value that was added to the "quota_rpm_limit" field in this mutation.
+func (m *APIKeyMutation) AddedQuotaRpmLimit() (r int, exists bool) {
+	v := m.addquota_rpm_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuotaRpmLimit resets all changes to the "quota_rpm_limit" field.
+func (m *APIKeyMutation) ResetQuotaRpmLimit() {
+	m.quota_rpm_limit = nil
+	m.addquota_rpm_limit = nil
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (m *APIKeyMutation) SetExpiresAt(t time.Time) {
 	m.expires_at = &t
@@ -1915,7 +2010,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 31)
+	fields := make([]string, 0, 33)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -1978,6 +2073,12 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.quota_used != nil {
 		fields = append(fields, apikey.FieldQuotaUsed)
+	}
+	if m.quota_rpm_enabled != nil {
+		fields = append(fields, apikey.FieldQuotaRpmEnabled)
+	}
+	if m.quota_rpm_limit != nil {
+		fields = append(fields, apikey.FieldQuotaRpmLimit)
 	}
 	if m.expires_at != nil {
 		fields = append(fields, apikey.FieldExpiresAt)
@@ -2059,6 +2160,10 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.Quota()
 	case apikey.FieldQuotaUsed:
 		return m.QuotaUsed()
+	case apikey.FieldQuotaRpmEnabled:
+		return m.QuotaRpmEnabled()
+	case apikey.FieldQuotaRpmLimit:
+		return m.QuotaRpmLimit()
 	case apikey.FieldExpiresAt:
 		return m.ExpiresAt()
 	case apikey.FieldRateLimit5h:
@@ -2130,6 +2235,10 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldQuota(ctx)
 	case apikey.FieldQuotaUsed:
 		return m.OldQuotaUsed(ctx)
+	case apikey.FieldQuotaRpmEnabled:
+		return m.OldQuotaRpmEnabled(ctx)
+	case apikey.FieldQuotaRpmLimit:
+		return m.OldQuotaRpmLimit(ctx)
 	case apikey.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
 	case apikey.FieldRateLimit5h:
@@ -2306,6 +2415,20 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetQuotaUsed(v)
 		return nil
+	case apikey.FieldQuotaRpmEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaRpmEnabled(v)
+		return nil
+	case apikey.FieldQuotaRpmLimit:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotaRpmLimit(v)
+		return nil
 	case apikey.FieldExpiresAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -2390,6 +2513,9 @@ func (m *APIKeyMutation) AddedFields() []string {
 	if m.addquota_used != nil {
 		fields = append(fields, apikey.FieldQuotaUsed)
 	}
+	if m.addquota_rpm_limit != nil {
+		fields = append(fields, apikey.FieldQuotaRpmLimit)
+	}
 	if m.addrate_limit_5h != nil {
 		fields = append(fields, apikey.FieldRateLimit5h)
 	}
@@ -2420,6 +2546,8 @@ func (m *APIKeyMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedQuota()
 	case apikey.FieldQuotaUsed:
 		return m.AddedQuotaUsed()
+	case apikey.FieldQuotaRpmLimit:
+		return m.AddedQuotaRpmLimit()
 	case apikey.FieldRateLimit5h:
 		return m.AddedRateLimit5h()
 	case apikey.FieldRateLimit1d:
@@ -2454,6 +2582,13 @@ func (m *APIKeyMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddQuotaUsed(v)
+		return nil
+	case apikey.FieldQuotaRpmLimit:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuotaRpmLimit(v)
 		return nil
 	case apikey.FieldRateLimit5h:
 		v, ok := value.(float64)
@@ -2649,6 +2784,12 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldQuotaUsed:
 		m.ResetQuotaUsed()
+		return nil
+	case apikey.FieldQuotaRpmEnabled:
+		m.ResetQuotaRpmEnabled()
+		return nil
+	case apikey.FieldQuotaRpmLimit:
+		m.ResetQuotaRpmLimit()
 		return nil
 	case apikey.FieldExpiresAt:
 		m.ResetExpiresAt()

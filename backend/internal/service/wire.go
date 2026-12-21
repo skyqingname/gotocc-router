@@ -945,6 +945,7 @@ func ProvideSettingService(scopedKeys ScopedAdminKeyRepository, settingRepo Sett
 
 // ProvideBillingCacheService wires BillingCacheService with its RPM dependencies.
 func ProvideBillingCacheService(
+	windows APIKeyWindowStore,
 	cache BillingCache,
 	userRepo UserRepository,
 	subRepo UserSubscriptionRepository,
@@ -958,6 +959,7 @@ func ProvideBillingCacheService(
 	teamWalletRepo TeamWalletRepository,
 ) *BillingCacheService {
 	svc := NewBillingCacheService(cache, userRepo, subRepo, apiKeyRepo, rpmCache, rateRepo, cfg, userPlatformQuotaRepo, groupBalanceRepo)
+	svc.windowRPM = windowRPMQueue{store: windows, lanes: make(map[int64]*windowRPMLane)}
 	svc.resellerRepo = resellerRepo
 	svc.teamWalletRepo = teamWalletRepo
 	return svc

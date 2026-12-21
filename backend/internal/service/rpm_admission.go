@@ -25,8 +25,10 @@ type rpmAdmissionCount struct {
 // retains the actual counter result, so later billing checks and cross-group
 // fallbacks can enforce their current limits without counting the request twice.
 type rpmAdmissionScope struct {
-	mu     sync.Mutex
-	counts map[rpmAdmissionCounterKey]rpmAdmissionCount
+	windowOnce sync.Once
+	windowErr  error
+	mu         sync.Mutex
+	counts     map[rpmAdmissionCounterKey]rpmAdmissionCount
 }
 
 // WithRPMAdmissionScope preserves the current request's RPM admission scope.

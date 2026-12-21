@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 36 // v36: group Ultrafast tier with team request capacity and aggregate bindings
+const apiKeyAuthSnapshotVersion = 38 // v38: per-key RPM after a spending window is exhausted
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -361,6 +361,8 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		IPBlacklist:       apiKey.IPBlacklist,
 		Quota:             apiKey.Quota,
 		QuotaUsed:         apiKey.QuotaUsed,
+		QuotaRPMEnabled:   apiKey.QuotaRPMEnabled,
+		QuotaRPMLimit:     apiKey.QuotaRPMLimit,
 		ExpiresAt:         apiKey.ExpiresAt,
 		RateLimit5h:       apiKey.RateLimit5h,
 		RateLimit1d:       apiKey.RateLimit1d,
@@ -494,6 +496,8 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		IPBlacklist:       snapshot.IPBlacklist,
 		Quota:             snapshot.Quota,
 		QuotaUsed:         snapshot.QuotaUsed,
+		QuotaRPMEnabled:   snapshot.QuotaRPMEnabled,
+		QuotaRPMLimit:     snapshot.QuotaRPMLimit,
 		ExpiresAt:         snapshot.ExpiresAt,
 		RateLimit5h:       snapshot.RateLimit5h,
 		RateLimit1d:       snapshot.RateLimit1d,

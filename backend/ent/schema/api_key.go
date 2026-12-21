@@ -77,6 +77,8 @@ func (APIKey) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
 			Default(0).
 			Comment("Used quota amount in USD"),
+		field.Bool("quota_rpm_enabled").Default(false).Comment("Enable request queue after a spending window is exhausted"),
+		field.Int("quota_rpm_limit").Default(0).Comment("Maximum requests per minute after a spending window is exhausted (0 = unlimited)"),
 		// Expiration time (nil = never expires)
 		field.Time("expires_at").
 			Optional().
