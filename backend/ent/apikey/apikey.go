@@ -57,6 +57,12 @@ const (
 	FieldQuota = "quota"
 	// FieldQuotaUsed holds the string denoting the quota_used field in the database.
 	FieldQuotaUsed = "quota_used"
+	// FieldQuotaRpmEnabled holds the string denoting the quota_rpm_enabled field in the database.
+	FieldQuotaRpmEnabled = "quota_rpm_enabled"
+	// FieldQuotaRpmThreshold holds the string denoting the quota_rpm_threshold field in the database.
+	FieldQuotaRpmThreshold = "quota_rpm_threshold"
+	// FieldQuotaRpmLimit holds the string denoting the quota_rpm_limit field in the database.
+	FieldQuotaRpmLimit = "quota_rpm_limit"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
 	// FieldRateLimit5h holds the string denoting the rate_limit_5h field in the database.
@@ -141,6 +147,9 @@ var Columns = []string{
 	FieldIPBlacklist,
 	FieldQuota,
 	FieldQuotaUsed,
+	FieldQuotaRpmEnabled,
+	FieldQuotaRpmThreshold,
+	FieldQuotaRpmLimit,
 	FieldExpiresAt,
 	FieldRateLimit5h,
 	FieldRateLimit1d,
@@ -211,6 +220,12 @@ var (
 	DefaultQuota float64
 	// DefaultQuotaUsed holds the default value on creation for the "quota_used" field.
 	DefaultQuotaUsed float64
+	// DefaultQuotaRpmEnabled holds the default value on creation for the "quota_rpm_enabled" field.
+	DefaultQuotaRpmEnabled bool
+	// DefaultQuotaRpmThreshold holds the default value on creation for the "quota_rpm_threshold" field.
+	DefaultQuotaRpmThreshold float64
+	// DefaultQuotaRpmLimit holds the default value on creation for the "quota_rpm_limit" field.
+	DefaultQuotaRpmLimit int
 	// DefaultRateLimit5h holds the default value on creation for the "rate_limit_5h" field.
 	DefaultRateLimit5h float64
 	// DefaultRateLimit1d holds the default value on creation for the "rate_limit_1d" field.
@@ -321,6 +336,21 @@ func ByQuota(opts ...sql.OrderTermOption) OrderOption {
 // ByQuotaUsed orders the results by the quota_used field.
 func ByQuotaUsed(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuotaUsed, opts...).ToFunc()
+}
+
+// ByQuotaRpmEnabled orders the results by the quota_rpm_enabled field.
+func ByQuotaRpmEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuotaRpmEnabled, opts...).ToFunc()
+}
+
+// ByQuotaRpmThreshold orders the results by the quota_rpm_threshold field.
+func ByQuotaRpmThreshold(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuotaRpmThreshold, opts...).ToFunc()
+}
+
+// ByQuotaRpmLimit orders the results by the quota_rpm_limit field.
+func ByQuotaRpmLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuotaRpmLimit, opts...).ToFunc()
 }
 
 // ByExpiresAt orders the results by the expires_at field.

@@ -88,6 +88,8 @@ type APIKeyUpdateFields struct {
 	QuotaUsed bool
 	// RateLimits 覆盖 rate_limit_5h / _1d / _7d 三个阈值。
 	RateLimits bool
+	// QuotaRPM writes the quota-triggered RPM queue settings.
+	QuotaRPM bool
 	// RateLimitUsage 覆盖 usage_5h/_1d/_7d 与三个窗口起点，
 	// 仅供"重置限流用量"路径声明；常规计费走 IncrementRateLimitUsage。
 	RateLimitUsage bool
@@ -243,8 +245,11 @@ type CreateAPIKeyRequest struct {
 	IPBlacklist       []string `json:"ip_blacklist"` // IP 黑名单
 
 	// Quota fields
-	Quota         float64 `json:"quota"`           // Quota limit in USD (0 = unlimited)
-	ExpiresInDays *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	Quota             float64 `json:"quota"` // Quota limit in USD (0 = unlimited)
+	QuotaRPMEnabled   bool    `json:"quota_rpm_enabled"`
+	QuotaRPMThreshold float64 `json:"quota_rpm_threshold"`
+	QuotaRPMLimit     int     `json:"quota_rpm_limit"`
+	ExpiresInDays     *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
 
 	// Rate limit fields (0 = unlimited)
 	RateLimit5h float64 `json:"rate_limit_5h"`
@@ -268,10 +273,13 @@ type UpdateAPIKeyRequest struct {
 	IPBlacklist       *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
 
 	// Quota fields
-	Quota           *float64   `json:"quota"`       // Quota limit in USD (nil = no change, 0 = unlimited)
-	ExpiresAt       *time.Time `json:"expires_at"`  // Expiration time (nil = no change)
-	ClearExpiration bool       `json:"-"`           // Clear expiration (internal use)
-	ResetQuota      *bool      `json:"reset_quota"` // Reset quota_used to 0
+	Quota             *float64   `json:"quota"` // Quota limit in USD (nil = no change, 0 = unlimited)
+	QuotaRPMEnabled   *bool      `json:"quota_rpm_enabled"`
+	QuotaRPMThreshold *float64   `json:"quota_rpm_threshold"`
+	QuotaRPMLimit     *int       `json:"quota_rpm_limit"`
+	ExpiresAt         *time.Time `json:"expires_at"`  // Expiration time (nil = no change)
+	ClearExpiration   bool       `json:"-"`           // Clear expiration (internal use)
+	ResetQuota        *bool      `json:"reset_quota"` // Reset quota_used to 0
 
 	// Rate limit fields (nil = no change, 0 = unlimited)
 	RateLimit5h         *float64 `json:"rate_limit_5h"`
@@ -301,10 +309,13 @@ func validateCreateAPIKeyRequest(req CreateAPIKeyRequest) error {
 	if err := ValidateCompositeAccessConfiguration(req.ConversionEnabled, req.DefaultClient, req.DefaultEndpoint); err != nil {
 		return err
 	}
-	for _, v := range []float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d} {
+	for _, v := range []float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d, req.QuotaRPMThreshold} {
 		if err := validateAPIKeyLimit(v); err != nil {
 			return err
 		}
+	}
+	if req.QuotaRPMLimit < 0 {
+		return infraerrors.BadRequest("API_KEY_RPM_INVALID", "quota_rpm_limit must be non-negative")
 	}
 	if req.ExpiresInDays != nil && *req.ExpiresInDays <= 0 {
 		return infraerrors.BadRequest("API_KEY_EXPIRY_INVALID", "expires_in_days must be greater than zero")
@@ -316,12 +327,15 @@ func validateUpdateAPIKeyRequest(req UpdateAPIKeyRequest) error {
 	if err := ValidateAPIKeyRoutingInput(req.RoutingMode, req.RoutingMode != nil, req.GroupID); err != nil {
 		return err
 	}
-	for _, v := range []*float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d} {
+	for _, v := range []*float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d, req.QuotaRPMThreshold} {
 		if v != nil {
 			if err := validateAPIKeyLimit(*v); err != nil {
 				return err
 			}
 		}
+	}
+	if req.QuotaRPMLimit != nil && *req.QuotaRPMLimit < 0 {
+		return infraerrors.BadRequest("API_KEY_RPM_INVALID", "quota_rpm_limit must be non-negative")
 	}
 	return nil
 }
@@ -702,6 +716,9 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		RateLimit5h:       req.RateLimit5h,
 		RateLimit1d:       req.RateLimit1d,
 		RateLimit7d:       req.RateLimit7d,
+		QuotaRPMEnabled:   req.QuotaRPMEnabled,
+		QuotaRPMThreshold: req.QuotaRPMThreshold,
+		QuotaRPMLimit:     req.QuotaRPMLimit,
 		ConversionEnabled: req.ConversionEnabled,
 		DefaultClient:     req.DefaultClient,
 		DefaultEndpoint:   req.DefaultEndpoint,
@@ -1207,6 +1224,19 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	if req.IPBlacklist != nil {
 		apiKey.IPBlacklist = *req.IPBlacklist
 		fields.IPRules = true
+	}
+
+	if req.QuotaRPMEnabled != nil {
+		apiKey.QuotaRPMEnabled = *req.QuotaRPMEnabled
+		fields.QuotaRPM = true
+	}
+	if req.QuotaRPMThreshold != nil {
+		apiKey.QuotaRPMThreshold = *req.QuotaRPMThreshold
+		fields.QuotaRPM = true
+	}
+	if req.QuotaRPMLimit != nil {
+		apiKey.QuotaRPMLimit = *req.QuotaRPMLimit
+		fields.QuotaRPM = true
 	}
 
 	// Update rate limit configuration

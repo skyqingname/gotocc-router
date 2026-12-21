@@ -38,6 +38,18 @@
         </div>
       </section>
 
+      <section class="card start-agent" data-test="codex-agent-downloads">
+        <div class="min-w-0">
+          <h3 class="start-agent-title">{{ t('keys.useKeyModal.agent.title') }}</h3>
+          <p class="start-lead">{{ t('keys.useKeyModal.agent.recommendation') }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-secondary btn-sm" href="https://codexapp.agentsmirror.com/latest/mac-arm64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.mac') }}</a>
+          <a class="btn btn-secondary btn-sm" href="https://codexapp.agentsmirror.com/latest/win-x64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.windows') }}</a>
+          <a class="btn btn-secondary btn-sm" href="https://github.com/Wangnov/codex-app-mirror" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.more') }}</a>
+        </div>
+      </section>
+
       <section class="start-extra">
         <button type="button" class="start-extra-link" data-test="onboarding-tour" @click="router.push({ path: '/keys', query: { tour: '1' } })">
           <Icon name="play" size="sm" />{{ t('consoleGuide.start.watchTour') }}
@@ -104,6 +116,8 @@ onMounted(() => { void load() })
 .start-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; font-size: 13px; color: var(--surface-muted); }
 .start-done { display: flex; align-items: center; gap: 18px; padding: 18px 22px; }
 .start-done-title { font-size: 17px; font-weight: 700; color: var(--surface-text); }
+.start-agent { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; padding: 18px 22px; }
+.start-agent-title { font-size: 16px; font-weight: 700; color: var(--surface-text); }
 .start-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-inline: 4px; font-size: 12px; }
 .start-extra-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: theme('colors.primary.600'); }
 .dark .start-extra-link { color: theme('colors.primary.300'); }

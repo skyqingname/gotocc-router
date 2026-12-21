@@ -6,6 +6,13 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.30+custom.005` (2026-12-21, branch `codex/release-0.2.30-custom.005`)
+builds on the fixed candidate source commit for this release and keeps
+`LuckyKuang/sub2api-plus v0.2.30+custom.002` at
+`943bd3e2e5ffc3f86e2369164b5c1a739df498f0`. It adds quota-triggered RPM queue settings
+for API keys, shared Redis admission spacing, aligned quota inputs, and Codex mirror
+installation links. Migration `359_add_api_key_quota_rpm.sql` is included.
+
 GoToCC `0.2.30+custom.004` (2026-12-21, branch `codex/release-0.2.30-custom.004`)
 builds on owned main `022d8c5baafd88eaca172ef5ef40e72c552c41fd` (`v0.2.30+custom.003`)
 and keeps `LuckyKuang/sub2api-plus v0.2.30+custom.002` at

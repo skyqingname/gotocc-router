@@ -84,7 +84,7 @@ export async function create(
   ipBlacklist?: string[],
   quota?: number,
   expiresInDays?: number,
-  rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number },
+  rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number; quota_rpm_enabled?: boolean; quota_rpm_threshold?: number; quota_rpm_limit?: number },
   scope?: 'personal' | 'team',
   routingMode: ApiKeyRoutingMode = 'fixed',
   nativeAccess?: { conversion_enabled: boolean; default_client: string; default_endpoint: string },
@@ -124,6 +124,11 @@ export async function create(
   }
   if (rateLimitData?.rate_limit_7d && rateLimitData.rate_limit_7d > 0) {
     payload.rate_limit_7d = rateLimitData.rate_limit_7d
+  }
+  if (rateLimitData?.quota_rpm_enabled) {
+    payload.quota_rpm_enabled = true
+    payload.quota_rpm_threshold = rateLimitData.quota_rpm_threshold
+    payload.quota_rpm_limit = rateLimitData.quota_rpm_limit
   }
 
   const { data } = await apiClient.post<ApiKey>('/keys', payload)

@@ -63,6 +63,12 @@ type APIKey struct {
 	Quota float64 `json:"quota,omitempty"`
 	// Used quota amount in USD
 	QuotaUsed float64 `json:"quota_used,omitempty"`
+	// Enable request queue after quota threshold
+	QuotaRpmEnabled bool `json:"quota_rpm_enabled,omitempty"`
+	// Quota threshold in USD that enables RPM queue
+	QuotaRpmThreshold float64 `json:"quota_rpm_threshold,omitempty"`
+	// Maximum requests per minute after quota threshold (0 = unlimited)
+	QuotaRpmLimit int `json:"quota_rpm_limit,omitempty"`
 	// Expiration time for this API key (null = never expires)
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// Rate limit in USD per 5 hours (0 = unlimited)
@@ -153,11 +159,11 @@ func (*APIKey) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case apikey.FieldAggregateGroupIds, apikey.FieldIPWhitelist, apikey.FieldIPBlacklist:
 			values[i] = new([]byte)
-		case apikey.FieldTeamOwnerDisabled, apikey.FieldConversionEnabled:
+		case apikey.FieldTeamOwnerDisabled, apikey.FieldConversionEnabled, apikey.FieldQuotaRpmEnabled:
 			values[i] = new(sql.NullBool)
-		case apikey.FieldQuota, apikey.FieldQuotaUsed, apikey.FieldRateLimit5h, apikey.FieldRateLimit1d, apikey.FieldRateLimit7d, apikey.FieldUsage5h, apikey.FieldUsage1d, apikey.FieldUsage7d:
+		case apikey.FieldQuota, apikey.FieldQuotaUsed, apikey.FieldQuotaRpmThreshold, apikey.FieldRateLimit5h, apikey.FieldRateLimit1d, apikey.FieldRateLimit7d, apikey.FieldUsage5h, apikey.FieldUsage1d, apikey.FieldUsage7d:
 			values[i] = new(sql.NullFloat64)
-		case apikey.FieldID, apikey.FieldUserID, apikey.FieldTeamID, apikey.FieldGroupID:
+		case apikey.FieldID, apikey.FieldUserID, apikey.FieldTeamID, apikey.FieldGroupID, apikey.FieldQuotaRpmLimit:
 			values[i] = new(sql.NullInt64)
 		case apikey.FieldGroupBindingMode, apikey.FieldDefaultClient, apikey.FieldDefaultEndpoint, apikey.FieldKey, apikey.FieldName, apikey.FieldRoutingMode, apikey.FieldStatus:
 			values[i] = new(sql.NullString)
@@ -319,6 +325,24 @@ func (_m *APIKey) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field quota_used", values[i])
 			} else if value.Valid {
 				_m.QuotaUsed = value.Float64
+			}
+		case apikey.FieldQuotaRpmEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field quota_rpm_enabled", values[i])
+			} else if value.Valid {
+				_m.QuotaRpmEnabled = value.Bool
+			}
+		case apikey.FieldQuotaRpmThreshold:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field quota_rpm_threshold", values[i])
+			} else if value.Valid {
+				_m.QuotaRpmThreshold = value.Float64
+			}
+		case apikey.FieldQuotaRpmLimit:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field quota_rpm_limit", values[i])
+			} else if value.Valid {
+				_m.QuotaRpmLimit = int(value.Int64)
 			}
 		case apikey.FieldExpiresAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -510,6 +534,15 @@ func (_m *APIKey) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("quota_used=")
 	builder.WriteString(fmt.Sprintf("%v", _m.QuotaUsed))
+	builder.WriteString(", ")
+	builder.WriteString("quota_rpm_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuotaRpmEnabled))
+	builder.WriteString(", ")
+	builder.WriteString("quota_rpm_threshold=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuotaRpmThreshold))
+	builder.WriteString(", ")
+	builder.WriteString("quota_rpm_limit=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuotaRpmLimit))
 	builder.WriteString(", ")
 	if v := _m.ExpiresAt; v != nil {
 		builder.WriteString("expires_at=")

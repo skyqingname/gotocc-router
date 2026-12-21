@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
@@ -23,8 +24,12 @@ const maxAPIKeyAuthorizationHeaderBytes = service.MaxAPIKeyCredentialBytes + 128
 const statusClientClosedRequest = 499
 
 // NewAPIKeyAuthMiddleware 创建 API Key 认证中间件
-func NewAPIKeyAuthMiddleware(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config) APIKeyAuthMiddleware {
-	return APIKeyAuthMiddleware(apiKeyAuthWithSubscription(apiKeyService, subscriptionService, cfg))
+func NewAPIKeyAuthMiddleware(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config, queueServices ...*service.UserMessageQueueService) APIKeyAuthMiddleware {
+	var queueService *service.UserMessageQueueService
+	if len(queueServices) > 0 {
+		queueService = queueServices[0]
+	}
+	return APIKeyAuthMiddleware(apiKeyAuthWithSubscription(apiKeyService, subscriptionService, cfg, queueService))
 }
 
 // apiKeyAuthWithSubscription API Key认证中间件（支持订阅验证）
@@ -36,7 +41,7 @@ func NewAPIKeyAuthMiddleware(apiKeyService *service.APIKeyService, subscriptionS
 // /v1/usage 端点与异步生图任务查询只需鉴权，不需要计费执行。
 // usage 允许过期/配额耗尽的 Key 查询自身用量，
 // 异步生图查询允许已耗尽额度的 Key 拉取自身任务结果。
-func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config) gin.HandlerFunc {
+func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config, queueService *service.UserMessageQueueService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// ── 1. 提取 API Key ──────────────────────────────────────────
 		if rejectInvalidAuthAbuse(c, apiKeyService) {
@@ -343,11 +348,54 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		})
 		c.Set(string(ContextKeyUserRole), apiKey.User.Role)
 		setGroupContext(c, apiKey.Group)
+
+		// Smooth high-quota API keys through a shared Redis queue instead of returning 429.
+		if queueService != nil && !skipBilling && apiKey.QuotaRPMEnabled &&
+			apiKey.Quota > 0 && apiKey.QuotaRPMThreshold > 0 &&
+			apiKey.Quota > apiKey.QuotaRPMThreshold && apiKey.QuotaRPMLimit > 0 {
+			if release, err := waitForAPIKeyQuotaRPM(c, queueService, apiKey.ID, apiKey.QuotaRPMLimit); err == nil {
+				defer release()
+			}
+		}
 		if !apiKey.IsAggregate() {
 			_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
 		}
 
 		c.Next()
+	}
+}
+
+func waitForAPIKeyQuotaRPM(c *gin.Context, queueService *service.UserMessageQueueService, keyID int64, rpm int) (func(), error) {
+	ctx := c.Request.Context()
+	queueID := -keyID
+	backoff := 100 * time.Millisecond
+	for {
+		result, err := queueService.TryAcquire(ctx, queueID)
+		if err != nil {
+			return func() {}, err
+		}
+		if result.Acquired {
+			release := func() {
+				releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = queueService.Release(releaseCtx, queueID, result.RequestID)
+			}
+			if err := queueService.EnforceFixedRPMDelay(ctx, queueID, rpm); err != nil {
+				release()
+				return func() {}, err
+			}
+			return release, nil
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return func() {}, ctx.Err()
+		case <-timer.C:
+		}
+		if backoff < time.Second {
+			backoff *= 2
+		}
 	}
 }
 

@@ -145,6 +145,21 @@ func QuotaUsed(v float64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldQuotaUsed, v))
 }
 
+// QuotaRpmEnabled applies equality check predicate on the "quota_rpm_enabled" field. It's identical to QuotaRpmEnabledEQ.
+func QuotaRpmEnabled(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmEnabled, v))
+}
+
+// QuotaRpmThreshold applies equality check predicate on the "quota_rpm_threshold" field. It's identical to QuotaRpmThresholdEQ.
+func QuotaRpmThreshold(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmLimit applies equality check predicate on the "quota_rpm_limit" field. It's identical to QuotaRpmLimitEQ.
+func QuotaRpmLimit(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmLimit, v))
+}
+
 // ExpiresAt applies equality check predicate on the "expires_at" field. It's identical to ExpiresAtEQ.
 func ExpiresAt(v time.Time) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldExpiresAt, v))
@@ -1028,6 +1043,96 @@ func QuotaUsedLT(v float64) predicate.APIKey {
 // QuotaUsedLTE applies the LTE predicate on the "quota_used" field.
 func QuotaUsedLTE(v float64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldLTE(FieldQuotaUsed, v))
+}
+
+// QuotaRpmEnabledEQ applies the EQ predicate on the "quota_rpm_enabled" field.
+func QuotaRpmEnabledEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmEnabled, v))
+}
+
+// QuotaRpmEnabledNEQ applies the NEQ predicate on the "quota_rpm_enabled" field.
+func QuotaRpmEnabledNEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldQuotaRpmEnabled, v))
+}
+
+// QuotaRpmThresholdEQ applies the EQ predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdEQ(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmThresholdNEQ applies the NEQ predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdNEQ(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmThresholdIn applies the In predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdIn(vs ...float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldIn(FieldQuotaRpmThreshold, vs...))
+}
+
+// QuotaRpmThresholdNotIn applies the NotIn predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdNotIn(vs ...float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotIn(FieldQuotaRpmThreshold, vs...))
+}
+
+// QuotaRpmThresholdGT applies the GT predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdGT(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGT(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmThresholdGTE applies the GTE predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdGTE(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGTE(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmThresholdLT applies the LT predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdLT(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLT(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmThresholdLTE applies the LTE predicate on the "quota_rpm_threshold" field.
+func QuotaRpmThresholdLTE(v float64) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLTE(FieldQuotaRpmThreshold, v))
+}
+
+// QuotaRpmLimitEQ applies the EQ predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitEQ(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldQuotaRpmLimit, v))
+}
+
+// QuotaRpmLimitNEQ applies the NEQ predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitNEQ(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldQuotaRpmLimit, v))
+}
+
+// QuotaRpmLimitIn applies the In predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitIn(vs ...int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldIn(FieldQuotaRpmLimit, vs...))
+}
+
+// QuotaRpmLimitNotIn applies the NotIn predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitNotIn(vs ...int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotIn(FieldQuotaRpmLimit, vs...))
+}
+
+// QuotaRpmLimitGT applies the GT predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitGT(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGT(FieldQuotaRpmLimit, v))
+}
+
+// QuotaRpmLimitGTE applies the GTE predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitGTE(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGTE(FieldQuotaRpmLimit, v))
+}
+
+// QuotaRpmLimitLT applies the LT predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitLT(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLT(FieldQuotaRpmLimit, v))
+}
+
+// QuotaRpmLimitLTE applies the LTE predicate on the "quota_rpm_limit" field.
+func QuotaRpmLimitLTE(v int) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLTE(FieldQuotaRpmLimit, v))
 }
 
 // ExpiresAtEQ applies the EQ predicate on the "expires_at" field.

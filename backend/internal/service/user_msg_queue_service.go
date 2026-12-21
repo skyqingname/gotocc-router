@@ -195,6 +195,35 @@ func (s *UserMessageQueueService) EnforceDelay(ctx context.Context, accountID in
 	}
 }
 
+// EnforceFixedRPMDelay enforces a strict average spacing for a queue key.
+// It reuses the Redis completion timestamp written by Release, so multiple
+// gateway instances share one limit without rejecting requests.
+func (s *UserMessageQueueService) EnforceFixedRPMDelay(ctx context.Context, queueID int64, rpm int) error {
+	if s == nil || s.cache == nil || rpm <= 0 {
+		return nil
+	}
+	lastMs, err := s.cache.GetLastCompletedMs(ctx, queueID)
+	if err != nil || lastMs == 0 {
+		return nil
+	}
+	nowMs, err := s.cache.GetCurrentTimeMs(ctx)
+	if err != nil {
+		return nil
+	}
+	remaining := time.Minute/time.Duration(rpm) - time.Duration(nowMs-lastMs)*time.Millisecond
+	if remaining <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(remaining)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
 // CalculateRPMAwareDelay 根据当前 RPM 负载计算自适应延迟
 // ratio = currentRPM / baseRPM
 // ratio < 0.5  → MinDelay

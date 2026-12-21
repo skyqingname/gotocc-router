@@ -474,17 +474,38 @@
               <div class="space-y-4">
                 <div>
                   <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditUnit() }}</span>
                     <input
                       v-model.number="formData.quota"
                       type="number"
                       step="0.01"
                       min="0"
-                      class="input pr-20"
+                      class="input pl-7 leading-normal"
                       :placeholder="t('keys.quotaAmountPlaceholder')"
                     />
                   </div>
                   <p class="input-hint">{{ t('keys.quotaAmountHint') }}</p>
+                </div>
+
+                <div class="rounded-lg border border-primary-100 bg-primary-50/50 p-3 dark:border-primary-900/50 dark:bg-primary-950/20">
+                  <div class="flex items-center justify-between gap-3">
+                    <label class="input-label mb-0">{{ t('keys.quotaRpm.title') }}</label>
+                    <Toggle v-model="formData.enable_quota_rpm" />
+                  </div>
+                  <p class="input-hint mt-1">{{ t('keys.quotaRpm.hint') }}</p>
+                  <div v-if="formData.enable_quota_rpm" class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label class="input-label text-xs">{{ t('keys.quotaRpm.threshold') }}</label>
+                      <div class="relative">
+                        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                        <input v-model.number="formData.quota_rpm_threshold" type="number" min="0.01" step="0.01" class="input pl-7 leading-normal" :placeholder="t('keys.quotaRpm.thresholdPlaceholder')" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="input-label text-xs">{{ t('keys.quotaRpm.limit') }}</label>
+                      <input v-model.number="formData.quota_rpm_limit" type="number" min="1" step="1" class="input leading-normal" :placeholder="t('keys.quotaRpm.limitPlaceholder')" />
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Quota used display (only in edit mode) -->
@@ -528,13 +549,13 @@
                 <div>
                   <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
                   <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditUnit() }}</span>
                     <input
                       v-model.number="formData.rate_limit_5h"
                       type="number"
                       step="0.01"
                       min="0"
-                      class="input pr-20"
+                      class="input pl-7 leading-normal"
                       :placeholder="'0'"
                     />
                   </div>
@@ -574,13 +595,13 @@
                 <div>
                   <label class="input-label">{{ t('keys.rateLimit1d') }}</label>
                   <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditUnit() }}</span>
                     <input
                       v-model.number="formData.rate_limit_1d"
                       type="number"
                       step="0.01"
                       min="0"
-                      class="input pr-20"
+                      class="input pl-7 leading-normal"
                       :placeholder="'0'"
                     />
                   </div>
@@ -620,13 +641,13 @@
                 <div>
                   <label class="input-label">{{ t('keys.rateLimit7d') }}</label>
                   <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditUnit() }}</span>
                     <input
                       v-model.number="formData.rate_limit_7d"
                       type="number"
                       step="0.01"
                       min="0"
-                      class="input pr-20"
+                      class="input pl-7 leading-normal"
                       :placeholder="'0'"
                     />
                   </div>
@@ -1287,6 +1308,9 @@ const emptyForm = () => ({
   // Quota settings (empty = unlimited)
   enable_quota: false,
   quota: null as number | null,
+  enable_quota_rpm: false,
+  quota_rpm_threshold: null as number | null,
+  quota_rpm_limit: null as number | null,
   // Rate limit settings
   enable_rate_limit: false,
   rate_limit_5h: null as number | null,
@@ -1569,6 +1593,9 @@ const editKey = async (key: ApiKey) => {
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
     enable_quota: key.quota > 0,
     quota: key.quota > 0 ? key.quota : null,
+    enable_quota_rpm: key.quota_rpm_enabled === true,
+    quota_rpm_threshold: key.quota_rpm_threshold > 0 ? key.quota_rpm_threshold : null,
+    quota_rpm_limit: key.quota_rpm_limit > 0 ? key.quota_rpm_limit : null,
     enable_rate_limit: (key.rate_limit_5h > 0) || (key.rate_limit_1d > 0) || (key.rate_limit_7d > 0),
     rate_limit_5h: key.rate_limit_5h || null,
     rate_limit_1d: key.rate_limit_1d || null,
@@ -1658,11 +1685,15 @@ const handleSubmit = async () => {
   }
 
   // Calculate rate limit values (send 0 when toggle is off)
-  const rateLimitData = formData.value.enable_rate_limit ? {
-    rate_limit_5h: formData.value.rate_limit_5h && formData.value.rate_limit_5h > 0 ? formData.value.rate_limit_5h : 0,
-    rate_limit_1d: formData.value.rate_limit_1d && formData.value.rate_limit_1d > 0 ? formData.value.rate_limit_1d : 0,
-    rate_limit_7d: formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0 ? formData.value.rate_limit_7d : 0,
-  } : { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
+  const quotaRpmEnabled = formData.value.enable_quota_rpm && (formData.value.quota_rpm_threshold || 0) > 0 && (formData.value.quota_rpm_limit || 0) > 0
+  const rateLimitData = {
+    rate_limit_5h: formData.value.enable_rate_limit && formData.value.rate_limit_5h && formData.value.rate_limit_5h > 0 ? formData.value.rate_limit_5h : 0,
+    rate_limit_1d: formData.value.enable_rate_limit && formData.value.rate_limit_1d && formData.value.rate_limit_1d > 0 ? formData.value.rate_limit_1d : 0,
+    rate_limit_7d: formData.value.enable_rate_limit && formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0 ? formData.value.rate_limit_7d : 0,
+    quota_rpm_enabled: quotaRpmEnabled,
+    quota_rpm_threshold: quotaRpmEnabled ? formData.value.quota_rpm_threshold! : 0,
+    quota_rpm_limit: quotaRpmEnabled ? formData.value.quota_rpm_limit! : 0,
+  }
 
   submitting.value = true
   let keyFieldsSaved = false
@@ -1690,6 +1721,9 @@ const handleSubmit = async () => {
         rate_limit_5h: rateLimitData.rate_limit_5h,
         rate_limit_1d: rateLimitData.rate_limit_1d,
         rate_limit_7d: rateLimitData.rate_limit_7d,
+        quota_rpm_enabled: quotaRpmEnabled,
+        quota_rpm_threshold: quotaRpmEnabled ? formData.value.quota_rpm_threshold! : 0,
+        quota_rpm_limit: quotaRpmEnabled ? formData.value.quota_rpm_limit! : 0,
       }
       if (shouldSubmitEditStatus(targetKey, formData.value.status)) {
         updates.status = formData.value.status

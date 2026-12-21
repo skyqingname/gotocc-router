@@ -81,6 +81,20 @@
           {{ platformDescription }}
         </p>
 
+        <section class="rounded-lg border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/20">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-violet-900 dark:text-violet-200">{{ t('keys.useKeyModal.agent.title') }}</h3>
+              <p class="mt-1 text-xs text-violet-700 dark:text-violet-300">{{ t('keys.useKeyModal.agent.recommendation') }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <a class="btn btn-secondary min-h-8 px-2.5 py-1.5" href="https://codexapp.agentsmirror.com/latest/mac-arm64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.mac') }}</a>
+              <a class="btn btn-secondary min-h-8 px-2.5 py-1.5" href="https://codexapp.agentsmirror.com/latest/win-x64" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.windows') }}</a>
+              <a class="inline-flex items-center px-2 text-violet-700 underline dark:text-violet-300" href="https://github.com/Wangnov/codex-app-mirror" target="_blank" rel="noopener">{{ t('keys.useKeyModal.agent.more') }}</a>
+            </div>
+          </div>
+        </section>
+
         <!-- Client Tabs -->
         <div v-if="clientTabs.length" class="overflow-x-auto py-0.5">
           <nav class="card-tabs min-w-max" role="tablist" aria-label="Client">
