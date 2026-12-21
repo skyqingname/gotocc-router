@@ -1,5 +1,6 @@
 {
   "onboarding": {
+    "codex_mirror": "Wangnov/codex-app-mirror",
     "storage_prefix": "gotocc_onboarding_",
     "celebration_particles": 14
   },

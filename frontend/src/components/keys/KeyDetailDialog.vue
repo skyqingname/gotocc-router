@@ -115,6 +115,7 @@
         <div v-if="rateLimits.length">
           <dt>{{ t('keys.rateLimitColumn') }}</dt>
           <dd class="flex flex-col gap-0.5 gc-num">
+            <span v-if="apiKey.quota_rpm_enabled">{{ t('keys.quotaRpm.title') }} · {{ apiKey.quota_rpm_limit }} RPM</span>
             <span v-for="limit in rateLimits" :key="limit.window">{{ limit.window }} · {{ withCreditUnit(limit.used.toFixed(2)) }} / {{ withCreditUnit(limit.limit.toFixed(2)) }}</span>
           </dd>
         </div>

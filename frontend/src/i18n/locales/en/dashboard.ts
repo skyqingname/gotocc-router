@@ -432,8 +432,14 @@ export default {
     // Quota and expiration
     quotaLimit: 'Quota Limit',
     quotaAmount: 'Quota Amount ($)',
-    quotaAmountPlaceholder: 'Enter quota limit in $',
+    quotaAmountPlaceholder: 'Enter quota limit',
     quotaAmountHint: 'Set the maximum amount this key can spend. 0 = unlimited.',
+    quotaRpm: {
+      title: 'Slow down after a spending limit is reached',
+      hint: 'When any window fills, requests above the RPM limit wait until capacity returns. Normal speed resumes when all windows are below their limits. The lifetime quota still applies.',
+      limit: 'Requests per minute (RPM)',
+      windowRequired: 'Set at least one spending window above zero.'
+    },
     quotaUsed: 'Quota Used',
     reset: 'Reset',
     resetQuotaUsed: 'Reset used quota to 0',

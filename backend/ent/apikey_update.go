@@ -349,6 +349,41 @@ func (_u *APIKeyUpdate) AddQuotaUsed(v float64) *APIKeyUpdate {
 	return _u
 }
 
+// SetQuotaRpmEnabled sets the "quota_rpm_enabled" field.
+func (_u *APIKeyUpdate) SetQuotaRpmEnabled(v bool) *APIKeyUpdate {
+	_u.mutation.SetQuotaRpmEnabled(v)
+	return _u
+}
+
+// SetNillableQuotaRpmEnabled sets the "quota_rpm_enabled" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableQuotaRpmEnabled(v *bool) *APIKeyUpdate {
+	if v != nil {
+		_u.SetQuotaRpmEnabled(*v)
+	}
+	return _u
+}
+
+// SetQuotaRpmLimit sets the "quota_rpm_limit" field.
+func (_u *APIKeyUpdate) SetQuotaRpmLimit(v int) *APIKeyUpdate {
+	_u.mutation.ResetQuotaRpmLimit()
+	_u.mutation.SetQuotaRpmLimit(v)
+	return _u
+}
+
+// SetNillableQuotaRpmLimit sets the "quota_rpm_limit" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableQuotaRpmLimit(v *int) *APIKeyUpdate {
+	if v != nil {
+		_u.SetQuotaRpmLimit(*v)
+	}
+	return _u
+}
+
+// AddQuotaRpmLimit adds value to the "quota_rpm_limit" field.
+func (_u *APIKeyUpdate) AddQuotaRpmLimit(v int) *APIKeyUpdate {
+	_u.mutation.AddQuotaRpmLimit(v)
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *APIKeyUpdate) SetExpiresAt(v time.Time) *APIKeyUpdate {
 	_u.mutation.SetExpiresAt(v)
@@ -809,6 +844,15 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedQuotaUsed(); ok {
 		_spec.AddField(apikey.FieldQuotaUsed, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.QuotaRpmEnabled(); ok {
+		_spec.SetField(apikey.FieldQuotaRpmEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.QuotaRpmLimit(); ok {
+		_spec.SetField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedQuotaRpmLimit(); ok {
+		_spec.AddField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(apikey.FieldExpiresAt, field.TypeTime, value)
@@ -1338,6 +1382,41 @@ func (_u *APIKeyUpdateOne) AddQuotaUsed(v float64) *APIKeyUpdateOne {
 	return _u
 }
 
+// SetQuotaRpmEnabled sets the "quota_rpm_enabled" field.
+func (_u *APIKeyUpdateOne) SetQuotaRpmEnabled(v bool) *APIKeyUpdateOne {
+	_u.mutation.SetQuotaRpmEnabled(v)
+	return _u
+}
+
+// SetNillableQuotaRpmEnabled sets the "quota_rpm_enabled" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableQuotaRpmEnabled(v *bool) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetQuotaRpmEnabled(*v)
+	}
+	return _u
+}
+
+// SetQuotaRpmLimit sets the "quota_rpm_limit" field.
+func (_u *APIKeyUpdateOne) SetQuotaRpmLimit(v int) *APIKeyUpdateOne {
+	_u.mutation.ResetQuotaRpmLimit()
+	_u.mutation.SetQuotaRpmLimit(v)
+	return _u
+}
+
+// SetNillableQuotaRpmLimit sets the "quota_rpm_limit" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableQuotaRpmLimit(v *int) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetQuotaRpmLimit(*v)
+	}
+	return _u
+}
+
+// AddQuotaRpmLimit adds value to the "quota_rpm_limit" field.
+func (_u *APIKeyUpdateOne) AddQuotaRpmLimit(v int) *APIKeyUpdateOne {
+	_u.mutation.AddQuotaRpmLimit(v)
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *APIKeyUpdateOne) SetExpiresAt(v time.Time) *APIKeyUpdateOne {
 	_u.mutation.SetExpiresAt(v)
@@ -1828,6 +1907,15 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	}
 	if value, ok := _u.mutation.AddedQuotaUsed(); ok {
 		_spec.AddField(apikey.FieldQuotaUsed, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.QuotaRpmEnabled(); ok {
+		_spec.SetField(apikey.FieldQuotaRpmEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.QuotaRpmLimit(); ok {
+		_spec.SetField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedQuotaRpmLimit(); ok {
+		_spec.AddField(apikey.FieldQuotaRpmLimit, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(apikey.FieldExpiresAt, field.TypeTime, value)

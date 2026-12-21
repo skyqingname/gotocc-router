@@ -297,8 +297,8 @@ func installConcurrencyExecutionContext(c *gin.Context) (context.Context, error)
 	return ctx, nil
 }
 
-// AcquireUserSlot admits one external execution immediately. A full user is
-// rejected before queue accounting, account selection, or streaming writes.
+// AcquireUserSlot checks the optional spending-window queue before trying the
+// user pool. A full user pool still rejects immediately without waiting.
 // Durable workers use their separate bounded wait during ownership handoff.
 func (h *ConcurrencyHelper) AcquireUserSlot(c *gin.Context, userID int64, maxConcurrency int) (func(), error) {
 	ctx, contextErr := installConcurrencyExecutionContext(c)
@@ -306,7 +306,15 @@ func (h *ConcurrencyHelper) AcquireUserSlot(c *gin.Context, userID int64, maxCon
 		return nil, contextErr
 	}
 
-	// Try to acquire immediately
+	// A soft spending window queues new work only. Reads of existing tasks,
+	// usage and catalog data do not wait behind inference.
+	if (c.Request.Method == http.MethodPost && c.FullPath() != "/v1/images/batches/:id/cancel") || c.Request.Method == http.MethodPatch || c.IsWebsocket() {
+		key, _ := middleware2.GetAPIKeyFromContext(c)
+		if err := h.billingCacheService.AdmitKeyWindow(ctx, key); err != nil {
+			return nil, err
+		}
+	}
+
 	releaseFunc, acquired, err := h.TryAcquireUserSlot(ctx, userID, maxConcurrency)
 	if err != nil {
 		return nil, err

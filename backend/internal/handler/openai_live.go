@@ -93,7 +93,12 @@ func (h *OpenAIGatewayHandler) Live(c *gin.Context) {
 		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Live concurrency unavailable")
 		return
 	}
-	leaseCtx, cancelLease := service.WithConcurrencyLeaseContext(c.Request.Context())
+	admissionCtx := service.WithRPMAdmissionScope(c.Request.Context())
+	if err := h.billingCacheService.AdmitKeyWindow(admissionCtx, apiKey); err != nil {
+		h.handleConcurrencyError(c, err, "user", false)
+		return
+	}
+	leaseCtx, cancelLease := service.WithConcurrencyLeaseContext(admissionCtx)
 	defer cancelLease(nil)
 	c.Request = c.Request.WithContext(leaseCtx)
 	currentLimit, err := h.concurrencyHelper.concurrencyService.ResolveUserConcurrency(leaseCtx, subject.RequestLimitScopeID(), subject.Concurrency)

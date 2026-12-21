@@ -9,6 +9,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 const serviceMediaVideoBodyLimit = 64 << 10
@@ -40,6 +41,22 @@ func (h *OpenAIGatewayHandler) MediaVideoCreate(c *gin.Context) {
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
+	body, ok := readMediaVideoJSON(c)
+	if !ok {
+		return
+	}
+	if !gjson.ValidBytes(body) || !gjson.ParseBytes(body).IsObject() {
+		mediaVideoError(c, http.StatusBadRequest, "invalid_request_error", "invalid_json", "media video request must be a valid JSON object")
+		return
+	}
+	subject, _ := middleware.GetAuthSubjectFromContext(c)
+	decision := runSecurityAudit(c, requestLogger(c, "handler.media_video.create"),
+		h.securityAuditCoordinator, h.contentModerationService, key, subject,
+		service.ContentModerationProtocolOpenAIResponses, gjson.GetBytes(body, "model").String(), body, "http")
+	if decision != nil && !decision.AllowNextStage {
+		h.openAISecurityAuditError(c, decision)
+		return
+	}
 	if !admitAutoHTTPRoute(c, h.autoGroupResolver, &key) {
 		return
 	}
@@ -58,10 +75,6 @@ func (h *OpenAIGatewayHandler) MediaVideoCreate(c *gin.Context) {
 			mediaVideoError(c, status, code, code, message)
 			return
 		}
-	}
-	body, ok := readMediaVideoJSON(c)
-	if !ok {
-		return
 	}
 	status, contentType, payload, err := h.gatewayService.CreateMediaVideo(
 		c.Request.Context(),

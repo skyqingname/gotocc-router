@@ -37,7 +37,7 @@ Any applicable exceeded limit rejects admission. For example, a user ceiling
 of `3` still permits at most three admitted requests in the minute when its
 group default or override is `100`. An override of `0` skips only the group's
 check; the user's ceiling continues to apply. Distinct API keys for the same
-user share these counters. There is no independent API-key RPM policy.
+user share these counters.
 
 The counter window is a fixed natural minute from Redis server time
 (`Unix seconds / 60`), shared across gateway instances. It is not a rolling
@@ -98,10 +98,34 @@ that turn is sent upstream. Account selection, upstream writes, and billing
 side effects cannot follow a rejected RPM admission; any temporarily acquired
 user slot is released.
 
+## Optional API key slowdown after window exhaustion
+
+On key creation or update, `quota_rpm_enabled: true` requires a positive
+`quota_rpm_limit` and at least one nonzero `rate_limit_5h`, `rate_limit_1d` or
+`rate_limit_7d`. The console suggests 5 RPM. The switch defaults to off, so
+existing hard window rejections remain unchanged. Migration 359 is immutable.
+Its unused `quota_rpm_threshold` field has no API or runtime effect.
+
+When enabled, the first request after committed spending reaches any configured
+window limit enters the key's own rolling 60-second policy. Only starts under
+that policy count. A full window waits for the next opening or spending-window
+expiry. Each gateway queues locally in arrival order per key. Redis server time
+and an atomic sorted set enforce the shared limit across processes. Waiting
+ends on cancellation. A waiting head rechecks the key and committed windows
+before admission. Request and ingress deadlines still apply. Submission, retry,
+detached execution and Responses WS turn counting use the request scope above.
+Usage, task reads and discovery do not queue behind inference.
+
+The lifetime quota, available funds, subscription, user/team/group limits and
+execution concurrency remain hard constraints. Fixed and batch reservations
+still charge the full amount and enforce the lifetime quota. A reservation can
+cross a soft window. The next request sees the committed spend. All exhausted
+windows must recover before normal speed resumes.
+
 ## Existing policy boundaries
 
 Simple mode retains its explicit bypass of user and user-group RPM. Its
-optional API-key monetary-window check does not enable RPM. The API-key total
+optional API-key window check honors the key slowdown switch when enabled. The API-key total
 quota and `5h` / `1d` / `7d` usage windows are USD limits, separate from request
 counts and execution concurrency.
 

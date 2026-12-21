@@ -186,7 +186,7 @@
     >
       <div class="gc-collapse" :data-open="!createdKey" :inert="!!createdKey || undefined">
         <div>
-          <form v-support-readonly id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
+          <form v-support-readonly id="key-form" @submit.prevent="handleSubmit" @wheel.passive="blurScrollingNumber" class="space-y-5">
             <div>
               <label class="input-label">{{ t('keys.nameLabel') }}</label>
               <input
@@ -461,29 +461,18 @@
 
             <!-- Quota Limit Section -->
             <div class="space-y-3">
-              <label class="input-label">{{ t('keys.quotaLimit') }}</label>
-              <!-- Switch commented out - always show input, 0 = unlimited
-              <div class="flex items-center justify-between">
-                <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
-                <Toggle
-                  v-model="formData.enable_quota"
-                />
-              </div>
-              -->
-
+              <label class="input-label" for="key-quota">{{ t('keys.quotaLimit') }} ({{ creditUnit() }})</label>
               <div class="space-y-4">
                 <div>
-                  <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
-                    <input
-                      v-model.number="formData.quota"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="input pr-20"
-                      :placeholder="t('keys.quotaAmountPlaceholder')"
-                    />
-                  </div>
+                  <input
+                    id="key-quota"
+                    v-model.number="formData.quota"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="input"
+                    :placeholder="t('keys.quotaAmountPlaceholder')"
+                  />
                   <p class="input-hint">{{ t('keys.quotaAmountHint') }}</p>
                 </div>
 
@@ -526,18 +515,16 @@
                 <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
                 <!-- 5-Hour Limit -->
                 <div>
-                  <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
-                  <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
-                    <input
-                      v-model.number="formData.rate_limit_5h"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="input pr-20"
-                      :placeholder="'0'"
-                    />
-                  </div>
+                  <label class="input-label" for="key-rate-limit-5h">{{ t('keys.rateLimit5h') }}</label>
+                  <input
+                    id="key-rate-limit-5h"
+                    v-model.number="formData.rate_limit_5h"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="input"
+                    placeholder="0"
+                  />
                   <!-- Usage info (edit mode only) -->
                   <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0" class="mt-2">
                     <div class="flex items-center gap-2">
@@ -572,18 +559,16 @@
 
                 <!-- Daily Limit -->
                 <div>
-                  <label class="input-label">{{ t('keys.rateLimit1d') }}</label>
-                  <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
-                    <input
-                      v-model.number="formData.rate_limit_1d"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="input pr-20"
-                      :placeholder="'0'"
-                    />
-                  </div>
+                  <label class="input-label" for="key-rate-limit-1d">{{ t('keys.rateLimit1d') }}</label>
+                  <input
+                    id="key-rate-limit-1d"
+                    v-model.number="formData.rate_limit_1d"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="input"
+                    placeholder="0"
+                  />
                   <!-- Usage info (edit mode only) -->
                   <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0" class="mt-2">
                     <div class="flex items-center gap-2">
@@ -618,18 +603,16 @@
 
                 <!-- 7-Day Limit -->
                 <div>
-                  <label class="input-label">{{ t('keys.rateLimit7d') }}</label>
-                  <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 surface-muted">{{ creditUnit() }}</span>
-                    <input
-                      v-model.number="formData.rate_limit_7d"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="input pr-20"
-                      :placeholder="'0'"
-                    />
-                  </div>
+                  <label class="input-label" for="key-rate-limit-7d">{{ t('keys.rateLimit7d') }}</label>
+                  <input
+                    id="key-rate-limit-7d"
+                    v-model.number="formData.rate_limit_7d"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="input"
+                    placeholder="0"
+                  />
                   <!-- Usage info (edit mode only) -->
                   <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0" class="mt-2">
                     <div class="flex items-center gap-2">
@@ -659,6 +642,27 @@
                         :style="{ width: Math.min((selectedKey.usage_7d / selectedKey.rate_limit_7d) * 100, 100) + '%' }"
                       />
                     </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2 border-t pt-4" style="border-color: var(--surface-edge)">
+                  <div class="flex items-center justify-between gap-3">
+                    <span id="window-rpm-title" class="input-label mb-0">{{ t('keys.quotaRpm.title') }}</span>
+                    <Toggle v-model="formData.enable_quota_rpm" aria-labelledby="window-rpm-title" />
+                  </div>
+                  <p class="input-hint">{{ t('keys.quotaRpm.hint') }}</p>
+                  <div v-if="formData.enable_quota_rpm" class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="input-label mb-0" for="key-window-rpm">{{ t('keys.quotaRpm.limit') }}</label>
+                    <input
+                      id="key-window-rpm"
+                      v-model.number="formData.quota_rpm_limit"
+                      type="number"
+                      min="1"
+                      max="2147483647"
+                      step="1"
+                      required
+                      class="input max-w-28"
+                    />
                   </div>
                 </div>
 
@@ -1285,8 +1289,9 @@ const emptyForm = () => ({
   ip_whitelist: '',
   ip_blacklist: '',
   // Quota settings (empty = unlimited)
-  enable_quota: false,
   quota: null as number | null,
+  enable_quota_rpm: false,
+  quota_rpm_limit: keyConsole.window_rpm_default,
   // Rate limit settings
   enable_rate_limit: false,
   rate_limit_5h: null as number | null,
@@ -1567,8 +1572,9 @@ const editKey = async (key: ApiKey) => {
     enable_ip_restriction: hasIPRestriction,
     ip_whitelist: (key.ip_whitelist || []).join('\n'),
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
-    enable_quota: key.quota > 0,
     quota: key.quota > 0 ? key.quota : null,
+    enable_quota_rpm: key.quota_rpm_enabled === true,
+    quota_rpm_limit: key.quota_rpm_limit || keyConsole.window_rpm_default,
     enable_rate_limit: (key.rate_limit_5h > 0) || (key.rate_limit_1d > 0) || (key.rate_limit_7d > 0),
     rate_limit_5h: key.rate_limit_5h || null,
     rate_limit_1d: key.rate_limit_1d || null,
@@ -1599,6 +1605,13 @@ const toggleKeyStatus = async (key: ApiKey) => {
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
   showDeleteDialog.value = true
+}
+
+// Scrolling the modal over a focused amount must not step its value.
+function blurScrollingNumber({ target }: WheelEvent) {
+  if (target instanceof HTMLInputElement && target.type === 'number' && target === document.activeElement) {
+    target.blur()
+  }
 }
 
 const handleSubmit = async () => {
@@ -1658,11 +1671,19 @@ const handleSubmit = async () => {
   }
 
   // Calculate rate limit values (send 0 when toggle is off)
-  const rateLimitData = formData.value.enable_rate_limit ? {
-    rate_limit_5h: formData.value.rate_limit_5h && formData.value.rate_limit_5h > 0 ? formData.value.rate_limit_5h : 0,
-    rate_limit_1d: formData.value.rate_limit_1d && formData.value.rate_limit_1d > 0 ? formData.value.rate_limit_1d : 0,
-    rate_limit_7d: formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0 ? formData.value.rate_limit_7d : 0,
-  } : { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
+  const { enable_rate_limit: windowsEnabled, enable_quota_rpm, quota_rpm_limit } = formData.value
+  const quotaRpmEnabled = windowsEnabled && enable_quota_rpm
+  const rateLimitData = {
+    rate_limit_5h: windowsEnabled ? formData.value.rate_limit_5h || 0 : 0,
+    rate_limit_1d: windowsEnabled ? formData.value.rate_limit_1d || 0 : 0,
+    rate_limit_7d: windowsEnabled ? formData.value.rate_limit_7d || 0 : 0,
+    quota_rpm_enabled: quotaRpmEnabled,
+    quota_rpm_limit: quotaRpmEnabled ? quota_rpm_limit : 0,
+  }
+  if (quotaRpmEnabled && ![rateLimitData.rate_limit_5h, rateLimitData.rate_limit_1d, rateLimitData.rate_limit_7d].some(v => v > 0)) {
+    appStore.showError(t('keys.quotaRpm.windowRequired'))
+    return
+  }
 
   submitting.value = true
   let keyFieldsSaved = false
@@ -1687,9 +1708,7 @@ const handleSubmit = async () => {
         ip_blacklist: ipBlacklist,
         quota: quota,
         expires_at: expiresAt,
-        rate_limit_5h: rateLimitData.rate_limit_5h,
-        rate_limit_1d: rateLimitData.rate_limit_1d,
-        rate_limit_7d: rateLimitData.rate_limit_7d,
+        ...rateLimitData,
       }
       if (shouldSubmitEditStatus(targetKey, formData.value.status)) {
         updates.status = formData.value.status
