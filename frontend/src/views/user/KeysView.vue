@@ -186,7 +186,7 @@
     >
       <div class="gc-collapse" :data-open="!createdKey" :inert="!!createdKey || undefined">
         <div>
-          <form v-support-readonly id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
+          <form v-support-readonly id="key-form" @submit.prevent="handleSubmit" @wheel.passive="blurScrollingNumber" class="space-y-5">
             <div>
               <label class="input-label">{{ t('keys.nameLabel') }}</label>
               <input
@@ -1605,6 +1605,13 @@ const toggleKeyStatus = async (key: ApiKey) => {
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
   showDeleteDialog.value = true
+}
+
+// Scrolling the modal over a focused amount must not step its value.
+function blurScrollingNumber({ target }: WheelEvent) {
+  if (target instanceof HTMLInputElement && target.type === 'number' && target === document.activeElement) {
+    target.blur()
+  }
 }
 
 const handleSubmit = async () => {

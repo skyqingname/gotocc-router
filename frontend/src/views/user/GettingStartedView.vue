@@ -106,10 +106,10 @@ async function downloadWindows(arch: typeof windowsBuilds[number]) {
   try {
     const response = await fetch(`https://api.github.com/repos/${mirror}/releases/latest`, { referrerPolicy: 'no-referrer' })
     if (!response.ok) throw new Error('Release unavailable')
-    const { assets }: { assets: { name: string }[] } = await response.json()
+    const { assets }: { assets: { name: string; browser_download_url: string }[] } = await response.json()
     const asset = assets.find(({ name }) => /^OpenAI\.Codex_[\d.]+_(x64|arm64)__2p2nqsd0c76g0\.msix$/i.test(name) && name.includes(`_${arch}__`))
     if (!asset) throw new Error('Installer unavailable')
-    window.location.assign(`${releases}/download/${asset.name}`)
+    window.location.assign(asset.browser_download_url)
   } catch {
     downloadFailed.value = true
   } finally {
