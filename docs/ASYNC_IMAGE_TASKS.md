@@ -370,7 +370,11 @@ ZIP reads use the currently configured storage client with those exact keys;
 history does not retain an earlier endpoint or bucket. Changing that storage
 location can make existing images unreadable even when their keys remain in
 history. A valid current storage configuration and readable objects are still
-required. Terminal history writes run independently of execution-cache writes.
+required. Gateway and console polls check the owner's execution deadline. A timeout and
+an upload compete for the same Redis transition. A losing writer stops before
+writing history or queuing compensation. If Redis fails, the provider result can
+still update the accepted PostgreSQL row while it is processing. Neither a late
+write nor a compensation retry can replace a terminal history row.
 Failed history writes are queued in PostgreSQL; when that same database cannot
 accept a compensation row, an independent Redis hash without an execution TTL
 retains the terminal record, including the gateway result. The retry worker

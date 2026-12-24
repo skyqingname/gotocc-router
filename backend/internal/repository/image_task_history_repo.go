@@ -74,7 +74,7 @@ ON CONFLICT (task_id) DO UPDATE SET
         thumbnail_attempts=CASE WHEN storage_keys <> $13::jsonb THEN 0 ELSE thumbnail_attempts END,
         requested_images=$14, actual_images=$15, created_at=$16, completed_at=$17,
         expires_at=$18, updated_at=NOW()
-        WHERE task_id=$1 AND user_id=$2 AND api_key_id=$3`
+        WHERE task_id=$1 AND user_id=$2 AND api_key_id=$3 AND status='processing'`
 	}
 	_, err = r.db.ExecContext(ctx, query,
 		task.ID,

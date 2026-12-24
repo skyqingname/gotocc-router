@@ -348,10 +348,8 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 	var usage *ClaudeUsage
 	var firstTokenMs *int
 	clientDisconnect := false
-	streamFinished := false
 	interactionFailed := false
 	var interactionID string
-	var terminalPayload []byte
 
 	if stream && strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
 		streamRes, err := s.handleInteractionsStreamingResponse(c, resp, startTime, account, requestID)
@@ -361,10 +359,8 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 		usage = streamRes.usage
 		firstTokenMs = streamRes.firstTokenMs
 		clientDisconnect = streamRes.clientDisconnect
-		streamFinished = streamRes.finished
 		interactionFailed = streamRes.failed
 		interactionID = streamRes.interactionID
-		terminalPayload = streamRes.lastInteractionBody
 	} else {
 		usageResp, respBody, failed, err := s.handleInteractionsNonStreamingResponse(c, resp, account, requestID)
 		if err != nil {
@@ -373,7 +369,6 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 		usage = usageResp
 		interactionFailed = failed
 		interactionID = extractGeminiInteractionIDFromPayload(respBody)
-		terminalPayload = respBody
 	}
 
 	if usage == nil {
@@ -386,7 +381,8 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 	imageInputSize := extractGeminiImageInputSize(body)
 	imageSize := normalizeOpenAIImageSizeTier(imageInputSize)
 	imageCount := observedGeminiImageOutputs(c)
-	if imageCount == 0 && !interactionFailed && (!clientDisconnect || streamFinished) && !hasExplicitTextOnlyInteractionOutput(terminalPayload, usage) {
+	// Model name and completion status alone do not prove an image was generated.
+	if imageCount == 0 && !interactionFailed && usage.ImageOutputTokens > 0 {
 		imageCount = resolveGeminiImageCount(c, originalModel, mappedModel)
 	}
 
@@ -450,13 +446,11 @@ func (s *GeminiMessagesCompatService) handleInteractionsNonStreamingResponse(
 }
 
 type geminiInteractionsStreamResult struct {
-	usage               *ClaudeUsage
-	firstTokenMs        *int
-	clientDisconnect    bool
-	finished            bool
-	failed              bool
-	interactionID       string
-	lastInteractionBody []byte
+	usage            *ClaudeUsage
+	firstTokenMs     *int
+	clientDisconnect bool
+	failed           bool
+	interactionID    string
 }
 
 func (s *GeminiMessagesCompatService) handleInteractionsStreamingResponse(
@@ -575,17 +569,24 @@ func (s *GeminiMessagesCompatService) handleInteractionsStreamingResponse(
 		} else if !sawDataEvent {
 			failed = true
 			s.markGeminiEmptyResponse(c, account, true, upstreamRequestID)
+		} else if !finished {
+			s.markGeminiResponseSignal(c, account, geminiResponseSignal{
+				Kind: geminiSignalAbnormalStop, Reason: "INCOMPLETE_STREAM", Status: http.StatusBadGateway,
+				Message: "Gemini interactions stream ended before completion",
+			}, true, upstreamRequestID)
 		}
 	}
 
+	if !finished {
+		// An interrupted stream must not bind its provisional ID for continuation.
+		failed = true
+	}
 	return &geminiInteractionsStreamResult{
-		usage:               usage,
-		firstTokenMs:        firstTokenMs,
-		clientDisconnect:    clientDisconnect,
-		finished:            finished,
-		failed:              failed,
-		interactionID:       extractGeminiInteractionIDFromPayload(lastInteractionBody),
-		lastInteractionBody: lastInteractionBody,
+		usage:            usage,
+		firstTokenMs:     firstTokenMs,
+		clientDisconnect: clientDisconnect,
+		failed:           failed,
+		interactionID:    extractGeminiInteractionIDFromPayload(lastInteractionBody),
 	}, nil
 }
 
@@ -725,40 +726,6 @@ func isGeminiInteractionEmptyResponseBody(body []byte) bool {
 		return false
 	})
 	return !hasKeys
-}
-
-func hasExplicitTextOnlyInteractionOutput(payload []byte, usage *ClaudeUsage) bool {
-	if usage != nil && usage.ImageOutputTokens > 0 {
-		return false
-	}
-	if len(payload) == 0 || !gjson.ValidBytes(payload) {
-		return false
-	}
-	root := gjson.ParseBytes(payload)
-	if interaction := root.Get("interaction"); interaction.IsObject() {
-		root = interaction
-	}
-	if outputs := root.Get("outputs"); outputs.IsArray() && len(outputs.Array()) > 0 {
-		return countGeminiInteractionImageOutputs(payload) == 0
-	}
-	if steps := root.Get("steps"); steps.IsArray() && len(steps.Array()) > 0 {
-		hasModelStepOutput := false
-		steps.ForEach(func(_, step gjson.Result) bool {
-			if strings.EqualFold(strings.TrimSpace(step.Get("type").String()), "thought") {
-				return true
-			}
-			if (step.Get("outputs").IsArray() && len(step.Get("outputs").Array()) > 0) ||
-				(step.Get("content").IsArray() && len(step.Get("content").Array()) > 0) {
-				hasModelStepOutput = true
-				return false
-			}
-			return true
-		})
-		if hasModelStepOutput {
-			return countGeminiInteractionImageOutputs(payload) == 0
-		}
-	}
-	return false
 }
 
 func detectGeminiInteractionFailureSignal(payload []byte) (geminiResponseSignal, bool) {

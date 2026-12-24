@@ -25,6 +25,13 @@ route and channel mapping. Team request limits and request-time pricing apply
 as for native Gemini generation. The upstream request retains the Interactions
 image configuration and uses the selected account's identity. Image output
 counts are tracked separately from inferred counts for billing diagnostics.
+Smart keys select a compatible Gemini account, including through composite
+routes. The gateway strips the optional `models/` prefix for model checks.
+Aggregate keys with multiple groups require an explicit group for a
+`previous_interaction_id` continuation. A stream that ends before completion
+cannot bind a provisional interaction ID. Observed images are counted even on
+partial streams. An inferred image count requires positive image output tokens
+on a successful response. A model name or status alone never counts as an image.
 The plaza shows the 8K tier only when explicitly priced by the group or channel.
 `gemini-nano-banana-3` is an image model and cannot be used for text fingerprint
 sampling.

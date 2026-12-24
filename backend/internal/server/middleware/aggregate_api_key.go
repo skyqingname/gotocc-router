@@ -81,7 +81,8 @@ func prepareAggregateAPIKey(c *gin.Context, svc *service.APIKeyService, key *ser
 			}
 			model = candidate
 		}
-		stateful = stateful || gjson.GetBytes(body, "previous_response_id").String() != "" || gjson.GetBytes(body, "cachedContent").Exists()
+		stateful = stateful || gjson.GetBytes(body, "previous_response_id").String() != "" || gjson.GetBytes(body, "cachedContent").Exists() ||
+			(path == "/v1beta/interactions" && strings.TrimSpace(gjson.GetBytes(body, "previous_interaction_id").String()) != "")
 	}
 	model = strings.TrimPrefix(model, "models/")
 	if len(scope.AggregateGroups) == 1 && hint == 0 {

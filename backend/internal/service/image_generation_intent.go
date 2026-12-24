@@ -79,6 +79,9 @@ func IsImageGenerationIntent(endpoint string, requestedModel string, body []byte
 // 不检测被动的 image_gen namespace 声明。用于 capability 路由决策——被动 namespace 不应
 // 强制要求原生 Responses 能力，否则 Chat Completions-only 账号会被误过滤（#4476）。
 func IsExplicitImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
+	if endpoint == "/v1beta/interactions" {
+		return isGeminiImageGenerationIntent(body, requestedModel)
+	}
 	return openAIImageGenerationIntent(endpoint, requestedModel, body, true, true)
 }
 

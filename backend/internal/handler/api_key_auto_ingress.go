@@ -85,6 +85,12 @@ func routeAutoAPIKey(c *gin.Context, resolver autoIngressResolver) {
 		}
 	case service.AutoRouteEndpointVoice:
 		model = "grok-4.5"
+	case service.AutoRouteEndpointGeminiInteractions:
+		model, err = pkghttputil.ExtractGatewayRoutingModel(c.GetHeader("Content-Type"), body, false)
+		model = strings.TrimSpace(strings.TrimPrefix(model, "models/"))
+		if !service.IsSafeGeminiModelPathSegment(model) {
+			err = errors.New("invalid Gemini interaction model")
+		}
 	case service.CompositeRouteEndpointGemini:
 		model = strings.TrimPrefix(c.Param("modelAction"), "/")
 		if index := strings.LastIndex(model, ":"); index >= 0 {
@@ -165,6 +171,9 @@ func autoRouteOperation(c *gin.Context) (string, service.AutoRouteDeferredKind) 
 	path := c.FullPath()
 	for _, prefix := range []string{"/antigravity", "/backend-api/codex", "/openai"} {
 		path = strings.TrimPrefix(path, prefix)
+	}
+	if path == EndpointGeminiInteractions && c.Request.Method == http.MethodPost {
+		return service.AutoRouteEndpointGeminiInteractions, ""
 	}
 	if strings.HasPrefix(path, "/v1beta/models") {
 		if c.Request.Method == http.MethodGet {

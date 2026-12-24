@@ -315,9 +315,6 @@ func (s *ImageTaskService) List(ctx context.Context, owner ImageTaskOwner, filte
 	return &ImageTaskListResponse{Object: "list", Data: data, HasMore: hasMore}, nil
 }
 
-// Get returns one task. The execution record has a shorter lifetime than the
-// durable history row, so a poll after that TTL still resolves the task instead
-// of reporting it missing.
 // HasAnyTask reports whether the user has at least one ordinary history row.
 func (s *ImageTaskService) HasAnyTask(ctx context.Context, userID int64) (bool, error) {
 	if s == nil || s.history == nil || userID <= 0 {
@@ -326,6 +323,7 @@ func (s *ImageTaskService) HasAnyTask(ctx context.Context, userID int64) (bool, 
 	return s.history.HasAnyTaskForUser(ctx, userID)
 }
 
+// Get resolves a task from its execution record or longer-lived history.
 func (s *ImageTaskService) Get(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTask, error) {
 	if s == nil || s.store == nil {
 		return nil, ErrImageTaskUnavailable
@@ -337,31 +335,44 @@ func (s *ImageTaskService) Get(ctx context.Context, owner ImageTaskOwner, id str
 	return s.publicTask(ctx, task), nil
 }
 
+// readExecution applies the same owner check and timeout to gateway and console polls.
+func (s *ImageTaskService) readExecution(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error) {
+	task, err := s.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !owner.Matches(task) {
+		return nil, ErrImageTaskNotFound
+	}
+	if !task.expired() {
+		return task, nil
+	}
+	// A terminal history write can outlive a failed cache update.
+	if s.history != nil {
+		if durable, err := s.history.Get(ctx, owner, id); err == nil && durable.Status != ImageTaskStatusProcessing {
+			return durable, nil
+		}
+	}
+	if err := s.timeout(ctx, task); err != nil {
+		return nil, err
+	}
+	task, err = s.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !owner.Matches(task) {
+		return nil, ErrImageTaskNotFound
+	}
+	return task, nil
+}
+
 // readRecord permits durable terminal history during cache outages. A missing
 // execution record cannot establish the outcome of an unfinished provider call.
 func (s *ImageTaskService) readRecord(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error) {
-	task, cacheErr := s.store.Get(ctx, id)
+	task, cacheErr := s.readExecution(ctx, owner, id)
 	if cacheErr == nil {
-		if !owner.Matches(task) {
-			return nil, ErrImageTaskNotFound
-		}
-		if task.expired() {
-			// Time out abandoned work only after verifying ownership. This never
-			// authorizes a retry, a refund or a second model execution.
-			if err := s.timeout(ctx, task); err != nil {
-				return nil, err
-			}
-			reloaded, err := s.store.Get(ctx, id)
-			if err != nil {
-				return nil, imageTaskStoreError(err)
-			}
-			if !owner.Matches(reloaded) {
-				return nil, ErrImageTaskNotFound
-			}
-			task = reloaded
-		}
-		if s.history != nil && task.Status != ImageTaskStatusProcessing {
-			if durable, err := s.history.Get(ctx, owner, id); err == nil && durable.Status == task.Status {
+		if s.history != nil && !task.HistoryPersisted && task.Status != ImageTaskStatusProcessing {
+			if durable, err := s.history.Get(ctx, owner, id); err == nil && durable.Status != ImageTaskStatusProcessing {
 				return durable, nil
 			}
 		}
@@ -732,41 +743,40 @@ func (s *ImageTaskService) finish(ctx context.Context, task *ImageTaskRecord, st
 	next.Error = taskErr
 	next.CompletedAt = &completedAt
 	next.ExpiresAt = now.Add(s.resultTTL).Unix()
-	// The execution cache and history are independent writes. A Redis outage
-	// must not prevent a completed provider result from reaching durable history.
-	historyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	var persistenceErr error
-	if s.history != nil {
-		if historyErr := s.history.Save(historyCtx, &next); historyErr != nil {
-			persistenceErr = historyErr
-			logger.L().Error("image_task.history_update_failed", zap.String("task_id", next.ID), zap.Error(historyErr))
-			if s.retryQueue != nil {
-				retryCtx, retryCancel := context.WithTimeout(context.Background(), 5*time.Second)
-				if enqueueErr := s.retryQueue.Enqueue(retryCtx, &next); enqueueErr != nil {
-					logger.L().Error("image_task.history_retry_enqueue_failed", zap.String("task_id", next.ID), zap.Error(enqueueErr))
-				} else {
-					persistenceErr = nil
-				}
-				retryCancel()
-			}
-		} else {
-			next.HistoryPersisted = true
+	// Win the transition before writing history. A stale timeout or worker
+	// must not overwrite the winner, even via the history retry queue.
+	// A row recovered by pending during an outage has no Redis claim or
+	// execution deadline. Only the conditional history update can settle it.
+	if !task.HistoryPersisted {
+		cacheCtx, cacheCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		changed, cacheErr := s.store.CompareAndSwap(cacheCtx, task, &next, s.resultTTL)
+		cacheCancel()
+		if cacheErr == nil && !changed {
+			return nil
+		}
+		if cacheErr != nil && s.history == nil {
+			return ErrImageTaskUnavailable.WithCause(cacheErr)
 		}
 	}
-	cacheCtx, cacheCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	cacheChanged, cacheErr := s.store.CompareAndSwap(cacheCtx, task, &next, s.resultTTL)
-	cacheCancel()
-	if cacheErr == nil && !cacheChanged {
-		// Another worker or timeout already published a terminal state. Keep
-		// durable history according to the winning terminal record.
-		cacheErr = nil
+	if s.history == nil {
+		return nil
 	}
-	if persistenceErr != nil {
-		return ErrImageTaskUnavailable.WithCause(persistenceErr)
-	}
-	if cacheErr != nil && s.history == nil {
-		return ErrImageTaskUnavailable.WithCause(cacheErr)
+	// Cache errors do not discard a provider result. PostgreSQL only allows
+	// an accepted processing row to transition to a terminal state once.
+	historyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.history.Save(historyCtx, &next); err != nil {
+		logger.L().Error("image_task.history_update_failed", zap.String("task_id", next.ID), zap.Error(err))
+		if s.retryQueue != nil {
+			retryCtx, retryCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer retryCancel()
+			if enqueueErr := s.retryQueue.Enqueue(retryCtx, &next); enqueueErr == nil {
+				return nil
+			} else {
+				logger.L().Error("image_task.history_retry_enqueue_failed", zap.String("task_id", next.ID), zap.Error(enqueueErr))
+			}
+		}
+		return ErrImageTaskUnavailable.WithCause(err)
 	}
 	return nil
 }
