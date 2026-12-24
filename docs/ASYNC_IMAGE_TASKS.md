@@ -136,7 +136,11 @@ image_storage:
   public_base_url: ""              # set to return public_base_url/key直链; empty → presigned URL
   presign_expiry_hours: 24         # presigned link TTL when public_base_url is empty
   max_download_bytes: 33554432     # cap when re-hosting an upstream image URL (32MB)
+
+image_task_result_ttl_seconds: 86400 # terminal task result retention; also accepts IMAGE_TASK_RESULT_TTL_SECONDS
 ```
+
+`image_task_result_ttl_seconds` controls how long a completed or failed task remains in Redis after it reaches a terminal state. It defaults to 24 hours; non-positive values use the default. It does not change the processing-task retention or the image execution timeout. The same duration is used for Redis expiration and the returned `expires_at`.
 
 When a task completes, each generated image is uploaded to the bucket. The
 gateway result replaces `data[].b64_json` with `data[].url`, either a
@@ -366,7 +370,11 @@ ZIP reads use the currently configured storage client with those exact keys;
 history does not retain an earlier endpoint or bucket. Changing that storage
 location can make existing images unreadable even when their keys remain in
 history. A valid current storage configuration and readable objects are still
-required. Terminal history writes run independently of execution-cache writes.
+required. Gateway and console polls check the owner's execution deadline. A timeout and
+an upload compete for the same Redis transition. A losing writer stops before
+writing history or queuing compensation. If Redis fails, the provider result can
+still update the accepted PostgreSQL row while it is processing. Neither a late
+write nor a compensation retry can replace a terminal history row.
 Failed history writes are queued in PostgreSQL; when that same database cannot
 accept a compensation row, an independent Redis hash without an execution TTL
 retains the terminal record, including the gateway result. The retry worker

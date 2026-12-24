@@ -19,6 +19,25 @@ models. Antigravity candidates and the group's model allowlist still apply.
 Built-in Gemini catalogs and account connection tests include the supported 3.x
 and 4.x models. Saved custom mappings can still declare older models explicitly.
 
+`POST /v1beta/interactions` takes the model from the JSON body. The gateway
+checks the original input with unified content audit before resolving the
+route and channel mapping. Team request limits and request-time pricing apply
+as for native Gemini generation. The upstream request retains the Interactions
+image configuration and uses the selected account's identity. Image output
+counts are tracked separately from inferred counts for billing diagnostics.
+Smart keys select a compatible Gemini account, including through composite
+routes. The gateway strips the optional `models/` prefix for model checks.
+Aggregate keys with multiple groups require an explicit group for a
+`previous_interaction_id` continuation. A stream that ends before completion
+cannot bind a provisional interaction ID. Observed images are counted even on
+partial streams. An inferred image count requires positive image output tokens
+on a successful response. A model name or status alone never counts as an image.
+Each usage event updates only the counters it reports, including explicit zeroes.
+A failed or truncated stream retains observed usage and is marked incomplete.
+The plaza shows the 8K tier only when explicitly priced by the group or channel.
+`gemini-nano-banana-3` is an image model and cannot be used for text fingerprint
+sampling.
+
 For Vertex Gemini accounts, `credentials.vertex_model_locations` overrides
 the account location per model. Account locations `us` and `eu` use the
 multi-region host `aiplatform.LOCATION.rep.googleapis.com` for models listed in

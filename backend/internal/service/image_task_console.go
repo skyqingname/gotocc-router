@@ -40,8 +40,8 @@ func (s *ImageTaskService) ListConsole(ctx context.Context, owner ImageTaskOwner
 			// Cache lookup is needed only for an unfinished history row.
 			task.ExecutionStatus = "unconfirmed"
 			if s.store != nil {
-				if live, err := s.store.Get(ctx, record.ID); err == nil && owner.Matches(live) {
-					task.ExecutionStatus = ""
+				if live, err := s.readExecution(ctx, owner, record.ID); err == nil {
+					task = s.consoleTask(ctx, live, true)
 				}
 			}
 		}
@@ -60,7 +60,7 @@ func (s *ImageTaskService) GetConsole(ctx context.Context, owner ImageTaskOwner,
 		return s.consoleTask(ctx, record, small), nil
 	}
 	if s.store != nil {
-		if live, err := s.store.Get(ctx, id); err == nil && owner.Matches(live) {
+		if live, err := s.readExecution(ctx, owner, id); err == nil {
 			// Prefer the live terminal state if history compensation is pending.
 			return s.consoleTask(ctx, live, small), nil
 		}

@@ -32,6 +32,7 @@ const (
 	EndpointVideos               = "/v1/videos"
 	EndpointSeedanceTasks        = "/api/v3/contents/generations/tasks"
 	EndpointGeminiModels         = "/v1beta/models"
+	EndpointGeminiInteractions   = "/v1beta/interactions"
 	EndpointGeminiCachedContents = "/v1beta/cachedContents"
 )
 
@@ -117,6 +118,8 @@ func NormalizeInboundEndpoint(path string) string {
 		return EndpointResponsesCompact
 	case strings.Contains(path, EndpointResponses) || isResponsesRootAliasPath(path):
 		return EndpointResponses
+	case strings.Contains(path, EndpointGeminiInteractions):
+		return EndpointGeminiInteractions
 	case strings.Contains(path, EndpointGeminiModels):
 		return EndpointGeminiModels
 	case strings.Contains(path, EndpointGeminiCachedContents):
@@ -198,7 +201,7 @@ func isBareOrSubpathOf(path, root string) bool {
 //     retain their paths. Grok raw Chat requests override this through the
 //     forwarding result consumed by resolveOpenAIUpstreamEndpoint.
 //   - Anthropic  → /v1/messages
-//   - Gemini     → /v1beta/models（显式缓存管理接口保留 /v1beta/cachedContents）
+//   - Gemini     → /v1beta/models（显式缓存和 Interactions 保留各自端点）
 //   - Antigravity → /v1/messages (Claude) or gemini (Gemini)
 //   - Antigravity routes may target either Claude or Gemini, so the
 //     inbound endpoint is used to distinguish.
@@ -234,8 +237,8 @@ func DeriveUpstreamEndpoint(inbound, rawRequestPath, platform string) string {
 		return EndpointSystemOne
 
 	case service.PlatformGemini:
-		if inbound == EndpointGeminiCachedContents {
-			return EndpointGeminiCachedContents
+		if inbound == EndpointGeminiCachedContents || inbound == EndpointGeminiInteractions {
+			return inbound
 		}
 		return EndpointGeminiModels
 

@@ -12,13 +12,14 @@ import (
 )
 
 const (
-	AutoRouteEndpointBatchImages = "batch_images"
-	AutoRouteEndpointVideos      = "videos"
-	AutoRouteEndpointLive        = "live"
-	AutoRouteEndpointAlphaSearch = "alpha_search"
-	AutoRouteEndpointWebSearch   = "web_search"
-	AutoRouteEndpointVoice       = "voice"
-	AutoRouteEndpointResponsesWS = "responses_ws"
+	AutoRouteEndpointBatchImages        = "batch_images"
+	AutoRouteEndpointGeminiInteractions = "gemini_interactions"
+	AutoRouteEndpointVideos             = "videos"
+	AutoRouteEndpointLive               = "live"
+	AutoRouteEndpointAlphaSearch        = "alpha_search"
+	AutoRouteEndpointWebSearch          = "web_search"
+	AutoRouteEndpointVoice              = "voice"
+	AutoRouteEndpointResponsesWS        = "responses_ws"
 )
 
 var (
@@ -294,6 +295,10 @@ func (s *AutoGroupResolver) matchGroup(ctx context.Context, key *APIKey, group *
 		if input.Endpoint == CompositeRouteEndpointImages && account.Platform == PlatformOpenAI {
 			modelSupported = openAIAccountServesImagesModel(account, accountModel)
 		}
+		if input.Endpoint == AutoRouteEndpointGeminiInteractions && !group.AllowImageGeneration &&
+			(isGeminiImageOutputModel(model) || isGeminiImageOutputModel(accountModel) || isGeminiImageOutputModel(account.GetMappedModel(accountModel))) {
+			continue
+		}
 		if !s.accountSupportsEndpoint(account, input) || !modelSupported {
 			continue
 		}
@@ -342,6 +347,8 @@ func autoRouteEndpointSupportsGroup(group *Group, platform, endpoint string) boo
 		return isConcreteRequestPlatform(platform)
 	case AutoRouteEndpointResponsesWS:
 		return platform == PlatformOpenAI || platform == PlatformGrok || IsCNProvider(platform)
+	case AutoRouteEndpointGeminiInteractions:
+		return platform == PlatformGemini
 	case CompositeRouteEndpointGemini:
 		return platform == PlatformGemini || platform == PlatformAntigravity
 	case CompositeRouteEndpointEmbeddings, AutoRouteEndpointAlphaSearch:
@@ -386,6 +393,8 @@ func (s *AutoGroupResolver) accountSupportsEndpoint(account *Account, input Auto
 			return account.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityGrokMediaGeneration)
 		}
 		return account.SupportsOpenAIImageCapability(OpenAIImagesCapabilityBasic)
+	case AutoRouteEndpointGeminiInteractions:
+		return IsGeminiInteractionsSupportedAccount(account)
 	case AutoRouteEndpointBatchImages:
 		for _, name := range batchImageProviderSelectionOrder(input.Provider) {
 			if provider, ok := s.batchProviders.Get(name); ok && provider.SupportsAccount(account) {
@@ -402,6 +411,8 @@ func autoCompositeEndpoint(endpoint string) string {
 	switch endpoint {
 	case AutoRouteEndpointResponsesWS, AutoRouteEndpointLive, AutoRouteEndpointAlphaSearch:
 		return CompositeRouteEndpointResponses
+	case AutoRouteEndpointGeminiInteractions:
+		return CompositeRouteEndpointGemini
 	case AutoRouteEndpointBatchImages:
 		return CompositeRouteEndpointImages
 	case AutoRouteEndpointVideos, AutoRouteEndpointVoice, AutoRouteEndpointWebSearch:

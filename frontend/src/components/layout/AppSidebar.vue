@@ -486,6 +486,9 @@ const customMenuItemsForAdmin = computed(() => {
 
 // Admin navigation items
 const adminNavItems = computed((): NavItem[] => {
+  const monitor: NavItem = {
+    path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: SignalIcon, tip: t('admin.channelMonitor.description'), featureFlag: flagChannelMonitor
+  }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, tip: t('admin.dashboard.description') },
     { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, tip: t('admin.ops.description'), featureFlag: flagOpsMonitoring },
@@ -500,7 +503,7 @@ const adminNavItems = computed((): NavItem[] => {
       expandOnly: true,
       children: [
         { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: PriceTagIcon, tip: t('admin.channels.description') },
-        { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: SignalIcon, tip: t('admin.channelMonitor.description'), featureFlag: flagChannelMonitor },
+        monitor,
         { path: '/admin/quality-inspection', label: t('nav.qualityInspection'), icon: ShieldIcon, tip: t('admin.qualityInspection.subtitle'), featureFlag: flagQualityInspection },
       ],
     },
@@ -557,9 +560,10 @@ const adminNavItems = computed((): NavItem[] => {
 
   const visible = applyFeatureFlags(baseItems)
 
-  // 简易模式只保留可用的后台业务；个人密钥和 MCP 属于用户端。
+  // 简易模式保留监控配置，不展开渠道定价、订阅等完整管理菜单。
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
+    if (flagChannelMonitor()) filtered.push(monitor)
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon, tip: t('admin.settings.description') })
     for (const cm of customMenuItemsForAdmin.value) {
       filtered.push({ path: `/custom/${cm.id}`, label: cm.label, icon: null, iconSvg: cm.icon_svg })

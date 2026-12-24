@@ -387,7 +387,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	imageObjectRepository := repository.NewImageObjectRepository(client)
 	imageTaskHistoryRetryRepository := repository.NewImageTaskHistoryRetryRepository(db, redisClient)
 	imageTaskHistoryRetryService := service.ProvideImageTaskHistoryRetryService(imageTaskHistoryRepository, imageTaskHistoryRetryRepository)
-	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageTaskHistoryRepository, imageObjectRepository, imageStorageSettingService, imageTaskHistoryRetryService)
+	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageTaskHistoryRepository, imageObjectRepository, imageStorageSettingService, imageTaskHistoryRetryService, configConfig)
 	asyncImageRateLimitStore := repository.NewAsyncImageRateLimitStore(redisClient)
 	asyncImageRateLimiter := service.NewAsyncImageRateLimiter(asyncImageRateLimitStore, settingService)
 	asyncImageHandler := handler.ProvideAsyncImageHandler(imageTaskService, openAIGatewayHandler, asyncImageRateLimiter, opsService)

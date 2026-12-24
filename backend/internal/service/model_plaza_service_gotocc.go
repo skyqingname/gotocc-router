@@ -18,6 +18,7 @@ var plazaConcretePlatforms = []string{
 // PlazaModelSource exposes the same group model inventory used by the live
 // gateway. Pricing enriches that inventory but never determines membership.
 type PlazaModelSource interface {
+	ChannelModelFilter(ctx context.Context, groupID *int64) ChannelModelFilter
 	GetAvailableModels(ctx context.Context, groupID *int64, platform string) []string
 	GetSchedulablePlatforms(ctx context.Context, groupID *int64) map[string]struct{}
 }
@@ -169,6 +170,23 @@ func (s *ModelPlazaService) resolveModels(ctx context.Context, group *Group) []p
 	if group == nil {
 		return nil
 	}
+	models := s.plazaInventory(ctx, group)
+	// Apply the same pre-routing restrictions as the client catalog after
+	// expanding inventory. Video has its own group catalog and no channel filter.
+	var allowed ChannelModelFilter
+	if group.Platform != PlatformVideo {
+		allowed = s.modelSource.ChannelModelFilter(ctx, &group.ID)
+	}
+	visible := models[:0]
+	for _, model := range models {
+		if group.ModelAllowlist.Allows(model.name) && (allowed == nil || allowed(model.name)) {
+			visible = append(visible, model)
+		}
+	}
+	return visible
+}
+
+func (s *ModelPlazaService) plazaInventory(ctx context.Context, group *Group) []plazaAvailableModel {
 	if group.Platform != PlatformComposite {
 		return s.resolvePlatformModels(ctx, group.ID, group.Platform, true, nil)
 	}

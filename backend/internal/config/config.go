@@ -117,6 +117,8 @@ type Config struct {
 	AsyncImage              AsyncImageConfig              `mapstructure:"async_image"`
 	ZhipuOffPeak            ZhipuOffPeakConfig            `mapstructure:"zhipu_offpeak"`
 
+	ImageTaskResultTTLSeconds int `mapstructure:"image_task_result_ttl_seconds"`
+
 	// Enforce only API-key spending windows in simple mode.
 	SimpleModeKeyRateLimitEnabled bool `mapstructure:"simple_mode_key_rate_limit_enabled" yaml:"simple_mode_key_rate_limit_enabled"`
 }
@@ -2210,7 +2212,9 @@ func setDefaults() {
 		"api.minimaxi.com", // MiniMax CN quota + inference
 		"api.stepfun.com",
 		"api.stepfun.ai",
+		"api.minimax.cn", // MiniMax mainland M Plan
 		"api.minimax.io", // MiniMax intl; frozen allowlists must add this host to use the intl site
+
 		"opencode.ai",
 		"api.typesafe.ai", // TypeSafe native System One (Jev) endpoint
 		"ollama.com",
@@ -2420,6 +2424,9 @@ func setDefaults() {
 	viper.SetDefault("video_task.success_statuses", []string{"completed", "succeeded", "success"})
 	viper.SetDefault("video_task.failure_statuses", []string{"failed", "failure", "error"})
 	viper.SetDefault("video_task.cancelled_statuses", []string{"cancelled", "canceled"})
+
+	// Async image task result retention.
+	viper.SetDefault("image_task_result_ttl_seconds", 86400)
 
 	// Image storage (async image task result offload to S3-compatible object storage)
 	viper.SetDefault("image_storage.enabled", false)
