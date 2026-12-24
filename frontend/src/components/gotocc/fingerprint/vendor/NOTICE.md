@@ -2,7 +2,7 @@
 
 Source: https://github.com/Ikaleio/dubias (renamed from https://github.com/Ikaleio/lm-detector)
 
-Revision: 9db0f219503bbad738f98d26624992486e47108a
+Revision: cf93e0b8bc2d6268c2f9e950e2432a8e99c3409b
 
 MIT license, copyright (c) 2026 xqy2006. The full license is in the product root
 `LICENSE.lm-detector`, included in release assets by the existing LICENSE pattern.
@@ -19,7 +19,7 @@ gzip-compressed without altering its numbers and decoded with the upstream
 The trained numerical constants are part of the frozen reference protocol, not site
 settings. Site execution parameters come from `model-fingerprint.json`.
 
-The 2026-12-18 bank contains 84 identities. The detector adds the upstream shortlist
-rerank and refreshed reference data while retaining the three-round sampling protocol.
+The 2026-12-22 bank contains 89 identities. This refresh retains the shortlist
+rerank and three-round sampling protocol.
 The ranking covers only enrolled references and does not authenticate a supplier or an
 account.

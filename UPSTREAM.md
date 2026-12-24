@@ -6,6 +6,12 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+The 2026-12-24 development tree integrates `LuckyKuang/sub2api-plus v0.2.32+custom.001`
+(`4c61310307a534e63b3b5c3bfe96aca6665ee117`) on a local branch based on
+`skyqingname/gotocc-router` main `b6375057a9fc3825c784d77ded50b551af91f804`. Plus migration 328 is applied
+as 360 for explicit 8K image pricing. The plaza snapshot and the offline
+Dubias reference bank are refreshed together. No owned release has been assigned.
+
 GoToCC `0.2.30+custom.005` (2026-12-21, branch `codex/release-0.2.30-custom.005-window`)
 builds on owned main `f6818a7bad2c2097e133bcfe06c8e0c65140bb07` (`v0.2.30+custom.004`)
 and retains `LuckyKuang/sub2api-plus v0.2.30+custom.002` at

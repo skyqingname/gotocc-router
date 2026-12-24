@@ -3,6 +3,10 @@
 Migration `358_ops_upstream_error_rate_alert.sql` seeds the default high
 upstream-error-rate Ops alert rule.
 
+Migration `360_group_image_price_8k.sql` (Plus `328_group_image_price_8k.sql`)
+adds nullable `groups.image_price_8k` for explicit 8K image pricing. The older
+GoToCC migration `328_group_image_count_billing.sql` remains unchanged.
+
 Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
 The empty default retains all-day checking. A nonempty value specifies one
 daily `HH:mm-HH:mm` window with distinct endpoints, including overnight ranges.

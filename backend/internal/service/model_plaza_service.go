@@ -173,7 +173,9 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			IsExclusive:               group.IsExclusive,
 			ImageRateIndependent:      group.ImageRateIndependent,
 			ImageRateMultiplier:       group.ImageRateMultiplier,
-			LongContextPricingEnabled: group.LongContextPricingEnabled,
+			VideoRateIndependent:      group.VideoRateIndependent,
+			VideoRateMultiplier:       group.VideoRateMultiplier,
+			LongContextPricingEnabled: group.LongContextPricingEnabled || group.Platform == PlatformComposite || len(group.BillingRatePolicy.LongContextPlatforms) > 0 || len(group.BillingRatePolicy.LongContextModels) > 0,
 			Models:                    models,
 		})
 	}
@@ -194,7 +196,7 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 	if groupPricing := matchGroupModelPricing(g, m.Name); groupPricing != nil {
 		m.Pricing = groupPricing
 		// 分组模型级固定价就是实收价，不能再被分组图片兜底档位覆盖。
-		// 否则模型广场会显示 image_price_1k/2k/4k，而实际按 model_pricing 扣费。
+		// 否则模型广场会显示 image_price_1k/2k/4k/8k，而实际按 model_pricing 扣费。
 		if groupPricing.BillingMode == BillingModeImage || groupPricing.BillingMode == BillingModePerRequest {
 			return
 		}
@@ -260,38 +262,52 @@ func plazaIntervalsFromTiers(tiers []ContextPricingTier) []PricingInterval {
 }
 
 // plazaImageDisplayPricing 为图片计费模型合成展示定价，使档位价与实收口径一致：
-// 每档（1K/2K/4K）单价 = 分组图片价 > 渠道同档位价 > 渠道默认按次价，无价的档不展示。
-// 分组未配任何图片价、或定价非图片模式时原样返回。返回克隆，不修改入参
-// （渠道定价指针指向缓存共享数据）。
+//   - 1K/2K/4K 单价 = 分组图片价 > 渠道同档位价 > 渠道默认按次价；
+//   - 8K 仅在分组图片价或渠道 8K 档位价显式配置时展示（不回落到渠道默认按次价）；
+//   - 无价的档不展示；分组未配任何图片价或定价非图片模式时原样返回。
+//
+// 返回克隆，不修改入参（渠道定价指针指向缓存共享数据）。
 func plazaImageDisplayPricing(p *ChannelModelPricing, g *Group) *ChannelModelPricing {
 	if p == nil || g == nil || p.BillingMode != BillingModeImage {
 		return p
 	}
-	if g.ImagePrice1K == nil && g.ImagePrice2K == nil && g.ImagePrice4K == nil {
+	if g.ImagePrice1K == nil && g.ImagePrice2K == nil && g.ImagePrice4K == nil && g.ImagePrice8K == nil {
 		return p
 	}
-	channelTierPrice := func(label string) *float64 {
+	channelExplicitTierPrice := func(label string) *float64 {
 		for i := range p.Intervals {
 			if p.Intervals[i].TierLabel == label && p.Intervals[i].PerRequestPrice != nil {
 				return p.Intervals[i].PerRequestPrice
 			}
 		}
+		return nil
+	}
+	channelTierPrice := func(label string) *float64 {
+		if explicit := channelExplicitTierPrice(label); explicit != nil {
+			return explicit
+		}
 		return p.PerRequestPrice
 	}
 	tiers := []struct {
-		label      string
-		groupPrice *float64
+		label            string
+		groupPrice       *float64
+		fallbackToPerReq bool
 	}{
-		{"1K", g.ImagePrice1K},
-		{"2K", g.ImagePrice2K},
-		{"4K", g.ImagePrice4K},
+		{"1K", g.ImagePrice1K, true},
+		{"2K", g.ImagePrice2K, true},
+		{"4K", g.ImagePrice4K, true},
+		{"8K", g.ImagePrice8K, false},
 	}
 	clone := *p
 	clone.Intervals = make([]PricingInterval, 0, len(tiers))
 	for i, t := range tiers {
 		price := t.groupPrice
 		if price == nil {
-			price = channelTierPrice(t.label)
+			if t.fallbackToPerReq {
+				price = channelTierPrice(t.label)
+			} else {
+				price = channelExplicitTierPrice(t.label)
+			}
 		}
 		if price == nil {
 			continue

@@ -1755,7 +1755,7 @@ func normalizeModelNameForPricing(model string) string {
 // separate token rate; without this the IDs fall into substring family matching
 // and are billed as claude-opus-5 / claude-sonnet-4-5.
 func normalizeAntigravityClaudeTierAlias(model string) string {
-	for _, baseModel := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"} {
+	for _, baseModel := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2"} {
 		for _, tier := range []string{"-high", "-low", "-medium"} {
 			if model == baseModel+tier {
 				return baseModel
@@ -1855,6 +1855,17 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 			return pricing
 		}
 		return claude52FallbackPricing
+	}
+	// 5.6 has the same published rates as 5.5. Never inherit custom 5.5
+	// prices or let a stale catalog match the more expensive Opus 5 family.
+	if id := claude.Claude56ModelID(model); id != "" {
+		if pricing, ok := s.pricingData[id]; ok {
+			return pricing
+		}
+		if id == "claude-opus-5-6" {
+			return claudeOpus55FallbackPricing
+		}
+		return claudeSonnet55FallbackPricing
 	}
 	if claude.IsOpus55(model) {
 		if pricing, ok := s.pricingData["claude-opus-5-5"]; ok {
@@ -1986,6 +1997,9 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	for _, pattern := range lookups {
 		for key, pricing := range s.pricingData {
 			keyLower := strings.ToLower(key)
+			if matched.name == "opus-5" && (claude.IsOpus55(keyLower) || claude.Claude56ModelID(keyLower) == "claude-opus-5-6") {
+				continue
+			}
 			if matched.exact {
 				// exact 系列只认同型号 key：相似但不相同 SKU 不能顶替。
 				if keyLower != pattern {

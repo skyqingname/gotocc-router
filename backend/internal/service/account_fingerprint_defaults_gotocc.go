@@ -3,6 +3,6 @@ package service
 
 const accountFingerprintMaxOutputTokens = 8192
 const accountFingerprintTimeoutSeconds = 250
-const accountFingerprintNonTextModelPattern = "(?i)(image|imagine|video|embedding|tts|speech|audio|realtime|transcrib|whisper|moderation)"
+const accountFingerprintNonTextModelPattern = "(?i)(image|imagine|nano-banana|video|embedding|tts|speech|audio|realtime|transcrib|whisper|moderation)"
 
 var accountFingerprintUnsupportedPlatforms = []string{"video", "typesafe"}

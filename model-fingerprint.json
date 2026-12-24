@@ -1,6 +1,6 @@
 {
   "reference_repository": "https://github.com/Ikaleio/dubias",
-  "reference_commit": "9db0f219503bbad738f98d26624992486e47108a",
+  "reference_commit": "cf93e0b8bc2d6268c2f9e950e2432a8e99c3409b",
   "reference_website": "https://lm.ikale.io/",
   "challenge_count": 3,
   "max_output_tokens": 8192,
@@ -10,5 +10,5 @@
     "video",
     "typesafe"
   ],
-  "non_text_model_pattern": "(?i)(image|imagine|video|embedding|tts|speech|audio|realtime|transcrib|whisper|moderation)"
+  "non_text_model_pattern": "(?i)(image|imagine|nano-banana|video|embedding|tts|speech|audio|realtime|transcrib|whisper|moderation)"
 }
