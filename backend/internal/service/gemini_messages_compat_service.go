@@ -3746,6 +3746,10 @@ func (c *geminiUsageCounters) observe(data []byte) *ClaudeUsage {
 		c.audio = audioTokens
 	}
 
+	return c.usage()
+}
+
+func (c *geminiUsageCounters) usage() *ClaudeUsage {
 	// 注意：Gemini 的 promptTokenCount 包含 cachedContentTokenCount，
 	// 但 Claude 的 input_tokens 不包含 cache_read_input_tokens，需要减去。
 	// prompt 被拦截时上游可能只报 cachedContentTokenCount，差值下限为 0。

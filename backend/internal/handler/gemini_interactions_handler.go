@@ -338,7 +338,8 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 		forceCacheBilling := fs.ForceCacheBillingFor(account.ID)
 		quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)
 		sessionID := service.ExtractClientSessionID(c)
-		isComplete := result.UsageComplete()
+		_, responseFailed := service.GetOpsStreamError(c)
+		isComplete := result.UsageComplete() && !responseFailed
 		channelUsageFields := clientRequestedUsageFields(c, channelMapping, reqModel, result.UpstreamModel)
 		h.submitUsageRecordTask(c.Request.Context(), func(ctx context.Context) {
 			if err := h.gatewayService.RecordUsage(ctx, &service.RecordUsageInput{

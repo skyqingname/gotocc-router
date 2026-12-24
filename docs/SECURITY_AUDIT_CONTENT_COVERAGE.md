@@ -413,6 +413,13 @@ toolset state and unknown provider options pass through; recognized sibling
 user text remains available to both engines. The stable-toolset semantic test
 in `security_audit_content_contract_test.go` covers that mixed payload.
 
+## Gemini Interactions
+
+`POST /v1beta/interactions` passes the original JSON body to Gemini extraction.
+`input` accepts a string, an item or a sequence. The direct-user filter keeps
+current user content. Smart routing admission, account selection, concurrency
+and forwarding follow the ingress audit. Model aliases do not change the input.
+
 ## Gemini image permissions and tool schemas
 
 Gemini-family image permission checks run after canonical ingress audit and

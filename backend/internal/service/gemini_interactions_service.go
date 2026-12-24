@@ -439,7 +439,8 @@ func (s *GeminiMessagesCompatService) handleInteractionsNonStreamingResponse(
 	}
 	c.Data(resp.StatusCode, contentType, respBody)
 
-	if u := extractGeminiInteractionUsage(respBody); u != nil {
+	var counters geminiUsageCounters
+	if u := counters.observeInteraction(respBody); u != nil {
 		return u, respBody, failed, nil
 	}
 	return &ClaudeUsage{}, respBody, failed, nil
@@ -490,6 +491,7 @@ func (s *GeminiMessagesCompatService) handleInteractionsStreamingResponse(
 	var bestSignal geminiResponseSignal
 	var lastInteractionBody []byte
 	tracker := newInteractionStreamImageTracker()
+	var counters geminiUsageCounters
 
 	for {
 		line, err := reader.ReadLineString()
@@ -500,7 +502,7 @@ func (s *GeminiMessagesCompatService) handleInteractionsStreamingResponse(
 				if payload != "" && payload != "[DONE]" {
 					sawDataEvent = true
 					rawBytes := []byte(payload)
-					if u := extractGeminiInteractionUsage(rawBytes); u != nil {
+					if u := counters.observeInteraction(rawBytes); u != nil {
 						usage = u
 					}
 					observeInteractionMetadata(c, rawBytes)
@@ -554,11 +556,14 @@ func (s *GeminiMessagesCompatService) handleInteractionsStreamingResponse(
 			break
 		}
 		if err != nil {
-			if !geminiStreamAbortedWithBillableOutput(c, err, usage) {
+			if geminiStreamAbortedWithBillableOutput(c, err, usage) {
+				clientDisconnect = true
+				logger.LegacyPrintf("service.gemini_interactions", "[GeminiAPI] Client disconnected during interactions stream (account=%d), billing collected usage: %v", account.ID, err)
+			} else if !sawDataEvent {
 				return nil, err
 			}
-			clientDisconnect = true
-			logger.LegacyPrintf("service.gemini_interactions", "[GeminiAPI] Client disconnected during interactions stream (account=%d), billing collected usage: %v", account.ID, err)
+			// After a data event, preserve output already delivered. An unfinished
+			// stream follows the same failure path as premature EOF below.
 			break
 		}
 	}
@@ -637,10 +642,9 @@ func observeInteractionMetadata(c *gin.Context, payload []byte) {
 	}
 }
 
-// extractGeminiInteractionUsage parses token usage from Interactions API payloads
-// (supporting usage / usage_metadata / usageMetadata in both snake_case and camelCase,
-// and falling back to generateContent usageMetadata).
-func extractGeminiInteractionUsage(data []byte) *ClaudeUsage {
+// Interactions reports cumulative counters. An event can update a subset,
+// including explicit zeroes, without repeating the other fields.
+func (c *geminiUsageCounters) observeInteraction(data []byte) *ClaudeUsage {
 	if len(data) == 0 || !gjson.ValidBytes(data) {
 		return nil
 	}
@@ -651,6 +655,7 @@ func extractGeminiInteractionUsage(data []byte) *ClaudeUsage {
 		"interaction.usageMetadata",
 		"usage",
 		"usage_metadata",
+		"usageMetadata",
 	} {
 		candidate := gjson.GetBytes(data, path)
 		if candidate.IsObject() {
@@ -659,7 +664,7 @@ func extractGeminiInteractionUsage(data []byte) *ClaudeUsage {
 		}
 	}
 	if !usage.IsObject() {
-		return extractGeminiUsage(data)
+		return c.observe(data)
 	}
 
 	firstField := func(obj gjson.Result, keys ...string) gjson.Result {
@@ -696,16 +701,25 @@ func extractGeminiInteractionUsage(data []byte) *ClaudeUsage {
 
 	if !input.Exists() && !cached.Exists() && !output.Exists() &&
 		!thought.Exists() && !imageTokens.Exists() {
-		return extractGeminiUsage(data)
+		return c.observe(data)
 	}
 
-	cacheReadTokens := int(cached.Int())
-	return &ClaudeUsage{
-		InputTokens:          max(int(input.Int())-cacheReadTokens, 0),
-		OutputTokens:         int(output.Int() + thought.Int()),
-		CacheReadInputTokens: cacheReadTokens,
-		ImageOutputTokens:    int(imageTokens.Int()),
+	if input.Exists() {
+		c.prompt = int(input.Int())
 	}
+	if cached.Exists() {
+		c.cached = int(cached.Int())
+	}
+	if output.Exists() {
+		c.candidates = int(output.Int())
+	}
+	if thought.Exists() {
+		c.thoughts = int(thought.Int())
+	}
+	if imageTokens.Exists() {
+		c.images = int(imageTokens.Int())
+	}
+	return c.usage()
 }
 
 func isGeminiInteractionEmptyResponseBody(body []byte) bool {

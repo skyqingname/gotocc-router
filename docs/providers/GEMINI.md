@@ -32,6 +32,8 @@ Aggregate keys with multiple groups require an explicit group for a
 cannot bind a provisional interaction ID. Observed images are counted even on
 partial streams. An inferred image count requires positive image output tokens
 on a successful response. A model name or status alone never counts as an image.
+Each usage event updates only the counters it reports, including explicit zeroes.
+A failed or truncated stream retains observed usage and is marked incomplete.
 The plaza shows the 8K tier only when explicitly priced by the group or channel.
 `gemini-nano-banana-3` is an image model and cannot be used for text fingerprint
 sampling.
