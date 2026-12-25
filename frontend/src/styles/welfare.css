@@ -1,0 +1,61 @@
+/* 福利中心的配色：签到、福利包和它们的弹窗共用一组暖橙令牌；节日当天换成对应的一组。
+   弹窗挂在 body 下，所以令牌跟着 .wf-theme 走，不依赖页面容器。
+   带 --console- 前缀的是按钮、图章、台历纸这些实色，构建时的卡片透明度处理不改它们；其余底色跟着卡片一起变淡。 */
+.wf-theme {
+  --console-wf-main: #f97316;
+  --console-wf-main-2: #fb923c;
+  --console-wf-main-hover: #ea680c;
+  --wf-on: #1f1206;
+  --wf-ink: #9a3412;
+  --wf-soft: #fff3ea;
+  --wf-ghost: #f3d8cb;
+  --wf-track: #ebcfbd;
+  --wf-edge: rgb(249 115 22 / 24%);
+  --wf-glow: rgb(249 115 22 / 34%);
+  --wf-ok: #15803d;
+  /* 台历是纸，深色界面里也是浅底，纸上的颜色单独一组。 */
+  --console-wf-paper-ink: #9a3412;
+  --console-wf-paper-soft: #fff3ea;
+}
+.dark .wf-theme, .dark.wf-theme {
+  --wf-ink: #fdba74;
+  --wf-soft: rgb(249 115 22 / 12%);
+  --wf-ghost: rgb(253 186 116 / 26%);
+  --wf-track: rgb(253 186 116 / 22%);
+  --wf-ok: #4ade80;
+}
+.wf-theme[data-festive='christmas'] {
+  --console-wf-main: #d6202f;
+  --console-wf-main-2: #ef4b4f;
+  --console-wf-main-hover: #b91827;
+  --wf-on: #ffffff;
+  --wf-ink: #a01522;
+  --wf-soft: #fdf1ee;
+  --wf-ghost: #cfe5d6;
+  --wf-track: #ecd2cc;
+  --wf-edge: rgb(214 32 47 / 24%);
+  --wf-glow: rgb(214 32 47 / 32%);
+  --console-wf-paper-ink: #a01522;
+  --console-wf-paper-soft: #fdf1ee;
+}
+.dark .wf-theme[data-festive='christmas'] {
+  --wf-ink: #fca5a5;
+  --wf-soft: rgb(214 32 47 / 14%);
+  --wf-ghost: rgb(134 239 172 / 24%);
+  --wf-track: rgb(252 165 165 / 22%);
+}
+
+/* 主按钮：福利包领取、签到共用。 */
+.wf-button {
+  position: relative; display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; overflow: hidden;
+  border-radius: var(--surface-radius-control); padding: 0 18px; font-size: 15px; font-weight: 700; white-space: nowrap;
+  color: var(--wf-on); background: var(--console-wf-main);
+  transition: background-color var(--motion-hover) var(--motion-ease), transform var(--motion-hover) var(--motion-ease), box-shadow var(--motion-hover) var(--motion-ease);
+}
+.wf-button:hover:not(:disabled) { background: var(--console-wf-main-hover); box-shadow: 0 12px 24px -14px var(--wf-glow); }
+.wf-button:active:not(:disabled) { transform: scale(var(--press-scale)); }
+.wf-button:focus-visible { outline: 2px solid var(--console-wf-main); outline-offset: 2px; }
+.wf-button:disabled { cursor: default; color: var(--surface-muted); background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--surface-edge); }
+.wf-button[data-busy]:disabled { cursor: progress; color: var(--wf-on); background: var(--console-wf-main); opacity: .75; }
+.wf-button-quiet { color: var(--wf-ink); background: var(--wf-soft); box-shadow: inset 0 0 0 1px var(--wf-edge); }
+.wf-button-quiet:hover:not(:disabled) { background: var(--wf-soft); box-shadow: inset 0 0 0 1px var(--console-wf-main); }

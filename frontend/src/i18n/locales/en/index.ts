@@ -23,10 +23,13 @@ import inspection from './inspection'
 import billingRates from './billingRates'
 import nativeAccess from './nativeAccess'
 import keyConsole from './keyConsole'
+import keyFlow from './keyFlow'
 import consoleGuide from './consoleGuide'
 import consoleTips from './consoleTips'
 import accountHub from './accountHub'
 import checkin from './checkin'
+import welfare from './welfare'
+import teamUsage from './teamUsage'
 import serviceStatus from './serviceStatus'
 
 export default {
@@ -36,10 +39,13 @@ export default {
   ...billingRates,
   ...nativeAccess,
   ...keyConsole,
+  ...keyFlow,
   ...consoleGuide,
   ...consoleTips,
   ...accountHub,
   ...checkin,
+  ...welfare,
+  ...teamUsage,
   ...serviceStatus,
   ...featureExtensions,
   ...canvasCard,

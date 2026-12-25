@@ -169,6 +169,11 @@ func RegisterUserRoutes(
 			announcements.POST("/:id/read", h.Announcement.MarkRead)
 		}
 
+		shop := authenticated.Group("/shop")
+		shop.GET("/recharge", h.CardShop.Recharge)
+		shop.POST("/orders", h.CardShop.Create)
+		shop.GET("/orders/:trade_no", h.CardShop.Order)
+
 		// 卡密兑换
 		redeem := authenticated.Group("/redeem")
 		{

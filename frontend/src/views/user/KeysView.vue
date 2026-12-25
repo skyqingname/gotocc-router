@@ -1,181 +1,103 @@
 <template>
-  <AppLayout appearance="user" workspace>
-    <TablePageLayout>
-      <template #actions>
-        <div class="keys-overview">
-          <div class="keys-overview-top">
-            <ApiEndpointBar :settings="publicSettings" class="min-w-0 flex-1" />
-            <div class="keys-actions">
-              <ScopeDropdown v-if="teamFeatureEnabled" v-model="scope" data-tour="keys-scope-switch" @change="onScopeChange" />
-              <button
-                type="button"
-                class="btn btn-secondary px-2 md:px-3"
-                :disabled="clientConfigKeys.length === 0"
-                :title="t('keys.oneClickAccess')"
-                data-test="one-click-access-global"
-                @click="openOneClickAccess"
-              >
-                <Icon name="terminal" size="md" class="md:mr-1.5" />
-                <span class="hidden md:inline">{{ t('keys.oneClickAccess') }}</span>
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary"
-                :disabled="loading"
-                :title="t('common.refresh')"
-                @click="loadApiKeys"
-              >
-                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-              </button>
-              <button v-support-readonly type="button" class="btn btn-secondary" data-testid="create-aggregate-key" @click="startAggregateCreate">
-                {{ t('keys.createAggregate') }}
-              </button>
-              <button v-support-readonly type="button" class="btn btn-primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-                <Icon name="plus" size="md" />
-                {{ t('keys.createKey') }}
-              </button>
-            </div>
-          </div>
-          <KeyStatsBar :stats="overviewStats" />
-          <div v-if="publicSettings && showCcs" class="gc-collapse" :data-open="!ccsDownloadHidden" :inert="ccsDownloadHidden || undefined">
-            <div>
-              <CcSwitchDownloadGuide dismissible fold data-test="keys-ccs-download" @dismiss="hideCcsDownload" />
-            </div>
-          </div>
-        </div>
-      </template>
+  <AppLayout appearance="user">
+    <div class="keys-page" data-test="keys-page">
+      <div v-if="publicSettings || inTeam" class="card keys-top">
+        <EndpointStrip v-if="publicSettings" :settings="publicSettings" @check="routeCheckOpen = true" />
+        <ScopeDropdown v-if="inTeam" v-model="scope" class="keys-scope" data-tour="keys-scope-switch" @change="onScopeChange" />
+      </div>
 
-      <template #filters>
-        <div class="keys-filters">
-          <div class="keys-tabs-scroll">
-            <div v-segmented class="segmented inline-flex" role="tablist" :aria-label="t('keyConsole.list.platformTabs')">
-              <button
-                v-for="tab in platformTabs"
-                :key="tab.id"
-                type="button"
-                role="tab"
-                :aria-selected="tab.id === platformTab"
-                class="segmented-item keys-tab"
-                :class="tab.id === platformTab && 'segmented-item-active'"
-                :data-tab="tab.id"
-                @click="selectPlatformTab(tab.id)"
-              >
-                <PlatformIcon v-if="tab.platform" :platform="tab.platform" size="xs" />
-                <span>{{ tab.label }}</span>
-                <span class="keys-tab-count gc-num">{{ tab.count }}</span>
-              </button>
-            </div>
-          </div>
-          <div class="filter-bar">
-            <div class="filter-field filter-field--search">
-              <SearchInput v-model="filterSearch" :placeholder="t('keys.searchPlaceholder')" @search="onFilterChange" />
-            </div>
+      <section v-if="loadFailed" class="card keys-failed">
+        <span>{{ t('keys.failedToLoad') }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" @click="loadApiKeys">{{ t('common.retry') }}</button>
+      </section>
+      <section v-else-if="!listLoaded" class="card keys-loading">
+        <div v-for="index in 3" :key="index" class="gc-skeleton h-[56px] w-full"></div>
+      </section>
+
+      <!-- 一把都没有：只告诉用户还差哪一步 -->
+      <section v-else-if="apiKeys.length === 0" class="card keys-start" data-test="keys-start">
+        <h2>{{ t(scope === 'team' ? 'keyList.start.teamTitle' : 'keyList.start.title') }}</h2>
+        <p>{{ t(scope === 'team' ? 'keyList.start.teamLead' : 'keyList.start.lead') }}</p>
+        <ol>
+          <li data-state="done"><Icon name="check" size="xs" :stroke-width="3" />{{ t('keyList.start.steps.route') }}</li>
+          <li data-state="current"><b>2</b>{{ t('keyList.start.steps.create') }}</li>
+          <li><b>3</b>{{ t('keyList.start.steps.connect') }}</li>
+        </ol>
+        <button v-support-readonly type="button" class="btn btn-primary keys-start-action" data-tour="keys-create-btn" data-test="keys-create" @click="showCreateModal = true">
+          <Icon name="plus" size="md" />{{ t('keys.createKey') }}
+        </button>
+      </section>
+
+      <section v-else class="card keys-card">
+        <header class="keys-head" :class="{ 'has-platform': showPlatformFilter }">
+          <h2>
+            {{ t(scope === 'team' ? 'keyList.teamTitle' : 'keyList.title') }}
+            <span class="gc-num" aria-live="polite">{{ filteredKeys.length === apiKeys.length ? apiKeys.length : `${filteredKeys.length} / ${apiKeys.length}` }}</span>
+          </h2>
+          <div class="filter-bar keys-filters">
+            <label class="filter-field filter-field--search">
+              <span class="sr-only">{{ t('keys.searchPlaceholder') }}</span>
+              <SearchInput v-model="filterSearch" :placeholder="t('keyList.search')" />
+            </label>
             <div class="filter-field">
-              <Select :model-value="filterStatus" :options="statusFilterOptions" @update:model-value="onStatusFilterChange" />
+              <Select v-model="filterStatus" :options="statusFilterOptions" :aria-label="t('common.status')" :searchable="false" data-test="keys-status" />
             </div>
-            <div v-if="selectedIds.length" class="flex flex-wrap items-center gap-3 text-sm">
-              <span class="surface-muted">{{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}</span>
-              <button class="btn btn-primary btn-sm" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
-                {{ t('keys.bulkEdit.title') }}
-              </button>
-              <button class="btn btn-secondary btn-sm" @click="selectedIds = []">
-                {{ t('keys.bulkEdit.clearSelection') }}
-              </button>
+            <div v-if="showPlatformFilter" class="filter-field">
+              <Select v-model="platformTab" :options="platformOptions" :aria-label="t('keyConsole.list.platformTabs')" :searchable="false" data-test="keys-platform" />
             </div>
           </div>
+          <div class="keys-actions">
+            <ActionMenu :items="moreItems" :label="t('keyList.more')" @select="onMore" />
+            <button v-support-readonly type="button" class="btn btn-primary" data-tour="keys-create-btn" data-test="keys-create" @click="showCreateModal = true">
+              <Icon name="plus" size="md" />{{ t('keyList.create') }}
+            </button>
+          </div>
+        </header>
+
+        <div v-if="selecting" class="keys-bulk">
+          <span>{{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}</span>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="loading || selectedIds.length === 0" data-test="bulk-edit-keys" @click="showBulkEditModal = true">{{ t('keys.bulkEdit.title') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="stopSelecting">{{ t('keyList.bulkDone') }}</button>
         </div>
-      </template>
 
-      <template #table>
-        <DataTable
-          class="workspace-table-viewport"
-          :columns="columns"
-          :data="pageKeys"
-          :loading="loading"
-          selectable
-          row-key="id"
-          :selected-keys="selectedIds"
-          :selection-label="(key: ApiKey) => t('keys.bulkEdit.selectKey', { name: key.name })"
-          clickable-rows
-          :active-row-key="detailKeyId"
-          :server-side-sort="true"
-          default-sort-key="name"
-          default-sort-order="asc"
-          @update:selected-keys="handleSelectionChange"
-          @row-click="openDetail"
-          @sort="handleSort"
-        >
-          <template #cell-name="{ row }">
-            <div class="keys-name">
-              <span class="keys-status-dot" role="img" :data-status="row.status" :aria-label="t('keys.status.' + row.status)" :data-tip="t('consoleTips.keys.status.' + row.status)"></span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ row.name }}</span>
-              <code class="keys-tail">{{ keyTail(row.key) }}</code>
-              <Icon
-                v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
-                name="shield"
-                size="sm"
-                class="text-blue-500"
-                :aria-label="t('keys.ipRestrictionEnabled')"
-                :data-tip="t('consoleTips.keys.ipRestriction')"
-              />
-            </div>
-          </template>
-
-          <template #cell-group="{ row }">
-            <span v-if="isAutoRouting(row)" data-testid="api-key-auto-routing-badge" class="inline-flex items-center rounded bg-violet-100 px-2 py-1 text-xs font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
-              {{ t('keys.routingMode.auto') }}
-            </span>
-            <GroupBadge
-              v-else-if="row.group"
-              :name="row.group.name"
-              :show-rate="row.group.platform !== 'composite'"
-              :platform="row.group.platform"
-              :subscription-type="row.group.subscription_type"
-              :rate-multiplier="row.group.rate_multiplier"
-              :user-rate-multiplier="userGroupRates[row.group.id]"
-              :peak-rate-enabled="row.group.peak_rate_enabled"
-              :peak-start="row.group.peak_start"
-              :peak-end="row.group.peak_end"
-              :peak-rate-multiplier="row.group.peak_rate_multiplier"
-            />
-            <span v-else class="text-sm surface-muted">{{
-              row.group_binding_mode === 'all' ? t('keys.aggregateAll') : row.group_binding_mode === 'custom' ? t('keys.aggregateCustomCount', { count: row.aggregate_group_ids?.length || 0 }) : t('keys.noGroup')
-            }}</span>
-          </template>
-
-          <template #cell-last_used_at="{ value }">
-            <span class="text-sm surface-muted gc-num" :data-tip="value ? timeTip(value) : undefined">{{ value ? formatDateTime(value) : t('keyConsole.detail.neverUsed') }}</span>
-          </template>
-
-          <template #cell-today="{ row }">
-            <div class="keys-today">
-              <span v-if="usageLoading && !usageStats[row.id]" data-test="usage-pending" class="gc-skeleton inline-block h-3.5 w-16"></span>
-              <span v-else class="font-medium text-gray-900 dark:text-white gc-num" :data-tip="exactCredit(usageStats[row.id]?.today_actual_cost ?? 0)">{{ withCreditUnit((usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4)) }}</span>
-              <Icon name="chevronRight" size="sm" class="keys-row-chevron" />
-            </div>
-          </template>
-
-          <template #empty>
-            <EmptyState v-support-readonly
-              :title="apiKeys.length ? t('keyConsole.list.noMatch') : t('keys.noKeysYet')"
-              :description="apiKeys.length ? t('keyConsole.list.noMatchHint') : t('keys.createFirstKey')"
-              :action-text="t('keys.createKey')"
-              @action="showCreateModal = true"
-            />
-          </template>
-        </DataTable>
-      </template>
-
-      <template #pagination>
-        <Pagination
-          :page="page"
-          :total="filteredKeys.length"
-          :page-size="pageSize"
-          @update:page="handlePageChange"
-          @update:pageSize="handlePageSizeChange"
-        />
-      </template>
-    </TablePageLayout>
+        <div class="keys-sort" role="group" :aria-label="t('keyList.sort.label')">
+          <button
+            v-for="column in sortColumns"
+            :key="column"
+            type="button"
+            :data-sort="column"
+            :data-order="sortBy === column ? sortOrder : undefined"
+            :aria-pressed="sortBy === column"
+            :aria-label="sortLabel(column)"
+            @click="toggleSort(column)"
+          >
+            {{ t(`keyList.sort.${column}`) }}<span class="keys-arrows" aria-hidden="true"></span>
+          </button>
+          <span class="keys-action-label">{{ t('common.actions') }}</span>
+        </div>
+        <div v-if="filteredKeys.length === 0" class="keys-none">
+          <p>{{ t('keyConsole.list.noMatch') }}</p>
+          <button type="button" class="btn btn-secondary btn-sm" @click="clearFilters">{{ t('keyList.clearFilters') }}</button>
+        </div>
+        <ul v-else>
+          <KeyRow
+            v-for="key in pageKeys"
+            :key="key.id"
+            :api-key="key"
+            :today="usageStats[key.id]?.today_actual_cost ?? 0"
+            :usage-loading="usageLoading && !usageStats[key.id]"
+            :connectable="canUseClientConfig(key) && key.status === 'active'"
+            :selecting="selecting"
+            :selected="selectedIds.includes(key.id)"
+            @open="openDetail(key)"
+            @copy="copyKey(key)"
+            @connect="connectKey(key)"
+            @toggle-select="toggleSelected(key.id)"
+          />
+        </ul>
+        <Pagination v-if="filteredKeys.length > pageSize" embedded class="keys-pager" :page="page" :total="filteredKeys.length" :page-size="pageSize" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
+      </section>
+    </div>
 
     <!-- Create/Edit Modal; a successful create turns into the success page in place. -->
     <BaseDialog
@@ -187,108 +109,19 @@
       <div class="gc-collapse" :data-open="!createdKey" :inert="!!createdKey || undefined">
         <div>
           <form v-support-readonly id="key-form" @submit.prevent="handleSubmit" @wheel.passive="blurScrollingNumber" class="space-y-5">
-            <div>
-              <label class="input-label">{{ t('keys.nameLabel') }}</label>
-              <input
-                v-model="formData.name"
-                type="text"
-                required
-                class="input"
-                :placeholder="t('keys.namePlaceholder')"
-                data-tour="key-form-name"
-              />
-            </div>
-
-            <fieldset v-if="!showEditModal && formData.group_binding_mode === 'single'" data-tour="key-form-provider">
-              <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <label
-                  v-for="provider in createProviderOptions"
-                  :key="provider.value"
-                  class="relative min-w-0"
-                  :class="provider.count === 0 ? 'cursor-not-allowed' : 'cursor-pointer'"
-                >
-                  <input
-                    type="radio"
-                    name="key-provider"
-                    :value="provider.value"
-                    :checked="createProvider === provider.value"
-                    :disabled="provider.count === 0"
-                    class="peer sr-only"
-                    @change="selectCreateProvider(provider.value)"
-                  />
-                  <span
-                    class="flex h-full flex-col items-center gap-2 rounded-lg border border-gray-200 surface-inset px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:peer-checked:bg-primary-500/10"
-                    :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
-                  >
-                    <span class="flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
-                      <span
-                        v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]"
-                        :key="platform"
-                        class="flex h-8 w-8 items-center justify-center rounded-lg"
-                        :class="platformBadgeLightClass(platform)"
-                      >
-                        <PlatformIcon :platform="platform" size="lg" />
-                      </span>
-                    </span>
-                    <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ provider.label }}</span>
+            <fieldset v-if="!showEditModal && routingChoice === 'fixed'" data-tour="key-form-provider">
+              <legend class="input-label">{{ t('keyCreate.provider') }}</legend>
+              <div class="key-providers">
+                <label v-for="provider in createProviderOptions" :key="provider.value" class="key-provider" :data-on="createProvider === provider.value || undefined">
+                  <input type="radio" name="key-provider" class="sr-only" :value="provider.value" :checked="createProvider === provider.value" @change="selectCreateProvider(provider.value)" />
+                  <span class="key-provider-icons" aria-hidden="true">
+                    <span v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]" :key="platform" :class="platformBadgeLightClass(platform)"><PlatformIcon :platform="platform" size="lg" /></span>
                   </span>
-                  <span
-                    v-if="createProvider === provider.value"
-                    class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
-                    aria-hidden="true"
-                  >
-                    <Icon name="check" size="xs" :stroke-width="3" />
-                  </span>
+                  <span class="min-w-0"><b>{{ provider.label }}</b><small>{{ t(`keyCreate.hints.${provider.value}`) }}</small></span>
                 </label>
               </div>
-              <p class="mt-2 text-xs leading-5 surface-muted" aria-live="polite">
-                {{ groups.length === 0 ? t('common.noGroupsAvailable') : t(`keys.providerHints.${createProvider}`) }}
-              </p>
+              <p v-if="groups.length === 0" class="input-hint">{{ t('common.noGroupsAvailable') }}</p>
             </fieldset>
-
-            <div v-if="formData.group_binding_mode === 'single'">
-              <label class="input-label">{{ t('keys.routingMode.label') }}</label>
-              <div
-                class="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-700"
-                role="radiogroup"
-                :aria-label="t('keys.routingMode.label')"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  data-test="key-routing-fixed"
-                  :aria-checked="formData.routing_mode === 'fixed'"
-                  :class="[
-                    'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                    formData.routing_mode === 'fixed'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                      : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
-                  ]"
-                  @click="setFormRoutingMode('fixed')"
-                >
-                  {{ t('keys.routingMode.fixed') }}
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  data-test="key-routing-auto"
-                  :aria-checked="formData.routing_mode === 'auto'"
-                  :class="[
-                    'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                    formData.routing_mode === 'auto'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                      : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
-                  ]"
-                  @click="setFormRoutingMode('auto')"
-                >
-                  {{ t('keys.routingMode.auto') }}
-                </button>
-              </div>
-              <p class="input-hint">
-                {{ formData.routing_mode === 'auto' ? t('keys.routingMode.autoHint') : t('keys.routingMode.fixedHint') }}
-              </p>
-            </div>
 
             <RoutingPriorityPanel
               v-if="(showCreateModal || showEditModal) && formData.group_binding_mode === 'single' && formData.routing_mode === 'auto'"
@@ -304,7 +137,6 @@
                 <label class="input-label" for="key-aggregate-mode">{{ t('keys.aggregateScope') }}</label>
                 <Select id="key-aggregate-mode" v-model="formData.group_binding_mode" :options="aggregateModeOptions" :searchable="false" />
               </div>
-              <p class="text-sm surface-muted">{{ t('keys.aggregateHint') }}</p>
               <CheckboxDropdown v-if="formData.group_binding_mode === 'custom'" v-model="formData.aggregate_group_ids" :options="aggregateGroupOptions" :label="t('keys.selectAggregateGroups')" searchable :search-placeholder="t('keys.searchGroup')">
                 <template #selected="{ options }">
                   <span class="flex min-w-0 flex-wrap gap-1.5">
@@ -342,8 +174,16 @@
               <p v-if="formData.group_binding_mode === 'custom' && aggregateGroupOptions.length === 0" class="text-sm surface-muted">{{ t('common.noGroupsAvailable') }}</p>
             </div>
 
-            <div v-else-if="formData.routing_mode === 'fixed'">
-              <label class="input-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
+            <div v-else-if="formData.routing_mode === 'fixed'" data-tour="key-form-group">
+              <p class="input-label">{{ t('keyCreate.group') }}</p>
+              <KeyGroupChoice
+                :group="chosenGroup"
+                :recommended-id="showEditModal ? null : recommendation.recommend(createProvider)?.id ?? null"
+                :status="chosenGroup ? recommendation.statusOf(chosenGroup.id) : null"
+                :popular="chosenGroup !== null && recommendation.popular(chosenGroup.id)"
+                :rate="chosenGroup ? userGroupRates[chosenGroup.id] ?? chosenGroup.rate_multiplier : 1"
+                :count="formGroupOptions.length"
+              >
               <Select
                 :key="showEditModal ? 'edit' : createProvider"
                 id="key-form-group"
@@ -354,7 +194,7 @@
                 :empty-text="t('common.noGroupsAvailable')"
                 :searchable="true"
                 :search-placeholder="t('keys.searchGroup')"
-                data-tour="key-form-group"
+                @change="groupTouched = true"
               >
                 <template #selected="{ option }">
                   <GroupBadge
@@ -390,11 +230,45 @@
                   </GroupOptionItem>
                 </template>
               </Select>
-              <GroupRateSummary v-if="formData.group_id" class="mt-3 rounded-lg surface-inset p-3" :group="quoteFor(formData.group_id)" :loading="quotesLoading" :failed="quotesFailed" @retry="refreshQuotes" />
+              </KeyGroupChoice>
             </div>
 
             <NativeAccessFields v-if="formData.group_binding_mode === 'single' && groups.find(group => group.id === formData.group_id)?.platform === 'composite'" ref="nativeAccessFields" v-model:conversion-enabled="formData.conversion_enabled" v-model:client="formData.default_client" v-model:endpoint="formData.default_endpoint" :group-id="formData.group_id" :base-url="endpointBaseUrl" />
 
+            <div>
+              <label class="input-label">{{ t('keyCreate.name') }}</label>
+              <input
+                v-model="formData.name"
+                type="text"
+                required
+                class="input"
+                :placeholder="t('keys.namePlaceholder')"
+                data-tour="key-form-name"
+                @input="nameTouched = true"
+              />
+            </div>
+
+            <div v-if="showEditModal">
+              <label class="input-label">{{ t('keys.statusLabel') }}</label>
+              <Select
+                v-model="formData.status"
+                :options="statusOptions"
+                :placeholder="t('keys.selectStatus')"
+              />
+            </div>
+
+            <button type="button" class="key-more" :aria-expanded="advancedOpen" data-test="key-more" @click="advancedOpen = !advancedOpen">
+              <span><b>{{ t('keyCreate.more') }}</b><small>{{ t('keyCreate.moreHint') }}</small></span>
+              <Icon :name="advancedOpen ? 'chevronUp' : 'chevronDown'" size="sm" />
+            </button>
+            <div class="gc-collapse key-advanced" :data-open="advancedOpen" :inert="!advancedOpen || undefined"><div class="space-y-5">
+            <div v-if="routingChoices.length > 1">
+              <label class="input-label">{{ t('keyCreate.routing') }}</label>
+              <div v-segmented class="segmented inline-flex" role="radiogroup" :aria-label="t('keyCreate.routing')">
+                <button v-for="choice in routingChoices" :key="choice" type="button" role="radio" class="segmented-item h-8 px-3 text-sm font-medium" :class="routingChoice === choice && 'segmented-item-active'" :aria-checked="routingChoice === choice" :data-test="`key-routing-${choice}`" @click="setRoutingChoice(choice)">{{ t(`keyCreate.routingModes.${choice}`) }}</button>
+              </div>
+              <p class="input-hint">{{ t(routingChoice === 'aggregate' ? 'keys.aggregateHint' : routingChoice === 'auto' ? 'keys.routingMode.autoHint' : 'keys.routingMode.fixedHint') }}</p>
+            </div>
             <!-- Custom Key Section (only for create) -->
             <div v-if="!showEditModal" class="space-y-3">
               <div class="flex items-center justify-between">
@@ -414,15 +288,6 @@
                 <p v-if="customKeyError" class="mt-1 text-sm text-red-500">{{ customKeyError }}</p>
                 <p v-else class="input-hint">{{ t('keys.customKeyHint') }}</p>
               </div>
-            </div>
-
-            <div v-if="showEditModal">
-              <label class="input-label">{{ t('keys.statusLabel') }}</label>
-              <Select
-                v-model="formData.status"
-                :options="statusOptions"
-                :placeholder="t('keys.selectStatus')"
-              />
             </div>
 
             <!-- IP Restriction Section -->
@@ -739,23 +604,21 @@
                 </div>
               </div>
             </div>
+            </div></div>
           </form>
         </div>
       </div>
       <div class="gc-collapse" :data-open="!!createdKey">
         <div>
-          <KeyCreatedPanel v-if="createdKey" :api-key="createdKey" :base-url="endpointBaseUrl" />
-          <CcSwitchDownloadGuide v-if="createdKey && showCcs" entry class="mt-4" data-test="key-created-ccs-download" />
+          <KeyCreatedPanel v-if="createdKey" :api-key="createdKey" :base-url="endpointBaseUrl" :fold="showCcs && importableKey(createdKey)" />
+          <CcSwitchDownloadGuide v-if="createdKey && showCcs && importableKey(createdKey)" entry class="mt-4" data-test="key-created-ccs-download" />
         </div>
       </div>
       <template #footer>
         <div v-if="createdKey" :key="'created'" class="gc-reveal flex flex-wrap justify-end gap-3">
-          <button v-if="showCcs" type="button" class="btn btn-secondary" data-test="key-created-ccs" @click="openCcSwitch(createdKey)">
-            <Icon name="upload" size="sm" />
-            {{ t('keyConsole.ccs.oneClick') }}
-          </button>
-          <button type="button" class="btn btn-primary" data-test="key-created-done" @click="closeModals">
-            {{ t('keyConsole.created.done') }}
+          <button type="button" class="btn" :class="showCcs && importableKey(createdKey) ? 'btn-secondary' : 'btn-primary'" data-test="key-created-done" @click="closeModals">{{ t('keyConsole.created.done') }}</button>
+          <button v-if="showCcs && importableKey(createdKey)" type="button" class="btn btn-primary" data-test="key-created-ccs" @click="openCcSwitch(createdKey)">
+            <Icon name="bolt" size="sm" />{{ t('keyConsole.ccs.oneClick') }}
           </button>
         </div>
         <div v-else class="flex justify-end gap-3">
@@ -827,6 +690,7 @@
       :base-url="endpointBaseUrl"
       :homepage="publicSettings?.api_base_url || windowOrigin"
       @close="ccsKey = null"
+      @manual="ccsKey && openUseKeyModal(ccsKey)"
     />
 
     <BulkEditKeysModal
@@ -877,50 +741,6 @@
       @cancel="showResetRateLimitDialog = false"
     />
 
-    <!-- Global one-click access always selects from plaintext personal keys. -->
-    <BaseDialog
-      :show="showOneClickKeySelect"
-      :title="t('keys.oneClickSelect.title')"
-      width="normal"
-      @close="closeOneClickKeySelect"
-    >
-      <div class="space-y-4">
-        <p class="text-sm text-gray-600 dark:text-gray-400">
-          {{ t('keys.oneClickSelect.description') }}
-        </p>
-        <div class="max-h-80 space-y-2 overflow-y-auto pr-1">
-          <button
-            v-for="key in clientConfigKeys"
-            :key="key.id"
-            type="button"
-            class="flex w-full items-center justify-between rounded-lg border border-gray-200 px-4 py-3 text-left transition-colors hover:border-primary-500 hover:bg-primary-50 dark:border-dark-600 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
-            data-test="one-click-key-option"
-            @click="selectOneClickKey(key)"
-          >
-            <div class="min-w-0">
-              <div class="truncate font-medium text-gray-900 dark:text-white">
-                {{ key.name }}
-              </div>
-              <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <code class="code">{{ maskApiKey(key.key) }}</code>
-                <span v-if="isAutoRouting(key)" class="text-violet-700 dark:text-violet-300">{{ t('keys.routingMode.auto') }}</span>
-                <span v-else-if="key.group?.name">{{ key.group.name }}</span>
-                <span v-else>{{ t('keys.noGroup') }}</span>
-              </div>
-            </div>
-            <Icon name="chevronRight" size="sm" class="ml-3 flex-shrink-0 text-gray-400" />
-          </button>
-        </div>
-      </div>
-      <template #footer>
-        <div class="flex justify-end">
-          <button type="button" class="btn btn-secondary" @click="closeOneClickKeySelect">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
     <!-- Use Key Modal -->
     <UseKeyModal
       :show="showUseKeyModal"
@@ -947,6 +767,8 @@
       @close="closeTestModal"
     />
 
+    <RouteCheckDialog :show="routeCheckOpen" :settings="publicSettings" :has-keys="apiKeys.length > 0" @close="closeRouteCheck(false)" @confirm="closeRouteCheck(true)" />
+
     <SpotlightTour :open="tourOpen" :steps="tourSteps" @finish="onTourFinish" />
   </AppLayout>
 </template>
@@ -957,7 +779,7 @@ import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import Toggle from '@/components/common/Toggle.vue'
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onScopeDispose, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -968,13 +790,10 @@ import { useApiEndpoint } from '@/composables/useApiEndpoint'
 import RoutingPriorityPanel from '@/components/keys/RoutingPriorityPanel.vue'
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
-import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -982,16 +801,18 @@ import NativeAccessFields from '@/components/keys/NativeAccessFields.vue'
 import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 import KeyTestModal from '@/components/keys/KeyTestModal.vue'
 import CheckboxDropdown from '@/components/common/CheckboxDropdown.vue'
-import ApiEndpointBar from '@/components/keys/ApiEndpointBar.vue'
-import KeyStatsBar, { type KeyStat } from '@/components/keys/KeyStatsBar.vue'
+import ActionMenu, { type ActionMenuItem } from '@/components/common/ActionMenu.vue'
+import EndpointStrip from '@/components/keys/EndpointStrip.vue'
 import KeyDetailDialog from '@/components/keys/KeyDetailDialog.vue'
+import KeyGroupChoice from '@/components/keys/KeyGroupChoice.vue'
+import KeyRow from '@/components/keys/KeyRow.vue'
+import RouteCheckDialog from '@/components/keys/RouteCheckDialog.vue'
 import KeyCreatedPanel from '@/components/keys/KeyCreatedPanel.vue'
 import CcSwitchImportDialog from '@/components/keys/CcSwitchImportDialog.vue'
 import CcSwitchDownloadGuide from '@/components/keys/CcSwitchDownloadGuide.vue'
 import SpotlightTour, { type TourStep } from '@/components/gotocc/onboarding/SpotlightTour.vue'
 import { ccSwitchApp, ccSwitchProtocolIssue, defaultCcSwitchAppId } from '@/utils/ccswitchImport'
 import { useAuthStore } from '@/stores/auth'
-import consoleGuide from '../../../../console-guide.json'
 import keyConsole from '../../../../key-console.json'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
@@ -999,13 +820,13 @@ import GroupRateSummary from '@/components/keys/GroupRateSummary.vue'
 import { vSegmented } from '@/components/gotocc/vSegmented'
 import { useGroupRateQuotes } from '@/composables/useGroupRateQuotes'
 import { useQuoteRefresh } from '@/composables/useQuoteRefresh'
+import { useGroupRecommendation } from '@/composables/useGroupRecommendation'
+import { teamAPI } from '@/api/team'
+import { adminSupportContext } from '@/utils/adminSupportContext'
 import type { ApiKey, ApiKeyRoutingMode, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
 import ScopeDropdown, { type DataScope } from '@/components/team/ScopeDropdown.vue'
-import type { Column } from '@/components/common/types'
-import type { BatchApiKeyUsageStats, UserDashboardStats } from '@/api/usage'
+import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
-import { exactCredit, timeTip } from '@/utils/consoleTips'
-import { maskApiKey } from '@/utils/maskApiKey'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
@@ -1014,7 +835,7 @@ import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, typ
 const routingPriorityPanel = ref<InstanceType<typeof RoutingPriorityPanel> | null>(null)
 const createdKeyForRetry = ref<ApiKey | null>(null)
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1049,48 +870,66 @@ useQuoteRefresh(refreshQuotes)
 
 const publicSettings = ref<PublicSettings | null>(null)
 const teamFeatureEnabled = computed(() => publicSettings.value?.team_enabled !== false)
+/** 在团队里的人才需要个人 / 团队切换。 */
+const inTeam = ref(false)
 const showCcs = computed(() => !publicSettings.value?.hide_ccs_import_button)
 const windowOrigin = window.location.origin
-// Every Base URL shown or copied on this page follows the entry chosen in the endpoint bar.
-const { baseUrl: endpointBaseUrl } = useApiEndpoint(publicSettings)
+// Every Base URL shown or copied on this page follows the route chosen in the route dialog.
+const { baseUrl: endpointBaseUrl, endpoints } = useApiEndpoint(publicSettings)
 
 // ==================== Key list ====================
 // The whole scope is loaded once (the API allows 1000 per page) so platform tabs,
 // search, status and paging switch instantly on the client.
 const KEY_LIST_LIMIT = 1000
+// /usage/dashboard/api-keys-usage 每次最多接受 100 个 ID。
+const USAGE_BATCH_SIZE = 100
 
 const apiKeys = ref<ApiKey[]>([])
 const groups = ref<Group[]>([])
 const loading = ref(false)
+const listLoaded = ref(false)
+const loadFailed = ref(false)
 const submitting = ref(false)
 const toggling = ref(false)
 const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
 const usageLoading = ref(false)
-const dashboardStats = ref<UserDashboardStats | null>(null)
 const userGroupRates = ref<Record<number, number>>({})
 let abortController: AbortController | null = null
+onScopeDispose(() => abortController?.abort())
 
 const filterSearch = ref('')
 const filterStatus = ref('')
 const platformTab = ref('all')
 const page = ref(1)
 const pageSize = ref(getPersistedPageSize())
-const sortState = ref({ key: 'name', order: 'asc' as 'asc' | 'desc' })
+const sortColumns = ['name', 'created', 'recent', 'today'] as const
+type SortColumn = typeof sortColumns[number]
+const sortBy = ref<SortColumn>('recent')
+const sortOrder = ref<'asc' | 'desc'>('desc')
+const nameCollator = computed(() => new Intl.Collator(locale.value, { numeric: true, sensitivity: 'base' }))
 
-const columns = computed<Column[]>(() => [
-  { key: 'name', label: t('common.name'), sortable: true, tip: t('consoleTips.keys.columns.name') },
-  { key: 'group', label: t('keys.group'), sortable: false, tip: t('consoleTips.keys.columns.group') },
-  { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true, tip: t('consoleTips.keys.columns.last_used_at') },
-  { key: 'today', label: t('keyConsole.stats.today'), sortable: true, tip: t('consoleTips.keys.columns.today') }
-])
+function toggleSort(column: SortColumn) {
+  if (sortBy.value === column) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortBy.value = column
+    sortOrder.value = column === 'name' ? 'asc' : 'desc'
+  }
+}
+
+function sortLabel(column: SortColumn) {
+  const label = t(`keyList.sort.${column}`)
+  return sortBy.value === column ? t(`keyList.sort.${sortOrder.value}`, { label }) : label
+}
 
 const isAggregate = (key: ApiKey) => key.group_binding_mode === 'all' || key.group_binding_mode === 'custom'
 const isAutoRouting = (key: Pick<ApiKey, 'routing_mode'> | null | undefined) => key?.routing_mode === 'auto'
 const keyCategory = (key: ApiKey): string =>
   isAggregate(key) ? 'aggregate' : isAutoRouting(key) ? 'auto' : key.group?.platform ?? 'none'
-const keyTail = (key: string) => `…${key.slice(-4)}`
+// 搜索和状态始终可用，只有平台筛选沿用数量门槛。
+const showPlatformFilter = computed(() => apiKeys.value.length >= keyConsole.list.filters_from)
 
-const platformTabs = computed(() => {
+const platformOptions = computed(() => {
   const counts = new Map<string, number>()
   for (const key of apiKeys.value) counts.set(keyCategory(key), (counts.get(keyCategory(key)) ?? 0) + 1)
   const label = (id: string) =>
@@ -1098,12 +937,11 @@ const platformTabs = computed(() => {
       : id === 'auto' ? t('keys.routingMode.auto')
         : id === 'none' ? t('keys.noGroup')
           : platformLabel(id)
-  const special = new Set(['aggregate', 'auto', 'none'])
   return [
-    { id: 'all', label: t('keyConsole.list.all'), count: apiKeys.value.length, platform: undefined },
+    { value: 'all', label: t('keyList.allPlatforms') },
     ...[...counts.entries()]
       .sort((a, b) => b[1] - a[1] || label(a[0]).localeCompare(label(b[0])))
-      .map(([id, count]) => ({ id, label: label(id), count, platform: special.has(id) ? undefined : id as GroupPlatform }))
+      .map(([id, count]) => ({ value: id, label: `${label(id)} · ${count}` }))
   ]
 })
 
@@ -1114,15 +952,27 @@ const filteredKeys = computed(() => {
     (!filterStatus.value || key.status === filterStatus.value) &&
     (!query || key.name.toLowerCase().includes(query) || key.key.toLowerCase().includes(query) || (key.group?.name.toLowerCase().includes(query) ?? false))
   )
-  const direction = sortState.value.order === 'asc' ? 1 : -1
-  const sortValue = (key: ApiKey): string | number =>
-    sortState.value.key === 'today' ? usageStats.value[key.id]?.today_actual_cost ?? 0
-      : sortState.value.key === 'last_used_at' ? (key.last_used_at ? new Date(key.last_used_at).getTime() : 0)
-        : key.name.toLowerCase()
-  return [...list].sort((a, b) => {
-    const left = sortValue(a)
-    const right = sortValue(b)
-    return (left < right ? -1 : left > right ? 1 : 0) * direction
+  const direction = sortOrder.value === 'asc' ? 1 : -1
+  const byName = (a: ApiKey, b: ApiKey) => nameCollator.value.compare(a.name, b.name) || a.id - b.id
+  const today = (key: ApiKey) => usageStats.value[key.id]?.today_actual_cost ?? 0
+  return list.sort((a, b) => {
+    let delta: number
+    switch (sortBy.value) {
+      case 'name':
+        return direction * byName(a, b)
+      case 'created':
+        delta = Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id
+        break
+      case 'today':
+        delta = today(a) - today(b)
+        break
+      case 'recent':
+        // 从未使用的密钥在两个方向上都放在有记录的密钥之后。
+        if (!a.last_used_at) return b.last_used_at ? 1 : byName(a, b)
+        if (!b.last_used_at) return -1
+        delta = Date.parse(a.last_used_at) - Date.parse(b.last_used_at)
+    }
+    return direction * delta || byName(a, b)
   })
 })
 
@@ -1137,22 +987,16 @@ const statusFilterOptions = computed(() => [
   { value: 'expired', label: t('keys.status.expired') }
 ])
 
-const onFilterChange = () => {
+function clearFilters() {
+  filterSearch.value = ''
+  filterStatus.value = ''
+  platformTab.value = 'all'
+}
+
+watch([filterSearch, filterStatus, platformTab, sortBy, sortOrder], () => {
   selectedIds.value = []
   page.value = 1
-}
-
-const onStatusFilterChange = (value: string | number | boolean | null) => {
-  filterStatus.value = value as string
-  onFilterChange()
-}
-
-const selectPlatformTab = (id: string) => {
-  platformTab.value = id
-  onFilterChange()
-}
-
-watch(filterSearch, onFilterChange)
+})
 
 const handlePageChange = (value: number) => {
   selectedIds.value = []
@@ -1165,61 +1009,27 @@ const handlePageSizeChange = (value: number) => {
   page.value = 1
 }
 
-const handleSort = (key: string, order: 'asc' | 'desc') => {
-  selectedIds.value = []
-  sortState.value = { key, order }
-  page.value = 1
-}
-
-// ==================== Overview stats ====================
-const overviewStats = computed<KeyStat[]>(() => {
-  const personal = scope.value === 'personal'
-  const keyStats = Object.values(usageStats.value)
-  const sum = (pick: (stat: BatchApiKeyUsageStats) => number) => keyStats.reduce((total, stat) => total + pick(stat), 0)
-  const lastUsed = apiKeys.value.reduce<string | null>((latest, key) =>
-    key.last_used_at && (!latest || key.last_used_at > latest) ? key.last_used_at : latest, null)
-  const statsLoading = personal ? dashboardStats.value === null : usageLoading.value
-  return [
-    {
-      key: 'today',
-      label: t('keyConsole.stats.today'),
-      value: withCreditUnit((personal ? dashboardStats.value?.today_actual_cost ?? 0 : sum(stat => stat.today_actual_cost)).toFixed(2)),
-      loading: statsLoading,
-      tip: `${t('consoleTips.keys.today')}\n${exactCredit(personal ? dashboardStats.value?.today_actual_cost ?? 0 : sum(stat => stat.today_actual_cost))}`
-    },
-    {
-      key: 'total',
-      // The batch per-key endpoint covers 30 days; only the personal dashboard has an all-time total.
-      label: personal ? t('keyConsole.stats.total') : t('keyConsole.stats.last30'),
-      value: withCreditUnit((personal ? dashboardStats.value?.total_actual_cost ?? 0 : sum(stat => stat.total_actual_cost)).toFixed(2)),
-      loading: statsLoading,
-      tip: `${t(personal ? 'consoleTips.keys.total' : 'consoleTips.keys.last30')}\n${exactCredit(personal ? dashboardStats.value?.total_actual_cost ?? 0 : sum(stat => stat.total_actual_cost))}`
-    },
-    {
-      key: 'active',
-      label: t('keyConsole.stats.active'),
-      value: `${apiKeys.value.filter(key => key.status === 'active').length} / ${apiKeys.value.length}`,
-      loading: loading.value && apiKeys.value.length === 0,
-      tip: t('consoleTips.keys.active')
-    },
-    {
-      key: 'lastUsed',
-      label: t('keyConsole.stats.lastUsed'),
-      value: lastUsed ? formatDateTime(lastUsed) : t('keyConsole.detail.neverUsed'),
-      loading: loading.value && apiKeys.value.length === 0,
-      tip: lastUsed ? `${t('consoleTips.keys.lastUsed')}\n${timeTip(lastUsed)}` : t('consoleTips.keys.lastUsed')
-    }
-  ]
-})
-
 // ==================== Selection & bulk edit ====================
 const selectedIds = ref<number[]>([])
 const showBulkEditModal = ref(false)
 const selectedApiKeys = computed(() => apiKeys.value.filter((key) => selectedIds.value.includes(key.id)))
 
-const handleSelectionChange = (ids: Array<string | number>) => {
-  const visibleIds = new Set(pageKeys.value.map((key) => key.id))
-  selectedIds.value = [...new Set(ids.map(Number))].filter((id) => visibleIds.has(id))
+const selecting = ref(false)
+const toggleSelected = (id: number) => {
+  selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter(item => item !== id) : [...selectedIds.value, id]
+}
+const stopSelecting = () => {
+  selecting.value = false
+  selectedIds.value = []
+}
+
+const moreItems = computed<ActionMenuItem[]>(() => [
+  { key: 'bulk', label: t('keyList.bulk'), icon: 'edit', mutates: true },
+  { key: 'tour', label: t('keyList.tour'), icon: 'play' }
+])
+const onMore = (key: string) => {
+  if (key === 'bulk') selecting.value = true
+  if (key === 'tour') tourOpen.value = true
 }
 
 const handleBulkUpdated = (succeededIds: number[]) => {
@@ -1235,7 +1045,6 @@ const showDeleteDialog = ref(false)
 const showResetQuotaDialog = ref(false)
 const showResetRateLimitDialog = ref(false)
 const showUseKeyModal = ref(false)
-const showOneClickKeySelect = ref(false)
 const showTestModal = ref(false)
 const selectedKey = ref<ApiKey | null>(null)
 const useKey = ref<ApiKey | null>(null)
@@ -1266,6 +1075,12 @@ const openCcSwitch = (key: ApiKey) => {
   detailKeyId.value = null
   closeModals()
   ccsKey.value = key
+}
+
+/** 接入：能一键导入的走 CC Switch，其余看配置说明。 */
+const connectKey = (key: ApiKey) => {
+  if (showCcs.value && importableKey(key)) openCcSwitch(key)
+  else openUseKeyModal(key)
 }
 
 const openLogs = (key: ApiKey) => {
@@ -1361,47 +1176,69 @@ const aggregateGroupOptions = computed(() => {
   }
   return options
 })
-const startAggregateCreate = () => {
-  closeModals()
-  formData.value.group_binding_mode = 'all'
-  showCreateModal.value = true
-}
+const recommendation = useGroupRecommendation(groups)
+const createProvider = ref<KeyGroupProvider>('openai')
+// 用户自己动过的就不再替他改。
+const providerTouched = ref(false)
+const groupTouched = ref(false)
+const nameTouched = ref(false)
+const advancedOpen = ref(false)
 
-const createProvider = ref<KeyGroupProvider>('anthropic')
-const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => ({
-  value,
-  label: t(`keys.providers.${value}`),
-  count: groups.value.filter((group) => getKeyGroupProvider(group.platform) === value).length
-})))
+const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS
+  .filter(value => groups.value.some(group => getKeyGroupProvider(group.platform) === value))
+  .map(value => ({ value, label: t(`keyCreate.providers.${value}`) })))
 
 const formGroupOptions = computed(() => showEditModal.value
   ? groupOptions.value
   : groupOptions.value.filter((group) => getKeyGroupProvider(group.platform) === createProvider.value)
 )
+const chosenGroup = computed(() => groups.value.find(group => group.id === formData.value.group_id) ?? null)
 
-const selectCreateProvider = (provider: KeyGroupProvider) => {
-  if (createProvider.value === provider) return
-  createProvider.value = provider
-  formData.value.group_id = null
+const suggestName = () => {
+  const base = t('keyCreate.defaultName', { provider: t(`keyCreate.providers.${createProvider.value}`) })
+  const names = new Set(apiKeys.value.map(key => key.name))
+  let name = base
+  for (let index = 2; names.has(name); index++) name = `${base} ${index}`
+  return name
 }
 
-// Also handles groups arriving after the create dialog has already opened.
-watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen]) => {
-  if (!isOpen) return
-  if (!wasOpen || !providers.some((provider) => provider.value === createProvider.value && provider.count > 0)) {
-    selectCreateProvider(providers.find((provider) => provider.count > 0)?.value ?? 'anthropic')
+const fillRecommended = () => {
+  if (!providerTouched.value && !groupTouched.value) {
+    createProvider.value = recommendation.topProvider.value ?? createProvider.value
   }
-  if (!formGroupOptions.value.some((group) => group.value === formData.value.group_id)) {
-    formData.value.group_id = null
-  }
+  if (!groupTouched.value) formData.value.group_id = recommendation.recommend(createProvider.value)?.id ?? null
+  if (!nameTouched.value) formData.value.name = suggestName()
+}
+
+const selectCreateProvider = (provider: KeyGroupProvider) => {
+  providerTouched.value = true
+  groupTouched.value = false
+  createProvider.value = provider
+  fillRecommended()
+}
+
+// 打开时填好推荐；分组或状态晚到时补填，不覆盖用户已经改过的。
+watch(showCreateModal, (open) => {
+  if (!open) return
+  providerTouched.value = groupTouched.value = nameTouched.value = advancedOpen.value = false
+  fillRecommended()
+})
+watch([groups, recommendation.loaded], () => {
+  if (showCreateModal.value && !createdKey.value && routingChoice.value === 'fixed') fillRecommended()
 })
 
-const setFormRoutingMode = (routingMode: ApiKeyRoutingMode) => {
+type RoutingChoice = 'fixed' | 'auto' | 'aggregate'
+const routingChoice = computed<RoutingChoice>(() => formData.value.group_binding_mode !== 'single' ? 'aggregate' : formData.value.routing_mode)
+const routingChoices = computed<RoutingChoice[]>(() => {
+  if (!showEditModal.value) return ['fixed', 'auto', 'aggregate']
+  return routingChoice.value === 'aggregate' ? [] : ['fixed', 'auto']
+})
+const setRoutingChoice = (choice: RoutingChoice) => {
   if (submitting.value) return
-  formData.value.routing_mode = routingMode
-  if (routingMode === 'auto') {
-    formData.value.group_id = null
-  }
+  formData.value.group_binding_mode = choice === 'aggregate' ? 'all' : 'single'
+  formData.value.routing_mode = choice === 'auto' ? 'auto' : 'fixed'
+  if (choice !== 'fixed') formData.value.group_id = null
+  else if (showCreateModal.value) fillRecommended()
 }
 
 const isAbortError = (error: unknown) => {
@@ -1418,23 +1255,31 @@ const loadApiKeys = async () => {
   const { signal } = controller
   loading.value = true
   try {
-    const response = await keysAPI.list(1, KEY_LIST_LIMIT, { scope: scope.value, sort_by: 'name', sort_order: 'asc' }, { signal })
+    const params = { scope: scope.value, sort_by: 'name', sort_order: 'asc' as const }
+    const { items, pages: serverPages } = await keysAPI.list(1, KEY_LIST_LIMIT, params, { signal })
+    for (let p = 2; p <= serverPages && !signal.aborted; p++) {
+      const next = await keysAPI.list(p, KEY_LIST_LIMIT, params, { signal })
+      items.push(...next.items)
+    }
     if (signal.aborted) return
-    apiKeys.value = response.items
-    handleSelectionChange(selectedIds.value)
-    if (!platformTabs.value.some(tab => tab.id === platformTab.value)) platformTab.value = 'all'
+    apiKeys.value = items
+    selectedIds.value = selectedIds.value.filter(id => apiKeys.value.some(key => key.id === id))
+    if (!showPlatformFilter.value || !platformOptions.value.some(option => option.value === platformTab.value)) platformTab.value = 'all'
+    loadFailed.value = false
+    listLoaded.value = true
     const pages = Math.max(Math.ceil(filteredKeys.value.length / pageSize.value), 1)
     if (page.value > pages) page.value = pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞列表渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
+    usageLoading.value = items.length > 0
+    if (items.length > 0) {
+      void loadUsageStats(items.map((k) => k.id), signal)
     }
   } catch (error) {
     if (isAbortError(error)) {
       return
     }
+    loadFailed.value = !listLoaded.value
     appStore.showError(t('keys.failedToLoad'))
   } finally {
     if (abortController === controller) {
@@ -1446,9 +1291,13 @@ const loadApiKeys = async () => {
 let groupsRequest = 0
 const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
   try {
-    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
-    if (signal.aborted) return
-    usageStats.value = usageResponse.stats
+    const stats: Record<number, BatchApiKeyUsageStats> = {}
+    for (let i = 0; i < keyIds.length; i += USAGE_BATCH_SIZE) {
+      const batch = await usageAPI.getDashboardApiKeysUsage(keyIds.slice(i, i + USAGE_BATCH_SIZE), { signal })
+      if (signal.aborted) return
+      Object.assign(stats, batch.stats)
+    }
+    usageStats.value = stats
   } catch (e) {
     if (!isAbortError(e)) {
       console.error('Failed to load usage stats:', e)
@@ -1460,8 +1309,16 @@ const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
   }
 }
 
-const loadDashboardStats = async () => {
-  dashboardStats.value = await usageAPI.getDashboardStats()
+const loadTeamMembership = async () => {
+  if (!teamFeatureEnabled.value) return false
+  try {
+    await teamAPI.current()
+    inTeam.value = true
+    return true
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return false
+    console.error('Failed to load team:', error)
+  }
 }
 
 const loadGroups = async () => {
@@ -1476,7 +1333,9 @@ const loadGroups = async () => {
 
 const loadUserGroupRates = async () => {
   try {
-    userGroupRates.value = await userGroupsAPI.getUserGroupRates(scope.value)
+    const requestedScope = scope.value
+    const rates = await userGroupsAPI.getUserGroupRates(requestedScope)
+    if (requestedScope === scope.value) userGroupRates.value = rates
   } catch (error) {
     console.error('Failed to load user group rates:', error)
   }
@@ -1485,7 +1344,6 @@ const loadUserGroupRates = async () => {
 const loadPublicSettings = async () => {
   try {
     publicSettings.value = await authAPI.getPublicSettings()
-    if (!teamFeatureEnabled.value && scope.value === 'team') scope.value = 'personal'
   } catch (error) {
     console.error('Failed to load public settings:', error)
   }
@@ -1495,26 +1353,9 @@ const loadPublicSettings = async () => {
 const openUseKeyModal = (key: ApiKey) => {
   if (!canUseClientConfig(key)) return
   detailKeyId.value = null
+  ccsKey.value = null
   useKey.value = key
   showUseKeyModal.value = true
-}
-
-const openOneClickAccess = () => {
-  if (clientConfigKeys.value.length === 0) return
-  if (clientConfigKeys.value.length === 1) {
-    openUseKeyModal(clientConfigKeys.value[0])
-    return
-  }
-  showOneClickKeySelect.value = true
-}
-
-const closeOneClickKeySelect = () => {
-  showOneClickKeySelect.value = false
-}
-
-const selectOneClickKey = (key: ApiKey) => {
-  closeOneClickKeySelect()
-  openUseKeyModal(key)
 }
 
 const closeUseKeyModal = () => {
@@ -1583,6 +1424,8 @@ const editKey = async (key: ApiKey) => {
     expiration_preset: 'custom',
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
   }
+  // 设过的项直接摊开，免得以为没生效。
+  advancedOpen.value = hasIPRestriction || hasExpiration || key.quota > 0 || formData.value.enable_rate_limit || isAutoRouting(key)
   showEditModal.value = true
 }
 
@@ -1755,12 +1598,19 @@ const handleSubmit = async () => {
 }
 
 const onScopeChange = async () => {
-  closeOneClickKeySelect()
   closeUseKeyModal()
+  stopSelecting()
+  abortController?.abort()
+  listLoaded.value = false
+  loadFailed.value = false
+  ++groupsRequest
+  groups.value = []
+  userGroupRates.value = {}
+  usageStats.value = {}
   detailKeyId.value = null
   ccsKey.value = null
   page.value = 1
-  platformTab.value = 'all'
+  clearFilters()
   await router.replace({ query: { ...route.query, scope: scope.value } })
   await Promise.all([loadApiKeys(), loadGroups(), loadUserGroupRates(), refreshQuotes()])
 }
@@ -1855,31 +1705,23 @@ const resetRateLimitUsage = async () => {
   }
 }
 
-const loadScopeStats = () => {
-  if (scope.value === 'personal') {
-    dashboardStats.value = null
-    void loadDashboardStats()
-  }
-}
-
-watch(scope, loadScopeStats)
-
-// ==================== Page tour & onboarding intents ====================
-// 「开始使用」页带 onboarding=create / ccswitch 跳进来时直接打开对应弹窗；第一次这样进来先放一遍
-// 导览，放完再打开。tour=1（头像菜单「密钥页导览」）只放导览。
+// ==================== Route check, tour & onboarding intents ====================
+// 第一次进密钥页先自动测速、替用户选好线路；测完接着做他本来要做的事：从「开始使用」或服务状态过来的
+// 打开对应弹窗，一把密钥都没有的直接进创建。导览只在用户自己点时播放。
 const authStore = useAuthStore()
-const tourSeenKey = () => `${consoleGuide.keys_tour.storage_prefix}${authStore.user!.id}`
+const routeSeenKey = () => `${keyConsole.endpoint_probe.first_visit_storage_prefix}${authStore.user!.id}`
+const routeCheckOpen = ref(false)
+let afterRouteCheck: ((confirmed: boolean) => void) | null = null
 
-// 页面上方的「下载 CC Switch」引导：用户收起后按账号记在本地（键名前缀在根目录 key-console.json）。
-const ccsDownloadHiddenKey = `${keyConsole.ccswitch.download.keys_banner_storage_prefix}${authStore.user!.id}`
-const ccsDownloadHidden = ref(localStorage.getItem(ccsDownloadHiddenKey) === '1')
-const hideCcsDownload = () => {
-  localStorage.setItem(ccsDownloadHiddenKey, '1')
-  ccsDownloadHidden.value = true
+const closeRouteCheck = (confirmed: boolean) => {
+  routeCheckOpen.value = false
+  localStorage.setItem(routeSeenKey(), '1')
+  const next = afterRouteCheck
+  afterRouteCheck = null
+  next?.(confirmed)
 }
-const tourOpen = ref(false)
-let tourIntent = ''
 
+const tourOpen = ref(false)
 const tourSteps = computed<TourStep[]>(() => {
   const step = (target: string, name: string, enter?: () => void): TourStep => ({
     target,
@@ -1887,23 +1729,17 @@ const tourSteps = computed<TourStep[]>(() => {
     body: t(`consoleGuide.tour.steps.${name}.body`),
     enter
   })
-  const steps = [
-    step('.endpoint-bar', 'endpoint'),
-    step('.key-stats', 'stats'),
-    step('[data-tour=keys-create-btn]', 'create')
-  ]
-  const first = clientConfigKeys.value[0]
-  if (!first) return [...steps, step('.workspace-table-card', 'list')]
-  const openFirst = () => { detailKeyId.value = first.id }
+  const steps = [step('[data-tour=keys-endpoint]', 'endpoint'), step('[data-tour=keys-create-btn]', 'create')]
+  const first = pageKeys.value[0]
+  if (!first) return steps
   return [
     ...steps,
-    ...(showCcs.value ? [step('[data-test=key-detail-ccs]', 'ccswitch', openFirst)] : []),
-    step('[data-test=key-detail-logs]', 'logs', openFirst)
+    step('[data-test=key-row]', 'list'),
+    step('[data-test=key-detail-logs]', 'logs', () => { detailKeyId.value = first.id })
   ]
 })
 
-// 导入 CC Switch 这一步：取第一把启用中、分组能给客户端用的密钥（视频、TypeSafe 分组不行）；
-// 有密钥但都不能导入（停用、视频分组、团队密钥等）时，提示先建一把能用的并打开新建弹窗。
+// 能一键导入的密钥：启用中、分组能给客户端用（视频、TypeSafe 分组不行）。
 const importableKey = (key: ApiKey) => {
   const platform = key.group?.platform ?? null
   return key.status === 'active'
@@ -1925,14 +1761,11 @@ const runOnboardingIntent = (intent: string) => {
 const onTourFinish = () => {
   tourOpen.value = false
   detailKeyId.value = null
-  localStorage.setItem(tourSeenKey(), '1')
-  runOnboardingIntent(tourIntent)
-  tourIntent = ''
 }
 
 // 服务状态页「使用此分组」带 create=1&group=<id> 过来：打开新建弹窗并选好该分组。
 const handleCreateQuery = async () => {
-  if (route.query.create !== '1') return
+  if (route.query.create !== '1') return false
   const groupID = Number(route.query.group)
   const { create: _create, group: _group, ...query } = route.query
   void router.replace({ query })
@@ -1941,60 +1774,186 @@ const handleCreateQuery = async () => {
   formData.value.group_binding_mode = 'single'
   formData.value.routing_mode = 'fixed'
   showCreateModal.value = true
-  if (!group) return
+  if (!group) return true
   await nextTick()
+  groupTouched.value = true
   createProvider.value = getKeyGroupProvider(group.platform)
   formData.value.group_id = group.id
+  if (!nameTouched.value) formData.value.name = suggestName()
+  return true
 }
 
 const handleOnboardingQuery = () => {
   const intent = typeof route.query.onboarding === 'string' ? route.query.onboarding : ''
   const tour = route.query.tour === '1'
-  if (!intent && !tour) return
+  if (!intent && !tour) return false
   const { onboarding: _onboarding, tour: _tour, ...query } = route.query
   void router.replace({ query })
-  if (tour || localStorage.getItem(tourSeenKey()) !== '1') {
-    tourIntent = intent
-    tourOpen.value = true
-  } else {
-    runOnboardingIntent(intent)
-  }
+  if (tour) tourOpen.value = true
+  else runOnboardingIntent(intent)
+  return true
 }
 
+// 在 setup 里注册，离开页面时自动释放。初始跳转等分组和首次测速完成后再处理。
+let readyForIntent = false
+watch(() => [route.query.onboarding, route.query.tour], () => {
+  if (readyForIntent) handleOnboardingQuery()
+})
+watch(() => route.query.create, () => {
+  if (readyForIntent) void handleCreateQuery()
+})
+
 onMounted(async () => {
-  void refreshQuotes()
-  loadScopeStats()
+  void recommendation.load()
   await loadPublicSettings()
+  if (scope.value === 'team') {
+    const member = await loadTeamMembership()
+    if (member === false) {
+      scope.value = 'personal'
+      await router.replace({ query: { ...route.query, scope: 'personal' } })
+    }
+  } else {
+    void loadTeamMembership()
+  }
+  void refreshQuotes()
   await Promise.all([loadApiKeys(), loadGroups(), loadUserGroupRates()])
-  handleOnboardingQuery()
-  void handleCreateQuery()
-  // 已在密钥页时从头像菜单再点「密钥页导览」，只有地址参数变化。
-  watch(() => [route.query.onboarding, route.query.tour], handleOnboardingQuery)
-  watch(() => route.query.create, () => { void handleCreateQuery() })
+  const continueIntent = async (confirmed: boolean) => {
+    readyForIntent = true
+    const handled = await handleCreateQuery() || handleOnboardingQuery()
+    if (!handled && confirmed && listLoaded.value && apiKeys.value.length === 0) showCreateModal.value = true
+  }
+  // 管理员代看用户时不测：测的是管理员自己的网络。
+  if (!adminSupportContext.value && endpoints.value.length > 1 && localStorage.getItem(routeSeenKey()) !== '1') {
+    afterRouteCheck = (confirmed) => { void continueIntent(confirmed) }
+    routeCheckOpen.value = true
+  } else {
+    await continueIntent(false)
+  }
 })
 
 useLocaleRefresh(() => Promise.all([loadApiKeys(), loadGroups(), refreshQuotes()]))
 </script>
 
 <style scoped>
-.keys-overview { display: flex; flex-direction: column; gap: 14px; }
-.keys-overview-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
-.keys-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.keys-filters { display: flex; flex-direction: column; gap: 12px; }
-.keys-tabs-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.keys-tab { display: inline-flex; height: 32px; align-items: center; gap: 6px; padding-inline: 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
-.keys-tab-count { min-width: 18px; padding: 0 5px; border-radius: 9999px; background: var(--surface-soft); font-size: 11px; line-height: 18px; text-align: center; color: var(--surface-muted); }
-.keys-name { display: flex; align-items: center; gap: 8px; }
-.keys-tail { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--surface-muted); }
-.keys-status-dot { height: 8px; width: 8px; flex: none; border-radius: 9999px; background: theme('colors.gray.400'); }
-.keys-status-dot[data-status='active'] { background: theme('colors.emerald.500'); box-shadow: 0 0 0 3px rgb(16 185 129 / 16%); }
-.keys-status-dot[data-status='quota_exhausted'] { background: theme('colors.amber.500'); }
-.keys-status-dot[data-status='expired'] { background: theme('colors.red.500'); }
-.keys-today { display: flex; align-items: center; gap: 10px; }
-.keys-row-chevron { margin-left: auto; color: var(--surface-muted); opacity: .45; transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-:deep(.table-data-row:hover) .keys-row-chevron { opacity: 1; transform: translateX(2px); }
+.keys-page { container: keys / inline-size; display: flex; width: 100%; max-width: 68rem; flex-direction: column; gap: 14px; margin-inline: auto; }
+.keys-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px; }
+.keys-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px; font-size: 13px; color: var(--surface-muted); }
+.keys-loading { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+
+.keys-start { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 60px; text-align: center; }
+.keys-start h2 { font-size: 24px; font-weight: 750; letter-spacing: -.015em; color: var(--surface-text); }
+.keys-start p { margin-top: 8px; max-width: 32rem; font-size: 14px; line-height: 1.75; color: var(--surface-muted); }
+.keys-start ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; margin-top: 26px; font-size: 13px; color: var(--surface-muted); }
+.keys-start li { display: inline-flex; align-items: center; gap: 8px; }
+.keys-start li > :first-child { display: grid; height: 22px; width: 22px; flex: none; place-items: center; border-radius: 9999px; padding: 4px; font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--surface-edge); }
+.keys-start li[data-state='done'] > :first-child { --console-mark: #10b981; color: #ffffff; background: var(--console-mark); box-shadow: none; }
+.keys-start li[data-state='current'] { font-weight: 650; color: var(--surface-text); }
+.keys-start li[data-state='current'] > :first-child { --console-mark: rgb(var(--console-accent-600)); color: #ffffff; background: var(--console-mark); box-shadow: none; }
+.keys-start-action { margin-top: 28px; min-width: 12rem; }
+
+.keys-card {
+  --key-columns: minmax(0, 1fr) 10rem 8rem 6rem 12.5rem;
+  --key-column-gap: 14px;
+  --key-inset: 20px;
+  overflow: hidden;
+}
+.keys-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "title actions" "filters filters";
+  gap: 14px;
+  align-items: center;
+  padding: 16px 20px;
+}
+.keys-head h2 { grid-area: title; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 700; color: var(--surface-text); }
+.keys-head h2 span { font-size: 13px; font-weight: 500; color: var(--surface-muted); white-space: nowrap; }
+.keys-filters { grid-area: filters; }
+.keys-actions { grid-area: actions; display: flex; align-items: center; justify-self: end; gap: 8px; }
+.keys-actions :deep(.table-action) { height: var(--control-height); padding-inline: 12px; }
+.keys-sort {
+  display: grid;
+  grid-template-columns: var(--key-columns);
+  align-items: center;
+  gap: var(--key-column-gap);
+  padding-inline: var(--key-inset);
+  border-block: 1px solid var(--surface-edge);
+  background-color: color-mix(in srgb, var(--surface-soft) 55%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--surface-muted);
+}
+.keys-sort button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 38px; white-space: nowrap; }
+.keys-sort button[data-sort='today'], .keys-action-label { justify-self: end; }
+.keys-sort button:hover { color: var(--surface-text); }
+.keys-sort button[data-order] { color: var(--console-accent-readable); }
+.keys-sort button:focus-visible { outline: 2px solid rgb(var(--console-accent-500)); outline-offset: -2px; border-radius: var(--surface-radius-xs); }
+.keys-arrows { display: grid; gap: 2px; }
+.keys-arrows::before, .keys-arrows::after { content: ''; border-inline: 4px solid transparent; opacity: .28; }
+.keys-arrows::before { border-bottom: 4px solid; }
+.keys-arrows::after { border-top: 4px solid; }
+[data-order='asc'] .keys-arrows::before, [data-order='desc'] .keys-arrows::after { opacity: 1; }
+.keys-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-bottom: 1px solid var(--surface-edge); padding: 10px 20px; font-size: 13px; color: var(--surface-text); background: var(--surface-selected); }
+.keys-bulk > span { margin-right: auto; }
+.keys-none { display: grid; justify-items: center; gap: 12px; padding: 44px 20px; text-align: center; font-size: 13px; color: var(--surface-muted); }
+.keys-pager { border-top: 1px solid var(--surface-edge); }
+
+.key-providers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.key-provider { display: flex; min-width: 0; cursor: pointer; align-items: center; gap: 10px; border-radius: var(--surface-radius-card); padding: 11px 12px; background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--surface-edge); transition: box-shadow var(--motion-hover) var(--motion-ease); }
+.key-provider:hover { box-shadow: inset 0 0 0 1px var(--field-hover-edge); }
+.key-provider[data-on] { box-shadow: inset 0 0 0 2px rgb(var(--console-accent-500)); }
+.key-provider:focus-within { outline: 2px solid rgb(var(--console-accent-500) / 45%); outline-offset: 2px; }
+.key-provider-icons { display: flex; flex: none; }
+.key-provider-icons > span { display: grid; height: 32px; width: 32px; place-items: center; border-radius: var(--surface-radius-control); }
+.key-provider-icons > span + span { margin-left: -12px; box-shadow: 0 0 0 2px var(--surface-solid); }
+.key-provider b, .key-provider small { display: block; }
+.key-provider b { font-size: 14px; font-weight: 650; color: var(--surface-text); }
+.key-provider small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--surface-muted); }
+
+.key-more { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--surface-edge); padding-top: 14px; text-align: left; color: var(--surface-muted); }
+.key-more b, .key-more small { display: block; }
+.key-more b { font-size: 14px; font-weight: 600; color: var(--surface-text); }
+.key-more small { margin-top: 2px; font-size: 12px; }
+.key-advanced[data-open='false'] { margin-top: 0 !important; }
+@media (min-width: 1024px) {
+  @container keys (min-width: 48rem) {
+    .keys-head {
+      grid-template-areas: "title filters actions";
+      grid-template-columns: minmax(7.25rem, max-content) 1fr auto;
+    }
+  }
+  @container keys (min-width: 48rem) and (max-width: 58rem) {
+    .keys-head.has-platform { grid-template-areas: "title actions" "filters filters"; grid-template-columns: 1fr auto; }
+  }
+}
+@container keys (max-width: 55rem) {
+  .keys-card {
+    --key-columns: minmax(0, 1fr) 8.5rem 6.5rem 5rem 11.75rem;
+    --key-column-gap: 10px;
+    --key-inset: 16px;
+  }
+}
+@container keys (max-width: 47rem) {
+  .keys-sort { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+  .keys-sort button { gap: 4px; min-height: 40px; }
+  .keys-action-label { display: none; }
+}
+@container keys (max-width: 40rem) {
+  .keys-top, .keys-head, .keys-bulk { padding: 14px 16px; gap: 12px 8px; }
+  .keys-scope { width: 100%; }
+  .keys-scope :deep(button) { flex: 1; justify-content: center; padding-inline: 6px; }
+  .keys-head h2 { flex-wrap: wrap; white-space: nowrap; gap: 2px 6px; }
+  .keys-actions .btn, .keys-actions :deep(.table-action) { padding-inline: 9px; }
+}
+@container keys (max-width: 21rem) {
+  .keys-sort { gap: 0 4px; }
+  .keys-sort button { gap: 3px; }
+  .keys-head h2 { font-size: 14px; }
+  .keys-actions { gap: 6px; }
+  .keys-actions :deep(.table-action) { width: var(--control-height); justify-content: center; }
+  .keys-actions :deep(.table-action span) { position: absolute; clip-path: inset(50%); }
+  .keys-actions .btn, .keys-actions :deep(.table-action) { padding-inline: 7px; }
+}
 @media (max-width: 640px) {
-  .keys-actions { justify-content: flex-start; }
-  .keys-actions :deep(.btn) { flex: 1 1 auto; }
+  .key-providers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

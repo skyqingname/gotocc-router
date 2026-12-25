@@ -60,6 +60,9 @@ func registerUserTaskCenterRoutes(authenticated *gin.RouterGroup, h *handler.Han
 func registerUserCheckinRoutes(authenticated *gin.RouterGroup, h *handler.Handlers, panelRateLimiter *middleware.PanelRateLimiter) {
 	authenticated.GET("/checkin", h.Checkin.Overview)
 	authenticated.POST("/checkin", h.Checkin.CheckIn)
+	authenticated.GET("/welfare", h.Checkin.Welfare)
+	authenticated.GET("/welfare/history", h.Checkin.WelfareHistory)
+	authenticated.POST("/welfare/:id/claim", h.Checkin.ClaimWelfare)
 	authenticated.GET("/easter-egg", h.Checkin.EasterEggStatus)
 	authenticated.POST("/easter-egg", h.Checkin.ClaimEasterEgg)
 	status := authenticated.Group("/service-status")

@@ -63,6 +63,7 @@ type Handlers struct {
 	APIKey           *APIKeyHandler
 	Usage            *UsageHandler
 	Redeem           *RedeemHandler
+	CardShop         *CardShopHandler
 	CanvasCard       *CanvasCardHandler
 	Subscription     *SubscriptionHandler
 	Announcement     *AnnouncementHandler

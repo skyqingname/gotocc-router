@@ -82,6 +82,7 @@ export interface CreateUsageCleanupTaskRequest {
 
 export interface AdminUsageQueryParams extends UsageQueryParams {
   user_id?: number
+  team_id?: number
   exact_total?: boolean
   billing_mode?: string
   upstream_model_mismatch?: boolean
@@ -181,6 +182,7 @@ export async function listClientDisconnectEvents(
  */
 export async function getStats(params: {
   user_id?: number
+  team_id?: number
   api_key_id?: number
   account_id?: number
   group_id?: number

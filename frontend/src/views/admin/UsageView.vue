@@ -88,7 +88,7 @@
 
         <UsageFilters v-if="activeTab !== 'disconnects' && activeTab !== 'live'" v-model="filters" ref="usageFiltersRef" flat :mode="usageFilterMode" class="border-b border-gray-100 dark:border-dark-700/50" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" :error-view="errView" @update:error-view="onErrorViewChange" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
-            <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
+            <div v-if="activeTab !== 'ranking' && activeTab !== 'team'" class="relative" ref="columnDropdownRef">
               <button
                 data-testid="usage-column-settings"
                 @click="showColumnDropdown = !showColumnDropdown"
@@ -133,7 +133,15 @@
           </template>
         </UsageFilters>
 
+        <!-- 懒挂载：首次切到该 tab 才取数，之后随筛选自动刷新 -->
+        <TeamUsageBoard v-if="teamMounted" v-show="activeTab === 'team'" ref="teamBoardRef" :team-id="filters.team_id ?? undefined" :range="teamRange" :filters="teamFilters" @select-team="selectTeam" @select-member="selectTeamMember" />
+
         <div v-show="activeTab === 'usage'" class="overflow-hidden rounded-b-2xl">
+          <div v-if="filters.team_id" class="team-notice" data-testid="usage-team-notice">
+            <Icon name="users" size="sm" />
+            <span>{{ t('teamUsage.viewing', { name: usageFiltersRef?.teamName(filters.team_id) }) }}</span>
+            <button type="button" class="btn btn-secondary btn-sm" @click="switchTab('team')">{{ t('teamUsage.openBoard') }}<Icon name="arrowRight" size="sm" /></button>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-3 p-4">
             <RefreshControl :state="historyRefresh" switch-visible manual />
             <button v-if="newRecordsAvailable" type="button" class="btn btn-secondary" @click="showLatestRecords">{{ t('inspection.newRecords') }}</button>
@@ -233,6 +241,7 @@ import { useAnchoredDropdown } from '@/composables/useAnchoredDropdown'
 import { useUsageSnapshot } from '@/composables/useUsageSnapshot'
 import LiveRequestsPanel from '@/components/usage/LiveRequestsPanel.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
+import TeamUsageBoard from '@/components/admin/usage/team/TeamUsageBoard.vue'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog.vue'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
 import OpsErrorLogTable from '@/views/admin/ops/components/OpsErrorLogTable.vue'
@@ -281,12 +290,17 @@ const balanceHistoryUser = ref<AdminUser | null>(null)
 const breakdownFilters = computed(() => {
   const f: Record<string, any> = {}
   if (filters.value.user_id) f.user_id = filters.value.user_id
+  if (filters.value.team_id) f.team_id = filters.value.team_id
   if (filters.value.api_key_id) f.api_key_id = filters.value.api_key_id
   if (filters.value.account_id) f.account_id = filters.value.account_id
   if (filters.value.group_id) f.group_id = filters.value.group_id
   if (filters.value.request_type != null) f.request_type = filters.value.request_type
   if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
+  if (filters.value.billing_mode) f.billing_mode = filters.value.billing_mode
+  if (filters.value.completion_status) f.completion_status = filters.value.completion_status
+  if (filters.value.usage_source) f.usage_source = filters.value.usage_source
+  if (filters.value.upstream_model_mismatch != null) f.upstream_model_mismatch = filters.value.upstream_model_mismatch
   return f
 })
 
@@ -495,16 +509,9 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
     const baseParams = {
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
-      user_id: filters.value.user_id,
+      ...breakdownFilters.value,
       model: filters.value.model,
-      api_key_id: filters.value.api_key_id,
-      account_id: filters.value.account_id,
-      group_id: filters.value.group_id,
-      request_type: requestType,
       stream: legacyStream === null ? undefined : legacyStream,
-      native_compaction_v2: filters.value.native_compaction_v2,
-      billing_type: filters.value.billing_type,
-	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
     }
 
     const response = await adminAPI.dashboard.getModelStats({ ...baseParams, model_source: source })
@@ -546,16 +553,9 @@ const loadChartData = async () => {
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
       granularity: granularity.value,
-      user_id: filters.value.user_id,
+      ...breakdownFilters.value,
       model: filters.value.model,
-      api_key_id: filters.value.api_key_id,
-      account_id: filters.value.account_id,
-      group_id: filters.value.group_id,
-      request_type: requestType,
       stream: legacyStream === null ? undefined : legacyStream,
-      native_compaction_v2: filters.value.native_compaction_v2,
-      billing_type: filters.value.billing_type,
-	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
       include_stats: false,
       include_trend: true,
       include_model_stats: false,
@@ -567,6 +567,22 @@ const loadChartData = async () => {
     groupStats.value = snapshot.groups || []
   } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
+// 切换团队时不能在新标签下保留上个团队的数字，即便接下来的请求失败。
+watch(() => filters.value.team_id, () => {
+  usageLogs.value = []
+  pagination.total = 0
+  usageStats.value = null
+  trendData.value = []
+  groupStats.value = []
+  requestedModelStats.value = []
+  upstreamModelStats.value = []
+  mappingModelStats.value = []
+  inboundEndpointStats.value = []
+  upstreamEndpointStats.value = []
+  endpointPathStats.value = []
+  errRows.value = []
+  errTotal.value = 0
+})
 const applyFilters = () => {
   pagination.page = 1
   invalidateModelStatsCache()
@@ -578,6 +594,8 @@ const applyFilters = () => {
   if (activeTab.value === 'errors') {
     loadAdminErrors()
   } else {
+    ++errorRequest
+    errLoading.value = false
     errRows.value = []
   }
 }
@@ -586,6 +604,7 @@ const refreshData = async () => {
   invalidateModelStatsCache()
   await Promise.all([loadLogs(), loadStats(true), loadModelStats(modelDistributionSource.value, true), loadChartData(), ...(activeTab.value === 'errors' ? [loadAdminErrors()] : [])])
   if (rankingMounted.value) await rankingRef.value?.reload()
+  if (teamMounted.value) await teamBoardRef.value?.reload()
 }
 const resetFilters = () => {
   const range = getLast24HoursRangeDates()
@@ -843,18 +862,36 @@ const loadSavedColumns = () => {
 }
 
 // Detail tabs
-type DetailTab = 'usage' | 'errors' | 'ranking' | 'disconnects' | 'live'
+type DetailTab = 'usage' | 'team' | 'errors' | 'ranking' | 'disconnects' | 'live'
 const activeTab = ref<DetailTab>('usage')
-const usageFilterMode = computed<'usage' | 'errors' | 'ranking'>(() => (activeTab.value === 'disconnects' || activeTab.value === 'live') ? 'usage' : activeTab.value)
+const usageFilterMode = computed<'usage' | 'errors' | 'ranking'>(() => activeTab.value === 'errors' || activeTab.value === 'ranking' ? activeTab.value : 'usage')
 const detailTabs = computed(() => [
   { key: 'live' as const, label: t('inspection.live'), icon: 'bolt' as const },
   { key: 'usage' as const, label: t('usage.tabs.usage'), icon: 'document' as const },
+  { key: 'team' as const, label: t('teamUsage.tab'), icon: 'users' as const },
   { key: 'errors' as const, label: t('usage.tabs.errors'), icon: 'exclamationTriangle' as const },
   { key: 'ranking' as const, label: t('usage.tabs.ranking'), icon: 'chart' as const },
   { key: 'disconnects' as const, label: t('usage.tabs.disconnects'), icon: 'shield' as const },
 ])
 const usageFiltersRef = ref<InstanceType<typeof UsageFilters> | null>(null)
 const rankingMounted = ref(false)
+const teamMounted = ref(false)
+const teamBoardRef = ref<InstanceType<typeof TeamUsageBoard> | null>(null)
+const teamRange = computed(() => ({ start_date: startDate.value, end_date: endDate.value, granularity: granularity.value }))
+// 看板跟随使用记录的全部筛选；团队在路径里，时间单独传。
+const teamFilters = computed(() => {
+  const { team_id: _team, start_date: _start, end_date: _end, error_phase: _phase, error_category: _category, status_code: _status, ...rest } = filters.value
+  return rest
+})
+const selectTeam = (teamId: number | undefined) => {
+  filters.value = { ...filters.value, team_id: teamId }
+  applyFilters()
+}
+const selectTeamMember = (userId: number, email: string) => {
+  filters.value = { ...filters.value, user_id: userId }
+  usageFiltersRef.value?.setUserKeyword?.(email)
+  applyFilters()
+}
 const disconnectEventsMounted = ref(false)
 const rankingRef = ref<InstanceType<typeof UserTokenRanking> | null>(null)
 
@@ -862,6 +899,7 @@ const switchTab = (tab: DetailTab) => {
   activeTab.value = tab
   if (tab === 'errors' && errRows.value.length === 0) loadAdminErrors()
   if (tab === 'ranking') rankingMounted.value = true
+  if (tab === 'team') teamMounted.value = true
   if (tab === 'disconnects') disconnectEventsMounted.value = true
 }
 
@@ -881,7 +919,9 @@ const selectedErrorId = ref<number | null>(null)
 const toRFC3339 = (d: string | undefined, endOfDay = false): string | undefined =>
   d ? new Date(d + (endOfDay ? 'T23:59:59.999' : 'T00:00:00')).toISOString() : undefined
 
+let errorRequest = 0
 const loadAdminErrors = async () => {
+  const current = ++errorRequest
   errLoading.value = true
   try {
     const resp = await listErrorLogs({
@@ -892,6 +932,7 @@ const loadAdminErrors = async () => {
       start_time: errorDatePreset.value === 'last24Hours' ? undefined : toRFC3339(filters.value.start_date),
       end_time: errorDatePreset.value === 'last24Hours' ? undefined : toRFC3339(filters.value.end_date, true),
       user_id: filters.value.user_id ?? undefined,
+      team_id: filters.value.team_id ?? undefined,
       api_key_id: filters.value.api_key_id ?? undefined,
       account_id: filters.value.account_id ?? undefined,
       group_id: filters.value.group_id ?? undefined,
@@ -902,13 +943,15 @@ const loadAdminErrors = async () => {
       sort_by: errSortBy.value,
       sort_order: errSortOrder.value,
     })
+    if (current !== errorRequest) return
     errRows.value = resp.items
     errTotal.value = resp.total
   } catch (error) {
+    if (current !== errorRequest) return
     console.error('Failed to load admin errors:', error)
     appStore.showError(t('usage.errors.failedToLoad'))
   } finally {
-    errLoading.value = false
+    if (current === errorRequest) errLoading.value = false
   }
 }
 
@@ -997,6 +1040,8 @@ function showLatestRecords() {
 <style scoped>
 /* Keep the pre-workspace appearance local to this page; shared charts and
    tables retain the current appearance everywhere else. */
+#admin-usage .team-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-bottom: 1px solid var(--surface-edge); padding: 10px 16px; font-size: 13px; color: var(--surface-text); background: var(--surface-selected); }
+#admin-usage .team-notice > .btn { margin-left: auto; }
 #admin-usage {
   --surface-fill: theme('colors.white');
   --surface-field: theme('colors.white');

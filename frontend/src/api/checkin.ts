@@ -20,6 +20,7 @@ export interface CheckinMilestone {
 export interface CheckinOverview {
   timezone: string
   today: string
+  next_day_in_ms: number
   current_month: string
   month: string
   /** 本自然月是否有过充值；false 时 lock_reason 为 recharge_required。 */

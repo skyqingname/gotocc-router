@@ -50,6 +50,7 @@ type ServiceStatusGroupStats struct {
 	InputTokens      int64
 	CacheReadTokens  int64
 	CacheWriteTokens int64
+	Users            int
 }
 
 type ServiceStatusRepository interface {
@@ -78,6 +79,8 @@ type ServiceStatusGroup struct {
 	TTFTP50Ms        *float64              `json:"ttft_p50_ms"`
 	CacheHitRate     *float64              `json:"cache_hit_rate"`
 	Buckets          []ServiceStatusBucket `json:"buckets"`
+	// PopularRank 是近 24 小时使用人数在该用户可见分组里的名次，1 最多；没人用为 0。只给名次，不给人数。
+	PopularRank int `json:"popular_rank"`
 }
 
 type ServiceStatusSnapshot struct {
@@ -241,7 +244,24 @@ func (s *ServiceStatusService) Snapshot(ctx context.Context, userID int64, accep
 		item.Status = serviceStatusOf(item.Recent)
 		out.Groups = append(out.Groups, item)
 	}
+	rankPopularGroups(out.Groups, window.stats)
 	return out, nil
+}
+
+// rankPopularGroups 按使用人数排名次，人数相同时沿用管理员排好的顺序。
+func rankPopularGroups(groups []ServiceStatusGroup, stats map[int64]*ServiceStatusGroupStats) {
+	used := make([]int, 0, len(groups))
+	for i := range groups {
+		if item := stats[groups[i].ID]; item != nil && item.Users > 0 {
+			used = append(used, i)
+		}
+	}
+	sort.SliceStable(used, func(a, b int) bool {
+		return stats[groups[used[a]].ID].Users > stats[groups[used[b]].ID].Users
+	})
+	for rank, i := range used {
+		groups[i].PopularRank = rank + 1
+	}
 }
 
 // Models 列出该用户能用的某个分组可调用的模型，取自可用渠道同一份目录。

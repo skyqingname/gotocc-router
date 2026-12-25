@@ -11,9 +11,6 @@
           <button type="button" class="detail-icon-btn" :aria-label="revealed ? t('keyConsole.detail.hide') : t('keyConsole.detail.reveal')" :aria-pressed="revealed" data-test="key-detail-reveal" @click="revealed = !revealed">
             <Icon :name="revealed ? 'eyeOff' : 'eye'" size="sm" />
           </button>
-          <button type="button" class="detail-icon-btn" :aria-label="t('keyConsole.detail.copyKey')" @click="emit('copy')">
-            <Icon name="copy" size="sm" />
-          </button>
         </div>
         <div class="detail-quick">
           <button v-if="showCcs && canConfigure" type="button" class="btn btn-primary" data-test="key-detail-ccs" @click="emit('ccswitch')">
@@ -28,7 +25,7 @@
         <CcSwitchDownloadGuide v-if="showCcs && canConfigure" :key="apiKey.id" entry />
         <div class="detail-links">
           <button v-if="canConfigure" type="button" class="detail-link" data-test="key-detail-use" @click="emit('use')">
-            <Icon name="terminal" size="xs" />{{ t('keys.useKey') }}
+            <Icon name="terminal" size="xs" />{{ t('keyList.manual') }}
           </button>
           <button type="button" class="detail-link" @click="emit('test')">
             <Icon name="beaker" size="xs" />{{ t('keys.testKey') }}
@@ -45,10 +42,10 @@
           <dt>{{ t('keyConsole.stats.last30') }}</dt>
           <dd><span v-if="usageLoading" class="gc-skeleton inline-block h-5 w-16"></span><span v-else>{{ withCreditUnit((usage?.total_actual_cost ?? 0).toFixed(4)) }}</span></dd>
         </div>
-        <div>
+        <div v-if="apiKey.quota > 0">
           <dt>{{ t('keyConsole.detail.remaining') }}</dt>
-          <dd :class="apiKey.quota > 0 && apiKey.quota_used >= apiKey.quota ? 'text-red-500' : ''">
-            {{ apiKey.quota > 0 ? withCreditUnit(Math.max(apiKey.quota - apiKey.quota_used, 0).toFixed(2)) : t('keyConsole.detail.unlimited') }}
+          <dd :class="apiKey.quota_used >= apiKey.quota ? 'text-red-500' : ''">
+            {{ withCreditUnit(Math.max(apiKey.quota - apiKey.quota_used, 0).toFixed(2)) }}
           </dd>
         </div>
       </dl>
@@ -102,11 +99,10 @@
             </div>
           </div>
         </div>
-        <div>
+        <div v-if="apiKey.ip_whitelist?.length || apiKey.ip_blacklist?.length">
           <dt>{{ t('keyConsole.detail.ip') }}</dt>
           <dd>
-            <span v-if="!apiKey.ip_whitelist?.length && !apiKey.ip_blacklist?.length">{{ t('keyConsole.detail.unrestricted') }}</span>
-            <span v-else class="flex flex-col gap-0.5">
+            <span class="flex flex-col gap-0.5">
               <span v-if="apiKey.ip_whitelist?.length" :title="apiKey.ip_whitelist.join('\n')">{{ t('keyConsole.detail.whitelist', { count: apiKey.ip_whitelist.length }) }}</span>
               <span v-if="apiKey.ip_blacklist?.length" :title="apiKey.ip_blacklist.join('\n')">{{ t('keyConsole.detail.blacklist', { count: apiKey.ip_blacklist.length }) }}</span>
             </span>
@@ -130,10 +126,10 @@
           <dt>{{ t('keys.created') }}</dt>
           <dd class="gc-num">{{ formatDateTime(apiKey.created_at) }}</dd>
         </div>
-        <div>
+        <div v-if="apiKey.expires_at">
           <dt>{{ t('keys.expiresAt') }}</dt>
-          <dd class="gc-num" :class="apiKey.expires_at && new Date(apiKey.expires_at) < new Date() ? 'text-red-500' : ''">
-            {{ apiKey.expires_at ? formatDateTime(apiKey.expires_at) : t('keys.noExpiration') }}
+          <dd class="gc-num" :class="new Date(apiKey.expires_at) < new Date() ? 'text-red-500' : ''">
+            {{ formatDateTime(apiKey.expires_at) }}
           </dd>
         </div>
       </dl>

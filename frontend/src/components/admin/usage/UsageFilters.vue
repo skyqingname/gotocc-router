@@ -48,6 +48,12 @@
           </Teleport>
         </div>
 
+        <!-- Team Filter：清理接口不支持按团队，清理弹窗里不显示 -->
+        <div v-if="mode !== 'cleanup'" class="filter-field" data-testid="usage-team-filter">
+          <label class="input-label">{{ t('teamUsage.filter') }}</label>
+          <Select v-model="filters.team_id" :options="teamOptions" searchable @change="emitChange" />
+        </div>
+
         <!-- API Key Search -->
         <div ref="apiKeySearchRef" class="usage-filter-dropdown filter-field relative">
           <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
@@ -173,7 +179,7 @@
         </button>
         <slot name="after-reset" />
         <template v-if="mode === 'usage'">
-          <button type="button" @click="$emit('cleanup')" class="btn btn-danger">
+          <button type="button" @click="$emit('cleanup')" class="btn btn-danger" :disabled="!!filters.team_id" :data-tip="filters.team_id ? t('teamUsage.cleanupBlocked') : undefined">
             {{ t('admin.usage.cleanup.button') }}
           </button>
           <button type="button" @click="$emit('export')" :disabled="exporting" class="btn btn-primary">
@@ -270,6 +276,7 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import type { SimpleApiKey, SimpleUser } from '@/api/admin/usage'
+import { listTeamOptions, type TeamOption } from '@/api/admin/teamUsage'
 import { useAnchoredDropdown } from '@/composables/useAnchoredDropdown'
 
 type ModelValue = Record<string, any>
@@ -368,6 +375,11 @@ const modelOptions = computed<SelectOption[]>(() => [
   ...(props.modelOptions ?? []).map((m) => ({ value: m, label: m })),
 ])
 const groupOptions = ref<SelectOption[]>([{ value: null, label: t('admin.usage.allGroups') }])
+const teams = ref<TeamOption[]>([])
+const teamOptions = computed<SelectOption[]>(() => [
+  { value: null, label: t('teamUsage.allTeams') },
+  ...teams.value.map(team => ({ value: team.id, label: team.dissolved ? t('teamUsage.dissolvedOption', { name: team.name }) : team.name })),
+])
 
 const requestTypeOptions = ref<SelectOption[]>([
   { value: null, label: t('admin.usage.allTypes') },
@@ -663,6 +675,12 @@ onMounted(async () => {
   } catch {
     // Ignore filter option loading errors (page still usable)
   }
+  if (props.mode === 'cleanup') return
+  try {
+    teams.value = await listTeamOptions()
+  } catch {
+    // Same as groups: the page stays usable without the option list.
+  }
 })
 
 onUnmounted(() => {
@@ -680,7 +698,9 @@ const setUserKeyword = (email: string) => {
 
 const getUserSearchRevision = () => userSearchSequence
 
-defineExpose({ getUserSearchRevision, setUserKeyword })
+const teamName = (id: number) => teams.value.find(team => team.id === id)?.name ?? `#${id}`
+
+defineExpose({ getUserSearchRevision, setUserKeyword, teamName })
 </script>
 
 <style scoped>

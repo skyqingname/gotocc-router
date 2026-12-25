@@ -494,7 +494,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 
 	// 验证兑换码类型的前置条件。邀请码属于注册流程，不能通过普通兑换接口使用。
 	switch redeemCode.Type {
-	case RedeemTypeBalance, RedeemTypeConcurrency:
+	case RedeemTypeBalance, RedeemTypeWelfareBalance, RedeemTypeConcurrency:
 	case RedeemTypeSubscription:
 		if redeemCode.GroupID == nil {
 			return nil, infraerrors.BadRequest("REDEEM_CODE_INVALID", "invalid subscription redeem code: missing group_id")
@@ -580,6 +580,11 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	// 执行兑换逻辑（兑换码已被锁定，此时可安全操作）
 	var cashbackAmount float64
 	switch redeemCode.Type {
+	case RedeemTypeWelfareBalance:
+		// 只加个人余额，不走会累计充值的 UpdateBalance，也不产生订单、返佣和返现。
+		if err := tx.User.UpdateOneID(userID).AddBalance(redeemCode.Value).Exec(txCtx); err != nil {
+			return nil, fmt.Errorf("credit welfare balance: %w", err)
+		}
 	case RedeemTypeBalance:
 		amount := redeemCode.Value
 		if amount < 0 {
@@ -598,9 +603,11 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 					return nil, fmt.Errorf("accrue redeem affiliate rebate: %w", err)
 				}
 			}
-			cashbackAmount, err = creditBalanceCashback(txCtx, tx.Client(), userID, redeemCode)
-			if err != nil {
-				return nil, err
+			if ctx.Value(ctxKeySkipRedeemBalanceCashback{}) == nil {
+				cashbackAmount, err = creditBalanceCashback(txCtx, tx.Client(), userID, redeemCode)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 
@@ -698,7 +705,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 // invalidateRedeemCaches 失效兑换相关的缓存
 func (s *RedeemService) invalidateRedeemCaches(ctx context.Context, userID int64, redeemCode *RedeemCode) {
 	switch redeemCode.Type {
-	case RedeemTypeBalance:
+	case RedeemTypeBalance, RedeemTypeWelfareBalance:
 		if s.authCacheInvalidator != nil {
 			s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 		}

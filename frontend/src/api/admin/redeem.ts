@@ -25,7 +25,7 @@ export async function list(
   page: number = 1,
   pageSize: number = 20,
   filters?: {
-    type?: RedeemCodeType
+    type?: RedeemCode['type']
     status?: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
     search?: string
     sort_by?: string
@@ -192,7 +192,7 @@ export async function getStats(): Promise<{
  * @returns CSV data as blob
  */
 export async function exportCodes(filters?: {
-  type?: RedeemCodeType
+  type?: RedeemCode['type']
   status?: 'used' | 'expired' | 'unused' | 'disabled'
   search?: string
   sort_by?: string

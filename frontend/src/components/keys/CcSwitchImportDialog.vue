@@ -8,7 +8,7 @@
         <legend class="input-label">{{ t('keyConsole.ccs.app') }}</legend>
         <div class="ccs-apps" role="radiogroup" :aria-label="t('keyConsole.ccs.app')">
           <button
-            v-for="app in apps"
+            v-for="app in shownApps"
             :key="app.id"
             type="button"
             role="radio"
@@ -23,32 +23,13 @@
             </span>
             <span class="ccs-app-label">{{ app.label }}</span>
           </button>
+          <button v-if="!appsOpen" type="button" class="ccs-app ccs-app-more" data-test="ccs-more-apps" @click="appsOpen = true">{{ t('keyDone.otherApps') }}<Icon name="chevronDown" size="xs" /></button>
         </div>
         <p v-if="protocolIssue" :key="appId" class="ccs-issue gc-reveal" data-test="ccs-protocol-issue">
           <Icon name="exclamationTriangle" size="sm" class="mt-0.5 flex-none" />
           <span>{{ t(`keyConsole.ccs.issues.${protocolIssue}`, { app: app.label, group: apiKey.group?.name ?? '' }) }}</span>
         </p>
       </fieldset>
-
-      <fieldset v-if="appId === 'codex' && platform === 'openai'">
-        <legend class="input-label">{{ t('keys.ccsClientSelect.transportTitle') }}</legend>
-        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <label class="flex cursor-pointer items-center gap-2">
-            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="false" />
-            {{ t('keys.ccsClientSelect.codexHttp') }}
-          </label>
-          <label class="flex cursor-pointer items-center gap-2">
-            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="true" />
-            {{ t('keys.ccsClientSelect.codexWebSocket') }}
-          </label>
-        </div>
-        <p class="mt-1 text-xs surface-muted">{{ codexWebSocket ? t('keys.ccsClientSelect.codexWebSocketDesc') : t('keys.ccsClientSelect.codexHttpDesc') }}</p>
-      </fieldset>
-
-      <div>
-        <label class="input-label" for="ccs-name">{{ t('keyConsole.ccs.name') }}</label>
-        <input id="ccs-name" v-model="name" type="text" class="input" maxlength="64" @input="nameTouched = true" />
-      </div>
 
       <div class="space-y-3">
         <div class="ccs-models-status" :data-state="modelState" data-test="ccs-models-status">
@@ -75,22 +56,45 @@
           <label class="input-label" for="ccs-model">{{ t('keyConsole.ccs.mainModel') }} <span class="text-red-500">*</span></label>
           <input id="ccs-model" v-model="modelValues.model" type="text" class="input font-mono" :list="listId" :placeholder="t('keyConsole.ccs.modelPlaceholder')" autocomplete="off" data-test="ccs-model" @input="modelTouched = true" />
         </div>
+      </div>
+
+      <button type="button" class="ccs-more" :aria-expanded="moreOpen" data-test="ccs-more" @click="moreOpen = !moreOpen">{{ t('keyCreate.more') }}<Icon :name="moreOpen ? 'chevronUp' : 'chevronDown'" size="xs" /></button>
+      <div class="gc-collapse ccs-fold" :data-open="moreOpen" :inert="!moreOpen || undefined"><div class="space-y-5">
+      <fieldset v-if="appId === 'codex' && platform === 'openai'">
+        <legend class="input-label">{{ t('keys.ccsClientSelect.transportTitle') }}</legend>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="false" />
+            {{ t('keys.ccsClientSelect.codexHttp') }}
+          </label>
+          <label class="flex cursor-pointer items-center gap-2">
+            <input v-model="codexWebSocket" type="radio" name="ccs-transport" :value="true" />
+            {{ t('keys.ccsClientSelect.codexWebSocket') }}
+          </label>
+        </div>
+        <p class="mt-1 text-xs surface-muted">{{ codexWebSocket ? t('keys.ccsClientSelect.codexWebSocketDesc') : t('keys.ccsClientSelect.codexHttpDesc') }}</p>
+      </fieldset>
+
+      <div>
+        <label class="input-label" for="ccs-name">{{ t('keyConsole.ccs.name') }}</label>
+        <input id="ccs-name" v-model="name" type="text" class="input" maxlength="64" @input="nameTouched = true" />
+      </div>
         <div v-if="extraFields.length" class="ccs-extra">
           <div v-for="field in extraFields" :key="field">
             <label class="input-label" :for="`ccs-${field}`">{{ t(`keyConsole.ccs.fields.${field}`) }}</label>
             <input :id="`ccs-${field}`" v-model="modelValues[field]" type="text" class="input font-mono" :list="listId" :placeholder="t('keyConsole.ccs.optional')" autocomplete="off" />
           </div>
         </div>
-      </div>
-
       <div class="ccs-endpoint">
         <span class="surface-muted">{{ t('keyConsole.ccs.endpoint') }}</span>
         <code :key="endpoint" class="gc-reveal break-all font-mono" data-test="ccs-endpoint">{{ endpoint }}</code>
       </div>
+      </div></div>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div class="flex items-center justify-end gap-3">
+        <button type="button" class="mr-auto text-[13px] surface-muted underline underline-offset-[3px]" data-test="ccs-manual" @click="emit('manual')">{{ t('keyDone.manual') }}</button>
         <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
         <button type="button" class="btn btn-primary" :disabled="!ready" data-test="ccs-open" @click="openCcSwitch">
           <Icon name="externalLink" size="sm" />
@@ -131,7 +135,7 @@ const props = defineProps<{
   baseUrl: string
   homepage: string
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; manual: [] }>()
 
 const { t } = useI18n()
 const { models, state: modelState, load, reset } = useKeyModels()
@@ -139,6 +143,10 @@ const { models, state: modelState, load, reset } = useKeyModels()
 const apps = CC_SWITCH_APPS
 const listId = 'ccs-model-options'
 const appId = ref(apps[0].id)
+// 软件按密钥所属的平台默认选好，其余的和名称、备用模型都先收着。
+const appsOpen = ref(false)
+const moreOpen = ref(false)
+const shownApps = computed(() => appsOpen.value ? apps : [app.value])
 const defaultWebSocket = OPENAI_CODEX_DEFAULT_CLIENT_TAB === 'codex-ws'
 const codexWebSocket = ref(defaultWebSocket)
 const name = ref('')
@@ -187,6 +195,7 @@ watch(() => props.show, open => {
     return
   }
   appId.value = defaultCcSwitchAppId(platform.value)
+  appsOpen.value = moreOpen.value = false
   codexWebSocket.value = defaultWebSocket
   notDetected.value = false
   name.value = app.value.default_name
@@ -247,6 +256,10 @@ onBeforeUnmount(() => stopDetection())
   background: var(--surface-soft); text-align: left;
   transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
+.ccs-app-more { justify-content: center; gap: 5px; font-size: 13px; color: var(--surface-muted); }
+.ccs-more { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--surface-muted); }
+.ccs-more:hover { color: var(--surface-text); }
+.ccs-fold[data-open='false'] { margin-top: 0 !important; }
 .ccs-app:hover { border-color: theme('colors.primary.300'); }
 .ccs-app[aria-checked='true'] {
   border-color: theme('colors.primary.500');

@@ -130,6 +130,7 @@ type OpsRoutingDiagnostics struct {
 }
 
 type OpsErrorLogFilter struct {
+	TeamID    int64
 	StartTime *time.Time
 	EndTime   *time.Time
 

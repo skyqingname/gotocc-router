@@ -52,7 +52,7 @@ does not extend the order's remaining time.
 | **WeChat Pay (Direct)** | Native QR, H5, MP/JSAPI Pay | Direct integration with WeChat Pay APIv3 with environment-aware routing |
 | **Stripe** | Card, Alipay, WeChat Pay, Link, etc. | International payments, multi-currency support |
 
-> Alipay/WeChat Pay direct and EasyPay can both exist as backend provider instances, but the frontend always exposes only two visible buttons: `Alipay` and `WeChat Pay`. Admins choose exactly one source for each visible method: direct or EasyPay. Direct channels connect to payment APIs directly with lower fees; EasyPay aggregates through third-party platforms with easier setup.
+> Admins can configure direct providers and EasyPay together and select a source for each channel. Balance top-ups offer Alipay and Shop (fee applies). Subscription checkout retains its configured payment methods.
 
 > **EasyPay providers**: Configure any provider that implements the EasyPay
 > protocol and is suitable for your settlement region and currency. Evaluate the
@@ -456,11 +456,17 @@ from later rebates. Redemption orders prohibit platform refunds.
 
 ## External redeem purchase and redemption orders
 
-DB settings: `payment_redeem_purchase_enabled=false`, `payment_redeem_purchase_url=''`, and `payment_redeem_purchase_mode=new_tab` (`iframe` also supported). The entry has its own switch and does not depend on `payment_enabled`, which continues to control the recharge, subscription-purchase and order tabs. When enabled with a URL it is the first tab of `/wallet` (`tab=shop`, the default tab and the destination of every top-up shortcut): iframe mode embeds the page in the tab, new-tab mode shows a card that opens it. Public settings expose `payment_redeem_purchase_enabled`, `payment_redeem_purchase_url` and `payment_redeem_purchase_mode`; reseller customer sites report it disabled. The old `/purchase/redeem-shop` route redirects to the tab.
+The shop defaults to `payment_redeem_purchase_enabled=false`, `payment_redeem_purchase_url=''`, `payment_redeem_purchase_mode=new_tab` (also `iframe` and `native`) and `payment_redeem_purchase_proxy_id=0` (direct connection). Public settings expose the first three fields. Reseller customer sites report the shop disabled.
+
+The sidebar and dashboard share `/wallet?tab=recharge` whenever either balance payments or shop purchases are enabled. Alipay is selected when available. Selecting Shop adds `method=shop`. Both `/wallet?tab=shop` and `/purchase/redeem-shop` redirect to that selection. The shop can run independently of `payment_enabled`, which still controls online payments, subscription purchases and the online order history.
+
+In native mode, `GET /api/v1/shop/recharge` returns products, the user's five most recent orders and the same `recharge_bonus_tiers`, `recharge_bonus_mode` and `recharge_bonus_notice` as checkout. For a selected amount, the UI picks one available denomination requiring the fewest cards. `POST /api/v1/shop/orders` accepts `product_key` and `quantity`. The bonus is fixed at order creation on the combined face value before shop fees and awarded once after successful redemption of the entire order. Standalone code cashback does not stack. Cash discounts only apply to online payments. For a completed order, `GET /api/v1/shop/orders/:trade_no` returns `credited_amount` inclusive of `bonus_amount`. Only the owner can access the order. Unredeemed codes are only returned in the `manual` state.
+
+The system creates a `shop_recharge_bonus` history entry when it credits a bonus. If the buyer manually redeemed a card after placing the order and received cashback, that cashback reduces the remaining bonus to a minimum of zero. Only the redeemed principal contributes to `total_recharged` for shop orders. Existing online payments count the credited total, including the bonus.
 
 If payment configuration is unavailable, the combined admin settings response keeps the purchase entry disabled, its URL empty and its mode `new_tab`.
 
-Both config APIs validate an absolute HTTP(S) URL without credentials or control characters, require a URL when enabled, and reject unknown modes before saving. New tabs use `noopener noreferrer`; the shop tab embeds the exact URL without attaching credentials or user identifiers and offers a new-window control. CSP permits only the saved exact origin when the entry and iframe mode are enabled; both save paths refresh the cache. The third-party page has no payment callback or balance/order side effects.
+Both config APIs validate before saving. `new_tab` and `iframe` require an absolute HTTP(S) URL without credentials or control characters. `native` accepts only the configured catfk.com shop URL. A nonzero `payment_redeem_purchase_proxy_id` must identify an existing proxy and is used for every shop API request, including background fulfillment checks. The proxy setting is admin-only. New tabs use `noopener noreferrer`; iframe mode embeds the saved URL without attaching credentials or user identifiers and offers a new-window control. CSP permits only the saved exact origin when iframe mode is enabled. In `native` mode the backend lists recharge-category goods, places the order, checks payment and redeems delivered balance cards into the user's account. Reseller customer sites cannot use the native shop API.
 
 The iframe sandbox permits scripts, forms, its own origin and payment popups, including popups that escape the sandbox; it does not permit navigation of the enclosing page. Embedding remains subject to the third party's `X-Frame-Options` and `frame-ancestors` policies; use the new-tab control when embedding is unavailable.
 

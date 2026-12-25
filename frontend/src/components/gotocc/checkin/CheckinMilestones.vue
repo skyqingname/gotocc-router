@@ -76,7 +76,7 @@ function tipOf(item: CheckinMilestone): string {
 .mile-rail { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; overflow: hidden; border-radius: 9999px; background: var(--surface-soft); }
 .mile-rail > i {
   display: block; height: 100%; border-radius: inherit;
-  background: linear-gradient(90deg, theme('colors.primary.500'), theme('colors.accent.500'), theme('colors.amber.400'));
+  background: linear-gradient(90deg, var(--console-wf-main), theme('colors.amber.400'));
   transition: width 900ms var(--motion-ease-fluid);
 }
 .mile-node {

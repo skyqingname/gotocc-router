@@ -18,6 +18,7 @@ const (
 	SettingPaymentRedeemPurchaseEnabled = "payment_redeem_purchase_enabled"
 	SettingPaymentRedeemPurchaseURL     = "payment_redeem_purchase_url"
 	SettingPaymentRedeemPurchaseMode    = "payment_redeem_purchase_mode"
+	SettingPaymentRedeemPurchaseProxyID = "payment_redeem_purchase_proxy_id"
 	SettingPaymentEnabled               = "payment_enabled"
 	SettingMinRechargeAmount            = "MIN_RECHARGE_AMOUNT"
 	SettingMaxRechargeAmount            = "MAX_RECHARGE_AMOUNT"
@@ -55,6 +56,7 @@ type PaymentConfig struct {
 	RedeemPurchaseEnabled     bool     `json:"redeem_purchase_enabled"`
 	RedeemPurchaseURL         string   `json:"redeem_purchase_url"`
 	RedeemPurchaseMode        string   `json:"redeem_purchase_mode"`
+	RedeemPurchaseProxyID     int64    `json:"-"` // 仅管理员可见
 	Enabled                   bool     `json:"enabled"`
 	MinAmount                 float64  `json:"min_amount"`
 	MaxAmount                 float64  `json:"max_amount"`
@@ -98,6 +100,7 @@ type UpdatePaymentConfigRequest struct {
 	RedeemPurchaseEnabled     *bool    `json:"redeem_purchase_enabled"`
 	RedeemPurchaseURL         *string  `json:"redeem_purchase_url"`
 	RedeemPurchaseMode        *string  `json:"redeem_purchase_mode"`
+	RedeemPurchaseProxyID     *int64   `json:"redeem_purchase_proxy_id"`
 	Enabled                   *bool    `json:"enabled"`
 	MinAmount                 *float64 `json:"min_amount"`
 	MaxAmount                 *float64 `json:"max_amount"`
@@ -236,7 +239,7 @@ func (s *PaymentConfigService) IsPaymentEnabled(ctx context.Context) bool {
 // GetPaymentConfig returns the full payment configuration.
 func (s *PaymentConfigService) GetPaymentConfig(ctx context.Context) (*PaymentConfig, error) {
 	keys := []string{
-		SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode,
+		SettingPaymentRedeemPurchaseEnabled, SettingPaymentRedeemPurchaseURL, SettingPaymentRedeemPurchaseMode, SettingPaymentRedeemPurchaseProxyID,
 		SettingPaymentEnabled, SettingMinRechargeAmount, SettingMaxRechargeAmount,
 		SettingDailyRechargeLimit, SettingOrderTimeoutMinutes, SettingMaxPendingOrders,
 		SettingEnabledPaymentTypes, SettingBalancePayDisabled, SettingRechargeFeeRate, SettingLoadBalanceStrategy,
@@ -264,6 +267,7 @@ func (s *PaymentConfigService) parsePaymentConfig(vals map[string]string) *Payme
 		RedeemPurchaseEnabled:     vals[SettingPaymentRedeemPurchaseEnabled] == "true",
 		RedeemPurchaseURL:         vals[SettingPaymentRedeemPurchaseURL],
 		RedeemPurchaseMode:        vals[SettingPaymentRedeemPurchaseMode],
+		RedeemPurchaseProxyID:     int64(pcParseInt(vals[SettingPaymentRedeemPurchaseProxyID], 0)),
 		Enabled:                   vals[SettingPaymentEnabled] == "true",
 		MinAmount:                 pcParseFloat(vals[SettingMinRechargeAmount], 1),
 		MaxAmount:                 pcParseFloat(vals[SettingMaxRechargeAmount], 0),
@@ -394,6 +398,9 @@ func (s *PaymentConfigService) UpdatePaymentConfig(ctx context.Context, req Upda
 	}
 	if req.RedeemPurchaseURL != nil {
 		m[SettingPaymentRedeemPurchaseURL] = strings.TrimSpace(*req.RedeemPurchaseURL)
+	}
+	if req.RedeemPurchaseProxyID != nil {
+		m[SettingPaymentRedeemPurchaseProxyID] = strconv.FormatInt(*req.RedeemPurchaseProxyID, 10)
 	}
 	if req.RedeemPurchaseMode != nil {
 		m[SettingPaymentRedeemPurchaseMode] = *req.RedeemPurchaseMode

@@ -2,7 +2,7 @@ import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon, OrderIcon,
-  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, ShopIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserIcon, UsersIcon,
+  RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useResellerCustomer } from '@/composables/useResellerCustomer'
@@ -63,7 +63,7 @@ export function useUserNav() {
         title: t('nav.sectionStart'),
         entries: [
           page({ key: 'dashboard', path: '/dashboard', titleKey: 'nav.dashboard', icon: DashboardIcon, tip: t('consoleTips.nav.dashboard') }),
-          // 签到中心单独一项，排在开始使用上面；开始使用直达新手指引。
+          // 福利中心单独一项，排在开始使用上面；开始使用直达新手指引。
           page({ key: 'checkin', path: '/checkin', titleKey: 'nav.checkin', icon: CalendarCheckIcon, tip: t('consoleTips.nav.checkin') }),
           page({ key: 'start', path: '/getting-started', titleKey: 'nav.startGroup', icon: RocketIcon, tip: t('consoleGuide.start.navDescription') }),
         ],
@@ -87,7 +87,7 @@ export function useUserNav() {
         entries: [
           // 站长客户的额度在「我的额度」，平台充值页对他隐藏。
           page({ key: 'credits', path: '/credits', titleKey: 'nav.customerCredits', icon: GiftIcon, tip: t('consoleTips.nav.credits'), hideInSimpleMode: true, when: () => resellerCustomer.isCustomer.value }),
-          // 充值与订阅：和推广返利一样是展开的分组，子项是充值与订阅页的各个选项卡（地址带 ?tab=），小铺充值排第一；
+          // 充值与订阅：和推广返利一样是展开的分组，子项是充值与订阅页的各个选项卡（地址带 ?tab=）。
           // 哪些选项卡存在见 router/walletRedirect.ts，兑换始终有。
           page({
             key: 'wallet',
@@ -96,7 +96,6 @@ export function useUserNav() {
             icon: RechargeSubscriptionIcon,
             tip: t('consoleTips.nav.wallet'),
             children: [
-              page({ key: 'wallet-shop', path: '/wallet?tab=shop', titleKey: 'walletCenter.tabs.shop', icon: ShopIcon, tip: t('walletCenter.tips.shop'), hideInSimpleMode: true, when: walletTab('shop') }),
               page({ key: 'wallet-recharge', path: '/wallet?tab=recharge', titleKey: 'nav.recharge', icon: CreditCardIcon, tip: t('walletCenter.tips.recharge'), hideInSimpleMode: true, when: walletTab('recharge') }),
               page({ key: 'wallet-subscription', path: '/wallet?tab=subscription', titleKey: 'nav.mySubscriptions', icon: TicketIcon, tip: t('walletCenter.tips.subscription'), hideInSimpleMode: true, when: walletTab('subscription') }),
               page({ key: 'wallet-orders', path: '/wallet?tab=orders', titleKey: 'nav.myOrders', icon: OrderIcon, tip: t('walletCenter.tips.orders'), hideInSimpleMode: true, when: walletTab('orders') }),

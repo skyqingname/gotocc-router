@@ -126,24 +126,16 @@ export default {
       done: '完成',
       steps: {
         endpoint: {
-          title: 'API 请求入口',
-          body: '客户端里要填的 Base URL 就是这里。点「一键测速」会实测每个入口的延迟并自动选最快的，复制和导入都会跟着它。',
-        },
-        stats: {
-          title: '用量一眼看全',
-          body: '今日消费、累计消费、启用中的密钥和最后一次使用，都在这一行。',
+          title: '接入地址',
+          body: '客户端里要填的地址就是这里，点一下复制。换了网络可以重新测速，系统会替你选最快的线路。',
         },
         create: {
           title: '创建密钥',
-          body: '新建一把密钥并选好分组；创建成功后会直接给出密钥、Base URL 和环境变量。',
+          body: '选一下用哪家的模型就行，分组和名称都替你填好了。',
         },
         list: {
-          title: '密钥都在这里',
-          body: '建好的密钥按平台分组列在这里。点任意一行打开详情，一键导入 CC Switch 和查看日志都在里面。',
-        },
-        ccswitch: {
-          title: '一键导入 CC Switch',
-          body: '在密钥详情里点这里，选好客户端和模型，就能把配置一次写进 Claude Code、Codex 等应用。没装 CC Switch 的先点下面的「先下载 CC Switch」，装好打开一次再来导入。',
+          title: '接入和复制都在这一行',
+          body: '点「接入」把密钥一键写进 Claude Code、Codex 等客户端；点「复制密钥」拿去别处用；点名称看详情。',
         },
         logs: {
           title: '查看日志',

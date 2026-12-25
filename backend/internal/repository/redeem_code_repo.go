@@ -114,7 +114,7 @@ func (r *redeemCodeRepository) GetByCode(ctx context.Context, code string) (*ser
 
 func (r *redeemCodeRepository) Delete(ctx context.Context, id int64) error {
 	affected, err := r.client.RedeemCode.Delete().Where(
-		redeemcode.IDEQ(id), redeemcode.StatusNEQ(service.StatusUsed),
+		redeemcode.IDEQ(id), redeemcode.StatusNEQ(service.StatusUsed), redeemcode.TypeNEQ(service.RedeemTypeWelfareBalance),
 		redeemcode.UsedByIsNil(), redeemcode.UsedCountEQ(0),
 	).Exec(ctx)
 	if err != nil {
@@ -325,6 +325,9 @@ func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Cl
 	}
 	if fields.TouchesUsedSensitiveFields() {
 		for _, code := range existing {
+			if code.Type == service.RedeemTypeWelfareBalance {
+				return 0, service.ErrWelfareCodeIssued
+			}
 			if code.Status == service.StatusUsed || code.UsedCount > 0 {
 				return 0, service.ErrRedeemCodeUsed
 			}

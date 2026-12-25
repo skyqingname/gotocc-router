@@ -306,6 +306,7 @@ type SystemSettings struct {
 	PaymentRedeemPurchaseEnabled bool                `json:"payment_redeem_purchase_enabled"`
 	PaymentRedeemPurchaseURL     string              `json:"payment_redeem_purchase_url"`
 	PaymentRedeemPurchaseMode    string              `json:"payment_redeem_purchase_mode"`
+	PaymentRedeemPurchaseProxyID int64               `json:"payment_redeem_purchase_proxy_id"`
 	PaymentHelpText              string              `json:"payment_help_text"`
 
 	// Cancel rate limit

@@ -95,11 +95,15 @@ func (r *usageLogRepository) Delete(ctx context.Context, id int64) error {
 // UsageLogFilters represents filters for usage log queries
 type UsageLogFilters = usagestats.UsageLogFilters
 
-// ListWithFilters lists usage logs with optional filters (for admin)
-func (r *usageLogRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters UsageLogFilters) ([]service.UsageLog, *pagination.PaginationResult, error) {
+// usageLogConditions 统一明细、统计、趋势和团队看板的查询口径，分页快照只应用于明细。
+func usageLogConditions(filters UsageLogFilters) ([]string, []any) {
 	conditions := make([]string, 0, 9)
 	args := make([]any, 0, 9)
 
+	if filters.TeamID > 0 {
+		conditions = append(conditions, fmt.Sprintf("team_id = $%d", len(args)+1))
+		args = append(args, filters.TeamID)
+	}
 	if filters.UserID > 0 {
 		conditions = append(conditions, fmt.Sprintf("user_id = $%d", len(args)+1))
 		args = append(args, filters.UserID)
@@ -149,6 +153,18 @@ func (r *usageLogRepository) ListWithFilters(ctx context.Context, params paginat
 		args = append(args, *filters.EndTime)
 	}
 
+	return conditions, args
+}
+
+func usageLogRangeWhere(filters UsageLogFilters, start, end time.Time) (string, []any) {
+	filters.StartTime, filters.EndTime = &start, &end
+	conditions, args := usageLogConditions(filters)
+	return buildWhere(conditions), args
+}
+
+// ListWithFilters lists usage logs with optional filters (for admin)
+func (r *usageLogRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters UsageLogFilters) ([]service.UsageLog, *pagination.PaginationResult, error) {
+	conditions, args := usageLogConditions(filters)
 	var snapshotMaxID *int64
 	if filters.SnapshotMaxID != nil {
 		value := *filters.SnapshotMaxID
@@ -191,7 +207,7 @@ func upstreamModelMismatchCondition(column string, mismatch bool) string {
 }
 
 func shouldUseFastUsageLogTotal(filters UsageLogFilters) bool {
-	if filters.ExactTotal {
+	if filters.ExactTotal || filters.TeamID > 0 {
 		return false
 	}
 	// 强选择过滤下记录集通常较小，保留精确总数。

@@ -449,3 +449,6 @@ html .theme-tour-popover .driver-popover-next-btn:hover {
   30% { transform: rotate(-10deg); }
   65% { transform: rotate(6deg); }
 }
+
+/* 弹窗面板只是程序把焦点暂放在上面，不画焦点框；里面的控件照常有。 */
+.modal-content:focus { outline: none; }

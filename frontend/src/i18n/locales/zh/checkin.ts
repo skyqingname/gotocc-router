@@ -1,12 +1,10 @@
 export default {
   checkin: {
-    navTitle: '签到中心',
-    navDescription: '每天签到一次，赠金立即到账',
+    navTitle: '福利中心',
+    navDescription: '每天签到领赠金，每期还有限量福利包',
     title: '每日签到',
-    lead: '每天签到一次，赠金 {amount} 立即到账余额。',
-    leadMilestones: '本月累计签满 {days}，当天另得 {rewards}。',
+    week: { signed: '本周已签 {n} 天' },
     daysUnit: '{n} 天',
-    listSeparator: '、',
     button: {
       checkIn: '签到 +{amount}',
       checking: '签到中…',
@@ -21,10 +19,6 @@ export default {
     },
     gained: '+{amount}',
     gainedMilestone: '达成本月 {days} 天奖励，额外 +{amount}',
-    ring: {
-      label: '本月已签',
-      unit: '天',
-    },
     milestones: {
       title: '每月累计奖励',
       reached: '已达成',
@@ -58,7 +52,6 @@ export default {
       todayPending: '今天 · 还没签到',
       missed: '{date} · 没有签到',
       future: '{date} · 还没到',
-      ring: '本月已签到 {days} 天，这个月一共 {total} 天',
       checkIn: '点一下，{amount} 立即到账',
       done: '今天已经签过了，每天只能签一次',
       locked: '去充值；本月充值后回来就能签到',
@@ -90,9 +83,9 @@ export default {
       },
     },
     admin: {
-      title: '签到中心',
-      description: '设置每日签到奖励和月累计奖励，查看发放统计',
-      loadFailed: '签到中心加载失败',
+      title: '福利中心',
+      description: '管理每期福利包、每日签到奖励和彩蛋，查看发放统计',
+      loadFailed: '福利中心加载失败',
       saveFailed: '保存签到规则失败',
       rules: {
         title: '签到规则',

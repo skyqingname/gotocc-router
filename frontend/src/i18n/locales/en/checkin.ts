@@ -1,12 +1,10 @@
 export default {
   checkin: {
-    navTitle: 'Check-in',
-    navDescription: 'Check in once a day for an instant bonus',
+    navTitle: 'Rewards',
+    navDescription: 'Daily check-in bonus and limited gift packs',
     title: 'Daily check-in',
-    lead: 'Check in once a day and {amount} lands in your balance right away.',
-    leadMilestones: 'Reach {days} this month for an extra {rewards} on that day.',
+    week: { signed: '{n} days this week' },
     daysUnit: '{n} days',
-    listSeparator: ', ',
     button: {
       checkIn: 'Check in +{amount}',
       checking: 'Checking in…',
@@ -21,10 +19,6 @@ export default {
     },
     gained: '+{amount}',
     gainedMilestone: '{days}-day bonus reached: an extra +{amount}',
-    ring: {
-      label: 'This month',
-      unit: 'days',
-    },
     milestones: {
       title: 'Monthly bonuses',
       reached: 'Reached',
@@ -58,7 +52,6 @@ export default {
       todayPending: 'Today · not checked in yet',
       missed: '{date} · no check-in',
       future: '{date} · not yet',
-      ring: '{days} check-ins this month, out of {total} days',
       checkIn: 'Click once and {amount} arrives right away',
       done: 'Already checked in, once per day',
       locked: 'Go recharge, then come back to check in',
@@ -90,9 +83,9 @@ export default {
       },
     },
     admin: {
-      title: 'Check-in Center',
-      description: 'Set daily check-in and monthly rewards, and see what has been given out',
-      loadFailed: 'Failed to load the check-in center',
+      title: 'Rewards',
+      description: 'Manage gift packs, daily check-in rewards and the Easter egg, and see what has been given out',
+      loadFailed: 'Failed to load the rewards page',
       saveFailed: 'Failed to save the check-in rules',
       rules: {
         title: 'Check-in rules',

@@ -114,7 +114,13 @@
                 </p>
                 <!-- Notes (admin adjustment reason) -->
                 <p
-                  v-if="item.notes"
+                  v-if="item.type === 'shop_recharge_bonus' && item.notes"
+                  class="mt-0.5 break-all text-xs surface-muted"
+                >
+                  {{ t('walletCenter.shop.orderNo') }} {{ item.notes.replace(/^source_trade_no=/, '') }}
+                </p>
+                <p
+                  v-else-if="item.notes"
                   class="mt-0.5 text-xs surface-muted"
                   :title="item.notes"
                 >
@@ -137,7 +143,7 @@
                 {{ t('redeem.adminAdjustment') }}
               </p>
               <p
-                v-else
+                v-else-if="item.type !== 'shop_recharge_bonus'"
                 class="font-mono text-xs surface-muted"
               >
                 {{ item.code.slice(0, 8) }}...
@@ -196,8 +202,10 @@ const typeOptions = computed(() => [
   { value: 'affiliate_balance', label: t('admin.users.typeAffiliateBalance') },
   { value: 'daily_checkin', label: t('checkin.balanceHistory.type') },
   { value: 'easter_egg', label: t('checkin.easterEgg.balanceHistory.type') },
+  { value: 'welfare_balance', label: t('welfare.balanceHistory') },
   { value: 'admin_balance', label: t('admin.users.typeAdminBalance') },
   { value: 'balance_cashback', label: t('balanceCashback.historyTitle') },
+  { value: 'shop_recharge_bonus', label: t('walletCenter.shop.bonusTitle') },
   { value: 'team_transfer', label: t('redeem.balanceTeamTransfer') },
   { value: 'canvas_card', label: t('canvasCard.historyTitle') },
   { value: 'canvas_transfer', label: t('admin.users.typeCanvasTransfer') },
@@ -239,7 +247,7 @@ const loadHistory = async (page: number) => {
 const isAdminType = (type: string) => type === 'admin_balance' || type === 'admin_concurrency'
 
 // Helper: check if balance type (includes admin_balance)
-const isBalanceType = (type: string) => type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'affiliate_balance' || type === 'daily_checkin' || type === 'easter_egg' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
+const isBalanceType = (type: string) => type === 'balance' || type === 'welfare_balance' || type === 'balance_cashback' || type === 'shop_recharge_bonus' || type === 'admin_balance' || type === 'affiliate_balance' || type === 'daily_checkin' || type === 'easter_egg' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
 
 // Helper: check if subscription type
 const isSubscriptionType = (type: string) => type === 'subscription'
@@ -293,6 +301,8 @@ const getValueColor = (item: BalanceHistoryItem) => {
 // Item title
 const getItemTitle = (item: BalanceHistoryItem) => {
   switch (item.type) {
+    case 'shop_recharge_bonus':
+      return t('walletCenter.shop.bonusTitle')
     case 'balance_cashback':
       return t('balanceCashback.historyTitle')
     case 'balance':
@@ -303,6 +313,8 @@ const getItemTitle = (item: BalanceHistoryItem) => {
       return t('checkin.balanceHistory.title')
     case 'easter_egg':
       return t('checkin.easterEgg.balanceHistory.title')
+    case 'welfare_balance':
+      return t('welfare.balanceHistory')
     case 'admin_balance':
       return item.value >= 0 ? t('redeem.balanceAddedAdmin') : t('redeem.balanceDeductedAdmin')
     case 'team_transfer':

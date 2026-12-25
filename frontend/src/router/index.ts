@@ -399,8 +399,8 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'profile.description'
     }
   },
-  // 兑换码购买并入「充值与订阅」的小铺充值选项卡。
-  { path: '/purchase/redeem-shop', redirect: { path: '/wallet', query: { tab: 'shop' } } },
+  // 旧小铺地址直接选中充值页里的小铺支付方式。
+  { path: '/purchase/redeem-shop', redirect: to => ({ path: '/wallet', query: { ...to.query, tab: 'recharge', method: 'shop' }, hash: to.hash }) },
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',

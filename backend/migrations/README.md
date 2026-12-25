@@ -1,5 +1,11 @@
 # Database Migrations
 
+Migration `361_welfare_packs.sql` adds non-overlapping welfare periods
+(`welfare_packs`), one claim per period and user (`welfare_claims`), and
+links to one or two single-use `welfare_balance` codes per claim
+(`welfare_claim_codes`). Issued codes retain their original value. Keep the
+three tables and all linked codes on rollback. See [welfare packs](../../docs/SERVICE_STATUS_AND_CHECKIN.md#福利包).
+
 Migration `358_ops_upstream_error_rate_alert.sql` seeds the default high
 upstream-error-rate Ops alert rule.
 
@@ -215,6 +221,10 @@ Migration `333_mcp_oauth.sql` imports official migration 249 as GoToCC migration
 It stores OAuth grants, one-use authorization-code digests and rotating credential
 digests for the opt-in management MCP. Existing users receive no grant during
 upgrade; schema installation alone does not enable MCP. See [management MCP](../../docs/mcp.md).
+
+Migration `362_shop_orders.sql` stores native card-shop orders, their payment/delivery progress, and manually redeemable card codes. Each card is credited through the existing redeem transaction. Only the buyer can retrieve the cards. See [payment behavior](../../docs/PAYMENT_CN.md#小铺自动充值).
+
+Migration `363_shop_order_bonus_and_card_claims.sql` records the bonus terms at checkout and the bonus actually credited. `shop_order_redeem_cards` links each redeem record ID to a single order and position. The order status, bonus ledger entry and balance change commit together when fulfillment completes.
 
 ## Mandatory Rules
 

@@ -112,7 +112,11 @@ func (h *OpsHandler) GetErrorLogs(c *gin.Context) {
 		return
 	}
 
-	filter := &service.OpsErrorLogFilter{Page: page, PageSize: pageSize}
+	teamID, ok := parseUsageTeamID(c)
+	if !ok {
+		return
+	}
+	filter := &service.OpsErrorLogFilter{Page: page, PageSize: pageSize, TeamID: teamID}
 
 	if !startTime.IsZero() {
 		filter.StartTime = &startTime

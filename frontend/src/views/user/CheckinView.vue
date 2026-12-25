@@ -1,79 +1,59 @@
 <template>
   <AppLayout appearance="user">
-    <div class="ck-page" data-test="checkin">
+    <div class="ck-page wf-theme" :data-festive="festive || undefined" data-test="checkin">
+      <SnowFall v-if="festive === 'christmas'" />
       <div v-if="loadFailed" class="card ck-failed">
         <span>{{ t('checkin.loadFailed') }}</span>
         <button type="button" class="btn btn-secondary btn-sm" @click="load">{{ t('checkin.retry') }}</button>
       </div>
 
       <template v-else-if="current">
-        <section class="card ck-hero">
+        <section class="card ck-hero" :data-festive="festive || undefined">
           <div class="ck-hero-main">
-            <div class="ck-intro">
-              <h2 class="ck-title">{{ t('checkin.title') }}</h2>
-              <p class="ck-lead">
-                {{ t('checkin.lead', { amount: formatCurrency(current.daily_reward) }) }}
-                {{ t('checkin.leadMilestones', { days: milestoneDaysText, rewards: milestoneRewardsText }) }}
-              </p>
+            <dl class="ck-month">
+              <div :data-tip="t('checkin.tips.monthDays')">
+                <dt><Icon name="calendar" size="sm" />{{ t('checkin.stats.monthDays') }}</dt>
+                <dd class="ck-month-days">{{ t('checkin.stats.days', { n: Math.round(monthDaysShown) }) }}</dd>
+              </div>
+              <div :data-tip="t('checkin.tips.monthReward')">
+                <dt>{{ t('checkin.stats.monthReward') }}</dt>
+                <dd>{{ formatCurrency(monthRewardShown) }}</dd>
+              </div>
+            </dl>
+
+            <div class="ck-week">
+              <CheckinWeek :dates="weekDates" :today="current.today" :days="weekRecords" :daily-reward="current.daily_reward" :just-signed="gained?.date ?? ''" />
+              <p :key="hintKey" class="ck-hint gc-reveal" :data-state="!current.unlocked ? 'locked' : undefined">{{ hintText }}</p>
             </div>
 
             <div class="ck-action">
-              <CheckinRing
-                :days="current.month_days"
-                :total="daysInCurrentMonth"
-                :label="t('checkin.ring.label')"
-                :unit="t('checkin.ring.unit')"
-                :tip="t('checkin.tips.ring', { days: current.month_days, total: daysInCurrentMonth })"
-              />
-              <div class="ck-cta">
-                <div class="ck-button-wrap">
-                  <RouterLink
-                    v-if="!current.unlocked"
-                    :to="rechargePath(app.cachedPublicSettings)"
-                    class="ck-button"
-                    data-state="locked"
-                    data-test="checkin-locked"
-                    :data-tip="t('checkin.tips.locked')"
-                  >
-                    <Icon name="lock" size="sm" />
-                    <span>{{ t('checkin.button.locked') }}</span>
-                    <Icon name="arrowRight" size="sm" class="ck-button-arrow" />
-                  </RouterLink>
-                  <button
-                    v-else-if="!current.checked_in_today"
-                    v-support-readonly
-                    type="button"
-                    class="ck-button"
-                    data-state="ready"
-                    data-test="checkin-button"
-                    :disabled="submitting"
-                    :data-tip="t('checkin.tips.checkIn', { amount: formatCurrency(current.today_reward) })"
-                    @click="checkIn"
-                  >
-                    <span class="ck-button-sheen" aria-hidden="true"></span>
-                    <Icon :name="current.today_milestone_days ? 'gift' : 'sparkles'" size="sm" />
-                    <span>{{ submitting ? t('checkin.button.checking') : t('checkin.button.checkIn', { amount: formatCurrency(current.today_reward) }) }}</span>
-                  </button>
-                  <div
-                    v-else
-                    :key="'done'"
-                    class="ck-button gc-reveal"
-                    data-state="done"
-                    data-test="checkin-done"
-                    :data-tip="t('checkin.tips.done')"
-                  >
-                    <span class="ck-done-medal"><Icon name="check" size="xs" :stroke-width="3" /></span>
-                    <span>{{ t('checkin.button.done') }}</span>
-                  </div>
-                  <div v-if="gained" class="ck-burst" aria-hidden="true"><CelebrationBurst /></div>
-                  <span v-if="gained" :key="gained.date" class="ck-gained gc-num" data-test="checkin-gained">{{ t('checkin.gained', { amount: formatCurrency(gainedShown) }) }}</span>
-                </div>
-                <p
-                  :key="hintKey"
-                  class="ck-hint gc-reveal"
-                  :data-state="!current.unlocked ? 'locked' : undefined"
-                >{{ hintText }}</p>
-              </div>
+              <CheckinTearCalendar :today="current.today" :state="!current.unlocked ? 'locked' : current.checked_in_today ? 'done' : 'ready'" :just-signed="gained !== null" :festive="festive">
+                <RouterLink
+                  v-if="!current.unlocked"
+                  :to="rechargePath(app.cachedPublicSettings)"
+                  class="ck-strip"
+                  data-state="locked"
+                  data-test="checkin-locked"
+                  :data-tip="t('checkin.tips.locked')"
+                ><Icon name="lock" size="sm" />{{ t('checkin.button.locked') }}</RouterLink>
+                <button
+                  v-else-if="!current.checked_in_today"
+                  v-support-readonly
+                  type="button"
+                  class="ck-strip"
+                  data-state="ready"
+                  data-test="checkin-button"
+                  :disabled="submitting"
+                  :data-tip="t('checkin.tips.checkIn', { amount: formatCurrency(current.today_reward) })"
+                  @click="checkIn"
+                >
+                  <span class="ck-strip-sheen" aria-hidden="true"></span>
+                  <Icon v-if="current.today_milestone_days" name="gift" size="sm" />
+                  {{ submitting ? t('checkin.button.checking') : t('checkin.button.checkIn', { amount: formatPackAmount(current.today_reward) }) }}
+                </button>
+                <div v-else class="ck-strip" data-state="done" data-test="checkin-done" :data-tip="t('checkin.tips.done')">{{ t('checkin.button.done') }}</div>
+              </CheckinTearCalendar>
+              <span v-if="gained" :key="gained.date" class="ck-gained gc-num" data-test="checkin-gained">{{ t('checkin.gained', { amount: formatCurrency(gainedShown) }) }}</span>
             </div>
           </div>
 
@@ -89,6 +69,8 @@
           />
         </section>
 
+        <WelfarePackCard :festive="festive" />
+
         <div class="ck-body">
           <CheckinCalendar
             :month="viewed!.month"
@@ -103,16 +85,6 @@
 
           <aside class="ck-side">
             <section class="card ck-stats">
-              <div class="ck-stat" :data-tip="t('checkin.tips.monthDays')">
-                <span class="ck-stat-icon" data-tone="indigo"><Icon name="calendar" size="sm" /></span>
-                <span class="ck-stat-label">{{ t('checkin.stats.monthDays') }}</span>
-                <strong class="ck-stat-value gc-num">{{ t('checkin.stats.days', { n: Math.round(monthDaysShown) }) }}</strong>
-              </div>
-              <div class="ck-stat" :data-tip="t('checkin.tips.monthReward')">
-                <span class="ck-stat-icon" data-tone="violet"><Icon name="sparkles" size="sm" /></span>
-                <span class="ck-stat-label">{{ t('checkin.stats.monthReward') }}</span>
-                <strong class="ck-stat-value gc-num">{{ formatCurrency(monthRewardShown) }}</strong>
-              </div>
               <div class="ck-stat" :data-tip="t('checkin.tips.totalReward')">
                 <span class="ck-stat-icon" data-tone="amber"><Icon name="trophy" size="sm" /></span>
                 <span class="ck-stat-label">{{ t('checkin.stats.totalReward') }}</span>
@@ -143,25 +115,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import CelebrationBurst from '@/components/gotocc/onboarding/CelebrationBurst.vue'
-import CheckinRing from '@/components/gotocc/checkin/CheckinRing.vue'
 import CheckinMilestones from '@/components/gotocc/checkin/CheckinMilestones.vue'
 import CheckinCalendar from '@/components/gotocc/checkin/CheckinCalendar.vue'
+import CheckinTearCalendar from '@/components/gotocc/checkin/CheckinTearCalendar.vue'
+import CheckinWeek from '@/components/gotocc/checkin/CheckinWeek.vue'
+import { festiveThemeOn } from '@/components/gotocc/festive/festive'
+import SnowFall from '@/components/gotocc/festive/SnowFall.vue'
+import WelfarePackCard from '@/components/gotocc/welfare/WelfarePackCard.vue'
+import { formatPackAmount } from '@/components/gotocc/welfare/welfareFormat'
 import { useCountUp } from '@/components/gotocc/dashboard/useCountUp'
-import { checkinAPI, type CheckinOverview, type CheckinResult } from '@/api/checkin'
+import { checkinAPI, type CheckinDay, type CheckinOverview, type CheckinResult } from '@/api/checkin'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import { rechargePath } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/utils/apiError'
-import { formatCurrency } from '@/utils/format'
+import { formatCurrency, formatDateLocalInput } from '@/utils/format'
+import '@/styles/welfare.css'
 
-// 签到中心：上面一张主卡是本月（进度环、签到按钮、每月累计奖励），下面左边月历可切月，
-// 右边是本月签到、本月获得、累计获得与规则。规则和金额全部来自接口（根目录 daily-checkin.json）。
+// 福利中心：第一张卡是每日签到（本月合计、本周七格、手撕台历按钮、每月累计奖励），第二张是福利包，
+// 再下面左边月历可切月，右边是累计获得与规则。规则和金额全部来自接口。
+// 节日当天（根目录 festive-theme.json 的日期，按站点时区）整页换节日配色、飘雪和装饰。
 const { t } = useI18n()
 const app = useAppStore()
 const auth = useAuthStore()
@@ -173,12 +151,16 @@ const monthLoading = ref(false)
 const submitting = ref(false)
 const gained = shallowRef<CheckinResult | null>(null)
 
-const daysInCurrentMonth = computed(() => {
-  const [year, month] = current.value!.current_month.split('-').map(Number) as [number, number]
-  return new Date(year, month, 0).getDate()
+const festive = computed(() => festiveThemeOn(current.value?.today))
+
+// 本周一到周日；跨月的那几天在上个月的签到记录里，单独取一次。
+const weekDates = computed(() => {
+  const [year, month, day] = current.value!.today.split('-').map(Number) as [number, number, number]
+  const monday = day - (new Date(year, month - 1, day).getDay() + 6) % 7
+  return Array.from({ length: 7 }, (_, index) => formatDateLocalInput(new Date(year, month - 1, monday + index)))
 })
-const milestoneDaysText = computed(() => current.value!.milestones.map(item => t('checkin.daysUnit', { n: item.days })).join(t('checkin.listSeparator')))
-const milestoneRewardsText = computed(() => current.value!.milestones.map(item => formatCurrency(item.reward)).join(t('checkin.listSeparator')))
+const lastMonthDays = shallowRef<CheckinDay[]>([])
+const weekRecords = computed(() => [...lastMonthDays.value, ...current.value!.days])
 
 const hintKey = computed(() => !current.value!.unlocked ? 'locked' : current.value!.checked_in_today ? 'done' : 'ready')
 const hintText = computed(() => {
@@ -199,6 +181,8 @@ async function load() {
   try {
     const overview = await checkinAPI.getOverview()
     current.value = overview
+    const firstMonth = weekDates.value[0]!.slice(0, 7)
+    lastMonthDays.value = firstMonth === overview.month ? [] : (await checkinAPI.getOverview(firstMonth)).days
     if (!viewed.value || viewed.value.month === overview.month) viewed.value = overview
     else viewed.value = await checkinAPI.getOverview(viewed.value.month)
   } catch (err) {
@@ -236,6 +220,15 @@ async function checkIn() {
   }
 }
 
+// 跨过站点午夜时同步签到日和节日主题，计时不依赖用户所在时区。
+watch(current, (overview, _, onCleanup) => {
+  if (!overview?.next_day_in_ms) return
+  const timer = window.setTimeout(() => {
+    gained.value = null
+    void load()
+  }, overview.next_day_in_ms)
+  onCleanup(() => window.clearTimeout(timer))
+})
 onMounted(() => { void load() })
 </script>
 
@@ -243,81 +236,48 @@ onMounted(() => { void load() })
 .ck-page { display: flex; width: 100%; max-width: 72rem; flex-direction: column; gap: 14px; margin-inline: auto; }
 .ck-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; font-size: 13px; color: var(--surface-muted); }
 
-.ck-hero { position: relative; display: flex; flex-direction: column; gap: 20px; overflow: hidden; padding: 24px 26px 22px; }
-.ck-hero::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background:
-    radial-gradient(30rem 14rem at 0% 0%, rgb(99 102 241 / 14%), transparent 70%),
-    radial-gradient(22rem 12rem at 100% 0%, rgb(251 191 36 / 12%), transparent 70%),
-    radial-gradient(18rem 10rem at 70% 100%, rgb(139 92 246 / 10%), transparent 70%);
-}
-.ck-hero > * { position: relative; }
-.ck-hero-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; }
-.ck-intro { min-width: 0; max-width: 34rem; flex: 1 1 18rem; }
-.ck-title { font-size: 24px; font-weight: 750; letter-spacing: -.015em; color: var(--surface-text); }
-.ck-lead { margin-top: 6px; font-size: 13px; line-height: 1.75; color: var(--surface-muted); }
-.ck-action { display: flex; align-items: center; gap: 22px; }
-.ck-cta { display: flex; min-width: 14rem; flex-direction: column; align-items: flex-start; gap: 8px; }
-.ck-button-wrap { position: relative; }
+.ck-hero { display: flex; flex-direction: column; gap: 20px; padding: 22px 26px 24px; }
+.ck-hero-main { display: flex; align-items: center; gap: 20px 34px; }
+.ck-month { display: flex; min-width: 9.5rem; flex: none; flex-direction: column; align-items: center; gap: 12px; align-self: stretch; justify-content: center; border-right: 1px solid var(--surface-edge); padding-right: 34px; text-align: center; }
+.ck-month dt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--surface-muted); }
+.ck-month dt :deep(svg) { color: var(--wf-ink); }
+.ck-month dd { margin-top: 2px; font-size: 15px; font-weight: 650; color: var(--surface-text); }
+.ck-month .ck-month-days { font-size: 34px; font-weight: 750; line-height: 1.2; letter-spacing: -.03em; }
+.ck-week { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 12px; }
+.ck-action { position: relative; flex: none; }
 
-.ck-button {
-  position: relative; display: inline-flex; height: 48px; align-items: center; gap: 8px; overflow: hidden;
-  border-radius: 14px; padding-inline: 20px; font-size: 15px; font-weight: 700; white-space: nowrap;
-  transition: transform var(--motion-hover) var(--motion-ease), box-shadow var(--motion-hover) var(--motion-ease), background-color var(--motion-hover) var(--motion-ease);
+/* 台历底部那一条就是签到按钮。 */
+.ck-strip {
+  position: relative; display: flex; min-height: 42px; width: 100%; align-items: center; justify-content: center; gap: 6px; overflow: hidden;
+  border-radius: 0 0 12px 12px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  transition: background-color var(--motion-hover) var(--motion-ease);
 }
-.ck-button[data-state='ready'] {
-  color: white;
-  background: linear-gradient(135deg, theme('colors.primary.500'), theme('colors.accent.500'));
-  box-shadow: 0 14px 30px -14px rgb(99 102 241 / 80%), inset 0 1px 0 rgb(255 255 255 / 25%);
-}
-.ck-button[data-state='ready']:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 34px -14px rgb(99 102 241 / 90%), inset 0 1px 0 rgb(255 255 255 / 25%); }
-.ck-button[data-state='ready']:active:not(:disabled) { transform: scale(var(--press-scale)); }
-.ck-button[data-state='ready']:disabled { opacity: .8; cursor: progress; }
-.ck-button-sheen {
+.ck-strip[data-state='ready'] { color: var(--wf-on); background: var(--console-wf-main); }
+.ck-strip[data-state='ready']:hover:not(:disabled) { background: var(--console-wf-main-hover); }
+.ck-strip[data-state='ready']:disabled { cursor: progress; opacity: .8; }
+.ck-strip:is([data-state='done'], [data-state='locked']) { color: var(--console-wf-paper-ink); background: var(--console-wf-paper-soft); }
+.ck-strip[data-state='locked']:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ck-strip:focus-visible { outline: 2px solid var(--console-wf-main); outline-offset: 2px; }
+.ck-strip-sheen {
   position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 35%) 48%, transparent 66%);
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 38%) 48%, transparent 66%);
   transform: translateX(-120%); animation: ck-sheen 3.2s var(--motion-ease-fluid) 1.2s infinite;
 }
 @keyframes ck-sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
-.ck-button[data-state='done'] {
-  color: theme('colors.emerald.700'); background: rgb(16 185 129 / 12%);
-  box-shadow: inset 0 0 0 1px rgb(16 185 129 / 30%); cursor: default;
-}
-.dark .ck-button[data-state='done'] { color: theme('colors.emerald.300'); background: rgb(16 185 129 / 14%); }
-.ck-done-medal {
-  display: grid; height: 22px; width: 22px; place-items: center; border-radius: 9999px; color: white;
-  background: linear-gradient(135deg, theme('colors.emerald.400'), theme('colors.teal.500'));
-  animation: ck-medal 520ms var(--motion-ease-fluid) both;
-}
-@keyframes ck-medal { 0% { transform: scale(.2) rotate(-40deg); } 70% { transform: scale(1.15) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
-.ck-button[data-state='locked'] {
-  color: var(--surface-text); background: var(--surface-solid);
-  box-shadow: inset 0 0 0 1px var(--surface-edge), 0 8px 20px -14px rgb(49 46 129 / 40%);
-}
-.ck-button[data-state='locked']:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px theme('colors.amber.400'), 0 12px 24px -14px rgb(217 119 6 / 50%); }
-.ck-button-arrow { transition: transform var(--motion-hover) var(--motion-ease); }
-.ck-button[data-state='locked']:hover .ck-button-arrow { transform: translateX(var(--icon-nudge)); }
-/* 撒花只留光圈和光点，从按钮中心散开；勋章由按钮自己的对勾承担。 */
-.ck-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(1.9); animation: ck-burst-out 1.6s ease forwards; }
-.ck-burst :deep(.burst-medal) { visibility: hidden; }
-@keyframes ck-burst-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .ck-gained {
-  position: absolute; left: calc(100% + 10px); top: 50%; margin-top: -12px; border-radius: 9999px; padding: 2px 9px;
-  font-size: 13px; font-weight: 750; color: white; pointer-events: none;
-  background: linear-gradient(135deg, theme('colors.amber.400'), theme('colors.orange.500'));
-  box-shadow: 0 8px 18px -8px rgb(234 88 12 / 70%);
-  animation: ck-gained 2.6s var(--motion-ease-fluid) forwards;
+  position: absolute; right: 4px; top: 4px; z-index: 6; border-radius: var(--surface-radius-tag); padding: 3px 10px;
+  font-size: 14px; font-weight: 750; color: var(--wf-on); pointer-events: none; background: var(--console-wf-main);
+  box-shadow: 0 10px 20px -8px var(--wf-glow); animation: ck-gained 3s var(--motion-ease-fluid) 700ms both;
 }
 @keyframes ck-gained {
-  0% { opacity: 0; transform: translateY(8px) scale(.8); }
+  0% { opacity: 0; transform: translateY(16px) scale(.8); }
   12% { opacity: 1; transform: translateY(-4px) scale(1.05); }
   20% { transform: translateY(0) scale(1); }
   80% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-10px); }
+  100% { opacity: 0; transform: translateY(-14px); }
 }
 .ck-hint { font-size: 12px; line-height: 1.6; color: var(--surface-muted); }
-.ck-hint[data-state='locked'] { font-weight: 600; color: theme('colors.amber.600'); }
-.dark .ck-hint[data-state='locked'] { color: theme('colors.amber.300'); }
+.ck-hint[data-state='locked'] { font-weight: 600; color: var(--wf-ink); }
 .ck-milestone-banner {
   display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 10px 14px;
   font-size: 13px; font-weight: 650; color: theme('colors.amber.800');
@@ -335,11 +295,7 @@ onMounted(() => { void load() })
 }
 .ck-stat:hover { background: var(--surface-hover); }
 .ck-stat-icon { display: grid; height: 32px; width: 32px; place-items: center; border-radius: 10px; }
-.ck-stat-icon[data-tone='indigo'] { color: theme('colors.primary.600'); background: rgb(99 102 241 / 12%); }
-.ck-stat-icon[data-tone='violet'] { color: theme('colors.accent.600'); background: rgb(139 92 246 / 12%); }
 .ck-stat-icon[data-tone='amber'] { color: theme('colors.amber.600'); background: rgb(251 191 36 / 16%); }
-.dark .ck-stat-icon[data-tone='indigo'] { color: theme('colors.primary.300'); }
-.dark .ck-stat-icon[data-tone='violet'] { color: theme('colors.accent.300'); }
 .dark .ck-stat-icon[data-tone='amber'] { color: theme('colors.amber.300'); }
 .ck-stat-label { font-size: 13px; color: var(--surface-muted); }
 .ck-stat-value { font-size: 17px; font-weight: 750; color: var(--surface-text); }
@@ -347,22 +303,25 @@ onMounted(() => { void load() })
 .ck-rules-title { font-size: 13px; font-weight: 650; color: var(--surface-text); }
 .ck-rules ul { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .ck-rules li { position: relative; padding-left: 14px; font-size: 12px; line-height: 1.6; color: var(--surface-muted); }
-.ck-rules li::before { content: ''; position: absolute; left: 2px; top: .62em; height: 5px; width: 5px; border-radius: 9999px; background: linear-gradient(135deg, theme('colors.primary.400'), theme('colors.accent.400')); }
+.ck-rules li::before { content: ''; position: absolute; left: 2px; top: .62em; height: 5px; width: 5px; border-radius: 9999px; background: var(--console-wf-main); }
 
+@media (max-width: 1100px) {
+  .ck-hero-main { flex-wrap: wrap; }
+  .ck-month { order: 2; flex: 1 1 100%; flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--surface-edge); padding: 14px 0 0; }
+}
 @media (max-width: 1024px) {
   .ck-body { grid-template-columns: minmax(0, 1fr); }
   .ck-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 760px) {
+  .ck-week { flex-basis: 100%; }
+  .ck-action { order: -1; margin-inline: auto; }
+}
 @media (max-width: 640px) {
   .ck-hero { padding: 18px 16px; gap: 16px; }
-  .ck-title { font-size: 20px; }
-  .ck-action { width: 100%; gap: 14px; }
-  .ck-cta { min-width: 0; flex: 1; }
-  .ck-button { height: 44px; padding-inline: 14px; font-size: 14px; }
   .ck-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ck-button-sheen, .ck-burst, .ck-done-medal { animation: none; }
-  .ck-burst { display: none; }
+  .ck-strip-sheen { animation: none; }
 }
 </style>

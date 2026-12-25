@@ -35,7 +35,7 @@ import { useUserNav } from '@/components/gotocc/nav/userNav'
 import { rechargePath } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
-// 仪表盘快捷入口：创建密钥、使用记录、签到中心、充值与订阅（站长客户是我的额度），最后一格有站长资格是站长中心、否则是代理返利。
+// 仪表盘快捷入口：创建密钥、使用记录、福利中心、充值与订阅（站长客户是我的额度），最后一格有站长资格是站长中心、否则是代理返利。
 // 哪些出现、页面名称取自与侧栏共用的页面清单；这里只配动作的说法和颜色。
 // 紧凑样式参照 TokenRouter（LGPL-3.0）：36px 图标块、各自的图标底色，悬停时右侧箭头右移并换成该行的颜色。
 const router = useRouter()
@@ -51,7 +51,6 @@ const styles = computed<Record<string, ActionStyle>>(() => ({
   usage: { icon: 'chart', title: t('dashboard.viewUsage'), description: t('dashboard.checkDetailedLogs'), iconClass: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300', arrowClass: 'group-hover:text-emerald-500 dark:group-hover:text-emerald-400' },
   checkin: { icon: 'calendar', description: t('dashboardFocus.quick.checkin'), iconClass: 'bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300', arrowClass: 'group-hover:text-sky-500 dark:group-hover:text-sky-400' },
   credits: { icon: 'gift', description: t('consoleTips.nav.credits'), iconClass: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', arrowClass: 'group-hover:text-amber-500 dark:group-hover:text-amber-400' },
-  // 去充值：落在充值与订阅排第一的选项卡（有小铺充值就是小铺）。
   wallet: { icon: 'creditCard', description: t('dashboardFocus.quick.wallet'), to: rechargePath(appStore.cachedPublicSettings), iconClass: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', arrowClass: 'group-hover:text-amber-500 dark:group-hover:text-amber-400' },
   reseller: { icon: 'userPlus', description: t('dashboardFocus.quick.reseller'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },
   affiliate: { icon: 'userPlus', description: t('dashboardFocus.quick.affiliate'), iconClass: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', arrowClass: 'group-hover:text-violet-500 dark:group-hover:text-violet-400' },

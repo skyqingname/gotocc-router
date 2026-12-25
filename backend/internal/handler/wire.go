@@ -159,9 +159,10 @@ func ProvideZhipuOAuthHandler(oauth *service.ZhipuOAuthService, adminService ser
 	return h
 }
 
-func ProvideAdminUsageHandler(usageService *service.UsageService, apiKeyService *service.APIKeyService, adminService service.AdminService, cleanupService *service.UsageCleanupService, risk *service.ClientDisconnectRiskService) *admin.UsageHandler {
+func ProvideAdminUsageHandler(teams *service.AdminTeamUsageService, usageService *service.UsageService, apiKeyService *service.APIKeyService, adminService service.AdminService, cleanupService *service.UsageCleanupService, risk *service.ClientDisconnectRiskService) *admin.UsageHandler {
 	h := admin.NewUsageHandler(usageService, apiKeyService, adminService, cleanupService)
 	h.SetClientDisconnectRiskService(risk)
+	h.SetTeamUsageService(teams)
 	return h
 }
 
@@ -289,6 +290,7 @@ func ProvideHandlers(
 	apiKeyHandler *APIKeyHandler,
 	usageHandler *UsageHandler,
 	redeemHandler *RedeemHandler,
+	cardShopHandler *CardShopHandler,
 	canvasCardHandler *CanvasCardHandler,
 	subscriptionHandler *SubscriptionHandler,
 	announcementHandler *AnnouncementHandler,
@@ -329,6 +331,7 @@ func ProvideHandlers(
 		APIKey:           apiKeyHandler,
 		Usage:            usageHandler,
 		Redeem:           redeemHandler,
+		CardShop:         cardShopHandler,
 		CanvasCard:       canvasCardHandler,
 		Subscription:     subscriptionHandler,
 		Announcement:     announcementHandler,
@@ -367,6 +370,7 @@ var ProviderSet = wire.NewSet(
 	NewAPIKeyHandler,
 	NewUsageHandler,
 	NewRedeemHandler,
+	NewCardShopHandler,
 	NewCanvasCardHandler,
 	NewSubscriptionHandler,
 	NewAnnouncementHandler,

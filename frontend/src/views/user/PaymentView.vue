@@ -39,11 +39,11 @@
           </div>
           <!-- Top-up Tab -->
           <template v-else-if="activeTab === 'recharge'">
-            <div v-if="enabledMethods.length === 0" class="card workspace-shell py-16 text-center">
+            <div v-if="methodOptions.length === 0" class="card workspace-shell py-16 text-center">
               <p class="surface-muted">{{ t('payment.notAvailable') }}</p>
             </div>
             <!-- 充值台：屏幕、金额键、明细、支付方式和支付键都装在一块带厚度的底座上 -->
-            <div v-else class="recharge-stage">
+            <div v-else-if="!nativeShop || !shop.order" class="recharge-stage" :data-test="nativeShop ? 'shop-recharge' : undefined">
               <div class="recharge-console">
                 <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
                 <div
@@ -52,11 +52,19 @@
                   data-testid="recharge-bonus-notice"
                   v-html="renderedBonusNotice"
                 ></div>
+                <div v-if="nativeShop && !shop.ready" class="shop-message" aria-live="polite">
+                  <div v-if="shop.loading" class="gc-skeleton h-44 w-full"></div>
+                  <template v-else>
+                    <p>{{ t(shop.loadFailed ? 'walletCenter.shop.loadFailed' : 'walletCenter.shop.soldOut') }}</p>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="shop.load">{{ t('common.retry') }}</button>
+                  </template>
+                </div>
                 <AmountInput
+                  v-else-if="!shopSelected || nativeShop"
                   v-model="amount"
-                  :amounts="RECHARGE_AMOUNTS"
-                  :min="globalMinAmount"
-                  :max="globalMaxAmount"
+                  :amounts="nativeShop ? shop.amounts : RECHARGE_AMOUNTS"
+                  :min="nativeShop ? shop.min : globalMinAmount"
+                  :max="nativeShop ? shop.max : globalMaxAmount"
                   :bonus-tiers="rechargeBonusTiers"
                   :bonus-mode="rechargeBonusMode"
                   :currency="selectedCurrency"
@@ -64,15 +72,15 @@
                   <template #readout>
                     <div class="recharge-readout" data-testid="recharge-credited-row">
                       <span class="recharge-readout-label">{{ t('payment.creditedBalance') }}</span>
-                      <strong class="recharge-readout-value" :class="{ 'is-idle': validAmount <= 0 }">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</strong>
+                      <strong class="recharge-readout-value" :class="{ 'is-idle': creditedAmount <= 0 }">{{ withCreditUnit(creditedAmount.toFixed(2)) }}</strong>
                     </div>
                   </template>
                 </AmountInput>
-                <p v-if="amountError" class="recharge-error">{{ amountError }}</p>
+                <p v-if="amountError" class="recharge-error" :data-test="nativeShop ? 'shop-amount-error' : undefined">{{ amountError }}</p>
                 <!-- 有优惠、赠送或手续费时才列明细；到账在屏幕上，实付在支付键上 -->
-                <div v-if="validAmount > 0 && (showActualPay || showBonusRow)" class="recharge-ledger">
+                <div v-if="creditedAmount > 0 && (showActualPay || showBonusRow)" class="recharge-ledger">
                   <div class="recharge-ledger-item">
-                    <span>{{ t('payment.paymentAmount') }}</span>
+                    <span>{{ t(nativeShop ? 'payment.amountLabel' : 'payment.paymentAmount') }}</span>
                     <strong :class="{ 'line-through opacity-50': discountAmount > 0 }">{{ formatSelectedPaymentAmount(validAmount) }}</strong>
                   </div>
                   <div v-if="discountAmount > 0" class="recharge-ledger-item" data-testid="recharge-discount-row">
@@ -92,25 +100,35 @@
                     <strong>{{ formatSelectedPaymentAmount(totalAmount) }}</strong>
                   </div>
                 </div>
-                <div class="recharge-pay-row" data-testid="recharge-checkout-action">
+                <div class="recharge-pay-row" :class="{ 'link-only': shopSelected && !nativeShop }" data-testid="recharge-checkout-action">
                   <PaymentMethodSelector
+                    recharge
                     :methods="methodOptions"
-                    :selected="selectedMethod"
-                    @select="selectedMethod = $event"
+                    :selected="shopSelected ? 'shop' : selectedMethod"
+                    :busy="submitting || shop.submitting"
+                    @select="selectRechargeMethod"
                   />
-                  <button v-support-readonly type="button" class="keycap keycap-ink payment-pay-key recharge-pay-key" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
+                  <button
+                    v-if="!shopSelected || nativeShop" v-support-readonly type="button"
+                    class="keycap keycap-ink payment-pay-key recharge-pay-key"
+                    :data-test="nativeShop ? 'shop-pay' : undefined"
+                    :disabled="!canSubmit || submitting || shop.submitting" @click="handleSubmitRecharge"
+                  >
                     <span class="keycap-skirt"></span>
                     <span class="keycap-face">
-                      <span v-if="submitting" class="flex items-center justify-center gap-2">
+                      <span v-if="submitting || shop.submitting" class="flex items-center justify-center gap-2">
                         <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                        {{ t('common.processing') }}
+                        {{ t(shop.submitting ? 'walletCenter.shop.creating' : 'common.processing') }}
                       </span>
-                      <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}<span class="payment-pay-enter" aria-hidden="true">↵</span></span>
+                      <span v-else>{{ nativeShop ? t('walletCenter.shop.pay') : `${t('payment.createOrder')} ${formatSelectedPaymentAmount(totalAmount)}` }}<span class="payment-pay-enter" aria-hidden="true">↵</span></span>
                     </span>
                   </button>
                 </div>
+                <p v-if="nativeShop && shop.ready" class="shop-promise">{{ t('walletCenter.shop.promise') }}</p>
               </div>
             </div>
+            <ShopOrders v-if="nativeShop" :shop="shop" />
+            <ShopLink v-else-if="shopSelected" />
           </template>
           <!-- Subscribe Tab -->
           <template v-else-if="activeTab === 'subscription'">
@@ -215,7 +233,7 @@
             </template>
           </template>
         </template>
-        <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="card workspace-shell p-4">
+        <div v-if="!shopSelected && (checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="card workspace-shell p-4">
           <div class="flex flex-col items-center gap-3">
             <img v-if="checkout.help_image_url" :src="checkout.help_image_url" alt=""
               class="h-40 max-w-full cursor-pointer rounded-lg object-contain transition-opacity hover:opacity-80"
@@ -272,6 +290,7 @@
 
 <script setup lang="ts">
 import '@/styles/keycap.css'
+import '@/styles/recharge-stage.css'
 import { withCreditUnit } from '@/utils/credits'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -320,7 +339,10 @@ import { planValiditySuffix as validitySuffixOf } from '@/components/payment/val
 import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSelector.vue'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
-import { walletPathForOrder } from '@/router/walletRedirect'
+import { shopRechargeEnabled, walletPathForOrder } from '@/router/walletRedirect'
+import { useShopRecharge } from '@/components/gotocc/wallet/useShopRecharge'
+import ShopOrders from '@/components/gotocc/wallet/ShopOrders.vue'
+import ShopLink from '@/components/gotocc/wallet/ShopLink.vue'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -338,7 +360,7 @@ const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
 const props = defineProps<{ tab: 'recharge' | 'subscription' }>()
-const emit = defineEmits<{ 'update:tab': [tab: 'recharge' | 'subscription'] }>()
+const emit = defineEmits<{ 'update:tab': [tab: 'recharge' | 'subscription']; 'embed-shop': [embedded: boolean] }>()
 // 选项卡由「充值与订阅」页决定，切换时本组件重新挂载。
 const activeTab = computed(() => props.tab)
 const amount = ref<number | null>(null)
@@ -535,13 +557,6 @@ const renderedHelpText = computed(() => DOMPurify.sanitize(
   marked.parse(checkout.value.help_text || '', { async: false, gfm: true, breaks: false }),
 ))
 
-// 充值赠送活动文案：后台 Markdown 配置，空字符串时金额卡顶部不渲染
-const renderedBonusNotice = computed(() => {
-  const raw = (checkout.value.recharge_bonus_notice || '').trim()
-  if (!raw) return ''
-  return DOMPurify.sanitize(marked.parse(raw, { async: false, gfm: true, breaks: true }))
-})
-
 // 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
 // 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
 const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
@@ -549,15 +564,50 @@ const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPub
 const tabs = computed(() => {
   const result: { value: 'recharge' | 'subscription'; label: string }[] = []
   if (subscriptionEnabled.value) result.push({ value: 'subscription', label: t('payment.tabSubscribe') })
-  if (!checkout.value.balance_disabled) result.push({ value: 'recharge', label: t('payment.tabTopUp') })
+  if (!checkout.value.balance_disabled || shopEnabled.value) result.push({ value: 'recharge', label: t('payment.tabTopUp') })
   return result
 })
 
-const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
+// 余额充值只走支付宝或小铺。套餐购买仍按后台渠道配置结算。
+const shopEnabled = computed(() => activeTab.value === 'recharge' && !adminSupportContext.value && shopRechargeEnabled(appStore.cachedPublicSettings))
+const visibleMethods = computed<CheckoutInfoResponse['methods']>(() => {
+  const methods = getVisibleMethods(checkout.value.methods)
+  if (activeTab.value === 'subscription') return methods
+  if (checkout.value.balance_disabled || !methods.alipay) return {}
+  return { alipay: methods.alipay }
+})
+const shopSelected = computed(() => !loading.value && shopEnabled.value && (
+  route.query.method === 'shop' || !visibleMethods.value.alipay || visibleMethods.value.alipay.available === false
+))
+const nativeShop = computed(() => shopSelected.value && appStore.cachedPublicSettings?.payment_redeem_purchase_mode === 'native')
+const shop = useShopRecharge(nativeShop, amount)
+watch(() => shopSelected.value && appStore.cachedPublicSettings?.payment_redeem_purchase_mode === 'iframe',
+  embedded => emit('embed-shop', embedded), { immediate: true })
+
+function selectRechargeMethod(method: string) {
+  const query = { ...route.query }
+  if (method === 'shop') query.method = 'shop'
+  else delete query.method
+  errorMessage.value = ''
+  errorHintMessage.value = ''
+  void router.replace({ path: route.path, query, hash: route.hash })
+}
+
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 const validAmount = computed(() => amount.value ?? 0)
-const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
-const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode))
+// 支付宝与小铺按整笔充值金额使用同一套赠金阶梯。外部收银台无法抵扣现金折扣。
+const bonusConfig = computed(() => {
+  if (!shopSelected.value) return checkout.value
+  if (!nativeShop.value || !shop.ready || normalizeRechargeBonusMode(shop.catalog?.recharge_bonus_mode) === 'discount') return null
+  return shop.catalog
+})
+const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(bonusConfig.value?.recharge_bonus_tiers))
+const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(bonusConfig.value?.recharge_bonus_mode))
+const renderedBonusNotice = computed(() => {
+  const raw = bonusConfig.value?.recharge_bonus_notice?.trim()
+  if (!raw) return ''
+  return DOMPurify.sanitize(marked.parse(raw, { async: false, gfm: true, breaks: true }))
+})
 
 // Check if an amount fits a method's [min, max]. 0 = no limit.
 function amountFitsMethod(amt: number, methodType: string): boolean {
@@ -585,7 +635,7 @@ const globalMaxAmount = computed(() => {
 
 // Selected method's limits (for validation and error messages)
 const selectedLimit = computed(() => visibleMethods.value[selectedMethod.value])
-const selectedCurrency = computed(() => normalizePaymentCurrency(selectedLimit.value?.currency))
+const selectedCurrency = computed(() => nativeShop.value ? 'CNY' : normalizePaymentCurrency(selectedLimit.value?.currency))
 const localeCode = computed(() => {
   const raw = i18n.locale as unknown
   if (typeof raw === 'string') return raw
@@ -638,22 +688,19 @@ const bonusQuote = computed(() => quoteRechargeBonus(rechargeBonusTiers.value, v
 }))
 const payBaseAmount = computed(() => bonusQuote.value.payBase)
 const discountAmount = computed(() => roundPaymentAmount(validAmount.value - payBaseAmount.value, selectedCurrency.value))
-const creditedAmount = computed(() => bonusQuote.value.credited)
+const canPayShop = computed(() => nativeShop.value && shop.ready && !!shop.plan)
+const creditedAmount = computed(() => shopSelected.value && !canPayShop.value ? 0 : bonusQuote.value.credited)
 const showBonusRow = computed(() => bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
 
-const methodOptions = computed<PaymentMethodOption[]>(() =>
-  enabledMethods.value.map((type) => {
-    const ml = visibleMethods.value[type]
-    return {
-      type,
-      display_name: ml?.display_name,
-      fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(payBaseAmount.value, type),
-    }
-  })
-)
+const methodOptions = computed<PaymentMethodOption[]>(() => {
+  const options: PaymentMethodOption[] = []
+  const alipay = visibleMethods.value.alipay
+  if (alipay) options.push({ type: 'alipay', fee_rate: alipay.fee_rate ?? 0, available: alipay.available !== false })
+  if (shopEnabled.value) options.push({ type: 'shop', fee_rate: 0, available: true })
+  return options
+})
 
-const feeRate = computed(() => checkout.value?.recharge_fee_rate ?? 0)
+const feeRate = computed(() => shopSelected.value ? 0 : checkout.value.recharge_fee_rate)
 const feeAmount = computed(() =>
   feeRate.value > 0 && payBaseAmount.value > 0
     ? Math.ceil(((payBaseAmount.value * feeRate.value) / 100) * 100) / 100
@@ -668,11 +715,7 @@ const showActualPay = computed(() => feeRate.value > 0 || discountAmount.value >
 
 const amountError = computed(() => {
   if (validAmount.value <= 0) return ''
-  // No method can handle this amount
-  if (!enabledMethods.value.some((m) => amountFitsMethod(payBaseAmount.value, m))) {
-    return t('payment.amountNoMethod')
-  }
-  // Selected method can't handle this amount (but others can)
+  if (shopSelected.value) return nativeShop.value && shop.ready && !shop.plan ? t('walletCenter.shop.amountError') : ''
   const ml = selectedLimit.value
   if (ml) {
     if (ml.single_min > 0 && payBaseAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
@@ -681,8 +724,9 @@ const amountError = computed(() => {
   return ''
 })
 
-const canSubmit = computed(() =>
-  validAmount.value > 0
+const canSubmit = computed(() => shopSelected.value
+  ? canPayShop.value
+  : validAmount.value > 0
     && amountFitsMethod(payBaseAmount.value, selectedMethod.value)
     && selectedLimit.value?.available !== false
 )
@@ -793,6 +837,7 @@ function cancelPlan() {
 
 async function handleSubmitRecharge() {
   if (!canSubmit.value || submitting.value) return
+  if (nativeShop.value) return shop.pay()
   await createOrder(validAmount.value, 'balance')
 }
 
@@ -1135,15 +1180,13 @@ function applyScenarioError(err: unknown, paymentMethod: string): boolean {
 
 async function resumeWechatPaymentFromQuery() {
   const resume = parseWechatResumeRoute(route.query, checkout.value.plans, validAmount.value)
-  if (!resume) {
+  if (!resume || resume.orderType !== 'subscription' || activeTab.value !== 'subscription') {
+    if (hasWechatResumeQuery(route.query)) await router.replace({ path: route.path, query: stripWechatResumeQuery(route.query) })
     return
   }
 
   selectedMethod.value = resume.paymentType
-  if (resume.orderType === 'balance' && resume.orderAmount > 0) {
-    amount.value = resume.orderAmount
-  }
-  if (resume.orderType === 'subscription' && resume.planId) {
+  if (resume.planId) {
     selectedPlan.value = checkout.value.plans.find(plan => plan.id === resume.planId) ?? null
   }
 
@@ -1169,7 +1212,7 @@ async function resumeWechatPaymentFromQuery() {
 
 let checkoutRequest = 0
 useQuoteRefresh(async () => {
-  if (loading.value || paymentPhase.value !== 'select' || submitting.value) return
+  if (activeTab.value !== 'subscription' || loading.value || paymentPhase.value !== 'select' || submitting.value) return
   const request = ++saleQuoteRequest
   const response = await paymentAPI.getCheckoutInfo()
   if (request !== saleQuoteRequest || paymentPhase.value !== 'select' || submitting.value) return
@@ -1198,6 +1241,7 @@ function applyTranslatedGroupNames() {
   }
 }
 useLocaleRefresh(async () => {
+  if (activeTab.value !== 'subscription') return
   const request = ++checkoutRequest
   const res = await paymentAPI.getCheckoutInfo()
   if (request !== checkoutRequest) return
@@ -1208,6 +1252,7 @@ useLocaleRefresh(async () => {
 })
 onMounted(async () => {
   try {
+    if (activeTab.value === 'recharge' && (!resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.payment) || appStore.cachedPublicSettings?.payment_balance_disabled)) return
     const res = await paymentAPI.getCheckoutInfo()
     checkout.value = res.data
     applyTranslatedGroupNames()
@@ -1233,7 +1278,9 @@ onMounted(async () => {
         window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY),
         { resumeToken: routeResumeToken },
       )
-      if (restored) {
+      if (restored && (activeTab.value === 'subscription'
+        ? restored.orderType === 'subscription'
+        : restored.orderType !== 'subscription' && normalizeVisibleMethod(restored.paymentType) === 'alipay' && route.query.method !== 'shop')) {
         paymentState.value = restored
         paymentPhase.value = 'paying'
         const restoredMethod = normalizeVisibleMethod(restored.paymentType)
@@ -1241,13 +1288,13 @@ onMounted(async () => {
         if (restoredMethod) {
           selectedMethod.value = restoredMethod
         }
-      } else {
+      } else if (!restored) {
         removeRecoverySnapshot()
       }
     }
     if (!adminSupportContext.value) await resumeWechatPaymentFromQuery()
     // 只开订阅、关了余额充值的站点，充值选项卡转到订阅。
-    if (activeTab.value === 'recharge' && checkout.value.balance_disabled && subscriptionEnabled.value) {
+    if (activeTab.value === 'recharge' && checkout.value.balance_disabled && !shopEnabled.value && subscriptionEnabled.value) {
       emit('update:tab', 'subscription')
     }
     openRenewal()
@@ -1276,50 +1323,10 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 
 <style scoped>
 .payment-activity { border-radius: var(--surface-radius); }
+.shop-message { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; min-height: 11rem; color: var(--surface-muted); }
+.shop-promise { margin-top: 16px; font-size: 13px; text-align: center; color: var(--surface-muted); }
+.recharge-pay-row.link-only { margin-top: 0; grid-template-columns: minmax(0, 1fr); max-width: 36rem; }
 
-/* 支付键：整行的墨色键帽，文字后面带一个回车符 */
-.payment-pay-key { --keycap-wall: 12px; --keycap-inset: 4px; --keycap-round: 1.25; width: 100%; height: 64px; font-size: 17px; font-weight: 800; letter-spacing: .02em; }
-.payment-pay-enter { margin-left: 14px; font-weight: 600; opacity: .85; }
-
-/* 充值台：奶白色的台面，下面垫一块往后倒的底座（::before）显出厚度，背后一道虚线弧当陈设 */
-.recharge-stage { position: relative; isolation: isolate; padding: 40px 6px 34px; container: recharge-stage / inline-size; }
-.recharge-stage::before {
-  content: '';
-  position: absolute;
-  inset: 6px 1% 40%;
-  border: 2px dashed rgb(150 128 98 / 22%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-.dark .recharge-stage::before { border-color: rgb(255 255 255 / 8%); }
-.recharge-console {
-  position: relative;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 22px 26px 30px;
-  border-radius: calc(var(--surface-radius) * 2.25);
-  background: linear-gradient(180deg, #fffdfa 0%, #f8f2ea 100%);
-  box-shadow: inset 0 2px 0 #ffffff, inset 0 0 0 1px rgb(255 255 255 / 85%), 0 0 0 1px rgb(160 130 90 / 14%);
-}
-.recharge-console::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 10px -3px -16px;
-  border-radius: calc(var(--surface-radius) * 2.5);
-  background: linear-gradient(180deg, #efe6d9 0%, #e3d5c0 70%, #d2bfa3 100%);
-  box-shadow: inset 0 -2px 1px rgb(110 80 42 / 22%), 0 2px 3px rgb(92 66 32 / 18%), 0 44px 60px -28px rgb(92 66 32 / 40%);
-  transform: perspective(1600px) rotateX(6deg);
-  transform-origin: 50% 100%;
-}
-.dark .recharge-console {
-  background: linear-gradient(180deg, #36322e 0%, #2b2825 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 0 0 1px rgb(0 0 0 / 40%);
-}
-.dark .recharge-console::before {
-  background: linear-gradient(180deg, #24211f 0%, #181615 70%, #0e0d0c 100%);
-  box-shadow: inset 0 -2px 1px rgb(255 255 255 / 5%), 0 44px 60px -28px rgb(0 0 0 / 75%);
-}
 /* 限时活动：台面最上面一条红底金字的喜庆横幅，右端撒几粒金点；内容是后台配置的 Markdown。
    颜色放在变量里、在渐变中引用，跟键帽一样不随卡片透明度变淡。 */
 .recharge-notice {
@@ -1345,16 +1352,6 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 }
 .recharge-notice :deep(strong) { color: #ffe08a; }
 
-/* 屏幕右边的到账读数：竖线隔开，大号粗体数字 */
-.recharge-readout { display: flex; flex: 0 1 auto; align-items: baseline; gap: 14px; padding-left: 24px; border-left: 1px solid rgb(150 120 80 / 20%); }
-.dark .recharge-readout { border-left-color: rgb(255 255 255 / 10%); }
-.recharge-readout-label { font-size: 14px; font-weight: 700; color: var(--surface-text); white-space: nowrap; }
-.recharge-readout-value { font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; color: var(--surface-text); font-variant-numeric: tabular-nums; }
-.recharge-readout-value.is-idle { color: var(--surface-muted); }
-
-.recharge-error { margin-top: 14px; text-align: center; font-size: 13px; font-weight: 600; color: #b45309; }
-.dark .recharge-error { color: #fcd34d; }
-
 /* 明细：虚线隔开的一行读数 */
 .recharge-ledger {
   display: flex;
@@ -1369,22 +1366,12 @@ watch(() => route.query.group, () => { if (!loading.value) openRenewal() })
 .recharge-ledger-item + .recharge-ledger-item { border-left: 1px solid rgb(150 128 98 / 28%); }
 .recharge-ledger-item strong { font-size: 17px; font-weight: 800; color: var(--surface-text); font-variant-numeric: tabular-nums; }
 
-/* 最后一排：左边支付方式，右边大支付键 */
-.recharge-pay-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: end;
-  gap: 14px 20px;
-  margin-top: 26px;
+@media (min-width: 960px) and (max-height: 920px) {
+  .recharge-notice { padding-block: 7px; margin-bottom: 12px; }
+  .recharge-ledger { margin-top: 14px; padding-top: 8px; }
+  .shop-promise { margin-top: 9px; }
 }
-.recharge-pay-key { font-size: 20px; }
 @container recharge-stage (max-width: 760px) {
-  .recharge-stage { padding: 24px 0 30px; }
-  .recharge-stage::before { display: none; }
-  .recharge-console { padding: 16px 14px 22px; }
-  .recharge-pay-row { grid-template-columns: minmax(0, 1fr); }
-  .recharge-readout { flex: 1 1 100%; justify-content: space-between; padding-left: 0; border-left: 0; }
-  .recharge-readout-value { font-size: 24px; }
   .recharge-ledger-item { padding: 2px 12px; }
   .recharge-ledger-item + .recharge-ledger-item { border-left: 0; }
   .recharge-notice { padding: 10px 40px 10px 14px; font-size: 14px; }

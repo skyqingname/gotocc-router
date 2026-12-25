@@ -48,7 +48,7 @@ export interface PaymentConfig {
   help_image_url: string
   redeem_purchase_enabled?: boolean
   redeem_purchase_url?: string
-  redeem_purchase_mode?: 'iframe' | 'new_tab'
+  redeem_purchase_mode?: 'iframe' | 'new_tab' | 'native'
   help_text: string
   stripe_publishable_key: string
 }
@@ -72,8 +72,18 @@ export interface MethodLimitsResponse {
   global_max: number  // widest max across all methods; 0 = no maximum
 }
 
+/** 站内充值共用同一套活动，无需同时启用两个支付渠道。 */
+export interface RechargeBonusConfig {
+  /** 充值赠送阶梯（按 min_amount 升序）；缺失/空数组 = 不赠送 */
+  recharge_bonus_tiers?: RechargeBonusTier[]
+  /** 阶梯模式：bonus 赠金 / discount 折扣；缺失按 bonus */
+  recharge_bonus_mode?: string
+  /** 充值页金额区顶部的 Markdown 活动文案；空 = 不展示 */
+  recharge_bonus_notice?: string
+}
+
 /** Response from /payment/checkout-info API — single call for the payment page */
-export interface CheckoutInfoResponse {
+export interface CheckoutInfoResponse extends RechargeBonusConfig {
   methods: Record<string, MethodLimit>
   global_min: number
   global_max: number
@@ -84,15 +94,9 @@ export interface CheckoutInfoResponse {
   /** Retired configuration field; always 0 (no FX). */
   subscription_usd_to_cny_rate: number
   recharge_fee_rate: number
-  /** 充值赠送阶梯（按 min_amount 升序）；缺失/空数组 = 不赠送 */
-  recharge_bonus_tiers?: RechargeBonusTier[]
-  /** 阶梯模式：bonus 赠金 / discount 折扣；缺失按 bonus */
-  recharge_bonus_mode?: string
-  /** 充值页金额区顶部的 Markdown 活动文案；空 = 不展示 */
-  recharge_bonus_notice?: string
   redeem_purchase_enabled?: boolean
   redeem_purchase_url?: string
-  redeem_purchase_mode?: 'iframe' | 'new_tab'
+  redeem_purchase_mode?: 'iframe' | 'new_tab' | 'native'
   help_text: string
   help_image_url: string
   stripe_publishable_key: string

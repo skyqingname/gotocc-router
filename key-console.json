@@ -2,8 +2,15 @@
   "window_rpm_default": 5,
   "endpoint_probe": {
     "timeout_ms": 8000,
+    "samples": 3,
+    "prefer_primary_within_ms": 30,
+    "min_visible_ms": 1200,
     "primary_probe_path": "/health",
-    "storage_key": "gotocc_api_endpoint"
+    "storage_key": "gotocc_api_endpoint",
+    "first_visit_storage_prefix": "gotocc_route_check_"
+  },
+  "list": {
+    "filters_from": 6
   },
   "key_reveal": {
     "settle_start_ms": 190,

@@ -127,7 +127,9 @@
                     : 'badge-primary'
               ]"
             >
-              {{ value === 'balance_cashback' ? t('balanceCashback.historyTitle') : t('admin.redeem.types.' + value) }}
+              <template v-if="value === 'shop_recharge_bonus'">{{ t('walletCenter.shop.bonusTitle') }}</template>
+              <template v-else-if="value === 'balance_cashback'">{{ t('balanceCashback.historyTitle') }}</template>
+              <template v-else>{{ t('admin.redeem.types.' + value) }}</template>
             </span>
           </template>
 
@@ -136,7 +138,7 @@
             <p v-if="row.affiliate_principal" class="mb-1 text-xs surface-muted">{{ t('admin.redeem.affiliatePrincipal') }} · {{ row.affiliate_principal }} {{ row.affiliate_currency }}</p>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               <template v-if="row.type === 'balance_cashback'">{{ withCreditUnit(formatCashbackAmount(value, locale)) }}</template>
-              <template v-else-if="row.type === 'balance'">{{ withCreditUnit(value.toFixed(2)) }}</template>
+              <template v-else-if="row.type === 'balance' || row.type === 'welfare_balance' || row.type === 'shop_recharge_bonus'">{{ withCreditUnit(value.toFixed(2)) }}</template>
               <template v-else-if="row.type === 'group_balance'">
                 {{ withCreditUnit(value.toFixed(2)) }}
                 <span v-if="row.group" class="ml-1 text-xs surface-muted"
@@ -916,9 +918,11 @@ const balanceGroupOptions = computed(() =>
 
 const filterTypeOptions = computed(() => [
   { value: '', label: t('admin.redeem.allTypes') },
+  { value: 'shop_recharge_bonus', label: t('walletCenter.shop.bonusTitle') },
   { value: 'balance_cashback', label: t('balanceCashback.historyTitle') },
   { value: 'balance', label: t('admin.redeem.balance') },
   { value: 'group_balance', label: t('admin.redeem.types.group_balance') },
+  { value: 'welfare_balance', label: t('admin.redeem.types.welfare_balance') },
   { value: 'concurrency', label: t('admin.redeem.concurrency') },
   { value: 'subscription', label: t('admin.redeem.subscription') },
   { value: 'invitation', label: t('admin.redeem.invitation') }
@@ -1066,7 +1070,7 @@ watch(
 )
 
 const buildRedeemQueryFilters = () => ({
-  type: (filters.type || undefined) as RedeemCodeType | undefined,
+  type: (filters.type || undefined) as RedeemCode['type'] | undefined,
   status: (filters.status || undefined) as 'used' | 'expired' | 'unused' | 'disabled' | undefined,
   search: searchQuery.value || undefined,
   sort_by: sortState.sort_by,
