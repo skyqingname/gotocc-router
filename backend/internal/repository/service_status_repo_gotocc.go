@@ -26,10 +26,10 @@ func NewServiceStatusRepository(db *sql.DB) service.ServiceStatusRepository {
 //     同一请求已有用量记录的错误（换号前的中间失败、断流时补写的错误）以用量为准；同一请求的多条错误只算一次。
 //
 // 一行一个（分组, 时间格），另有一行（分组）汇总：首字中位数只看成功请求，缓存命中率 = 缓存读 ÷（新输入 + 缓存读 + 缓存写）。
-// 「最近」是 $6 之后最新的 $5 次请求。
+// 「最近」是 $6 之后最新的 $5 次请求。末列是有用量记录的用户数，只用来排出分组的热门名次。
 const serviceStatusSQL = `
 WITH usage_events AS (
-  SELECT ul.group_id, ul.created_at,
+  SELECT ul.group_id, ul.user_id, ul.created_at,
          NOT (ul.completion_status = 'incomplete' OR (ul.completion_status = 'unknown' AND ul.is_complete IS FALSE)) AS ok,
          CASE WHEN ul.timing_version = 1 AND ul.first_output_kind IS NOT NULL THEN ul.first_token_ms END AS ttft,
          ul.input_tokens, ul.cache_read_tokens, ul.cache_creation_tokens
@@ -52,9 +52,9 @@ WITH usage_events AS (
     )
   ORDER BY k.request_key, e.created_at DESC
 ), events AS (
-  SELECT group_id, created_at, ok, ttft, input_tokens, cache_read_tokens, cache_creation_tokens FROM usage_events
+  SELECT group_id, user_id, created_at, ok, ttft, input_tokens, cache_read_tokens, cache_creation_tokens FROM usage_events
   UNION ALL
-  SELECT group_id, created_at, FALSE, NULL, 0, 0, 0 FROM error_events
+  SELECT group_id, NULL, created_at, FALSE, NULL, 0, 0, 0 FROM error_events
 ), ranked AS (
   SELECT events.*,
          LEAST(FLOOR(EXTRACT(EPOCH FROM created_at - $1) / $3)::int, $4 - 1) AS bucket,
@@ -66,7 +66,7 @@ SELECT group_id, bucket,
        COUNT(*) FILTER (WHERE recent), COUNT(*) FILTER (WHERE recent AND ok),
        percentile_cont(0.5) WITHIN GROUP (ORDER BY ttft) FILTER (WHERE ok AND ttft IS NOT NULL),
        COALESCE(SUM(input_tokens) FILTER (WHERE ok), 0), COALESCE(SUM(cache_read_tokens) FILTER (WHERE ok), 0),
-       COALESCE(SUM(cache_creation_tokens) FILTER (WHERE ok), 0)
+       COALESCE(SUM(cache_creation_tokens) FILTER (WHERE ok), 0), COUNT(DISTINCT user_id)
 FROM ranked
 GROUP BY GROUPING SETS ((group_id, bucket), (group_id))`
 
@@ -81,10 +81,10 @@ func (r *serviceStatusRepository) Read(ctx context.Context, start, end time.Time
 	for rows.Next() {
 		var id int64
 		var index sql.NullInt64
-		var total, success, recentTotal, recentSuccess int
+		var total, success, recentTotal, recentSuccess, users int
 		var ttft sql.NullFloat64
 		var input, cacheRead, cacheWrite int64
-		if err := rows.Scan(&id, &index, &total, &success, &recentTotal, &recentSuccess, &ttft, &input, &cacheRead, &cacheWrite); err != nil {
+		if err := rows.Scan(&id, &index, &total, &success, &recentTotal, &recentSuccess, &ttft, &input, &cacheRead, &cacheWrite, &users); err != nil {
 			return nil, err
 		}
 		item := stats[id]
@@ -102,6 +102,7 @@ func (r *serviceStatusRepository) Read(ctx context.Context, start, end time.Time
 			item.TTFTP50Ms = &value
 		}
 		item.InputTokens, item.CacheReadTokens, item.CacheWriteTokens = input, cacheRead, cacheWrite
+		item.Users = users
 	}
 	return stats, rows.Err()
 }

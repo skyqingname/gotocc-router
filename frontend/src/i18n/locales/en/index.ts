@@ -23,6 +23,7 @@ import inspection from './inspection'
 import billingRates from './billingRates'
 import nativeAccess from './nativeAccess'
 import keyConsole from './keyConsole'
+import keyFlow from './keyFlow'
 import consoleGuide from './consoleGuide'
 import consoleTips from './consoleTips'
 import accountHub from './accountHub'
@@ -38,6 +39,7 @@ export default {
   ...billingRates,
   ...nativeAccess,
   ...keyConsole,
+  ...keyFlow,
   ...consoleGuide,
   ...consoleTips,
   ...accountHub,
