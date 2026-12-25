@@ -115,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -220,6 +220,15 @@ async function checkIn() {
   }
 }
 
+// 跨过站点午夜时同步签到日和节日主题，计时不依赖用户所在时区。
+watch(current, (overview, _, onCleanup) => {
+  if (!overview?.next_day_in_ms) return
+  const timer = window.setTimeout(() => {
+    gained.value = null
+    void load()
+  }, overview.next_day_in_ms)
+  onCleanup(() => window.clearTimeout(timer))
+})
 onMounted(() => { void load() })
 </script>
 

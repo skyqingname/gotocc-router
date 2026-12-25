@@ -97,8 +97,8 @@ export async function listTeamOptions(): Promise<TeamOption[]> {
   return data
 }
 
-export async function listTeamUsage(range: TeamUsageRange): Promise<TeamUsageRankItem[]> {
-  const { data } = await apiClient.get<{ items: TeamUsageRankItem[] }>('/admin/usage/teams', { params: range })
+export async function listTeamUsage(params: TeamUsageRange & Record<string, unknown>): Promise<TeamUsageRankItem[]> {
+  const { data } = await apiClient.get<{ items: TeamUsageRankItem[] }>('/admin/usage/teams', { params })
   return data.items
 }
 

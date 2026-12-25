@@ -43,7 +43,11 @@ func (h *UsageHandler) Teams(c *gin.Context) {
 	if !ok {
 		return
 	}
-	items, err := h.teamUsage.List(c.Request.Context(), start, end, g)
+	filters, ok := parseAdminUsageFilters(c)
+	if !ok {
+		return
+	}
+	items, err := h.teamUsage.List(c.Request.Context(), start, end, g, filters)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

@@ -211,12 +211,16 @@ function openEdit(item: AdminWelfarePack) {
 }
 
 async function save() {
-  saving.value = true
-  const { timezone } = view.value!
   const { opens, closes, ...fields } = form
-  const input = { ...fields, opens_at: fromZonedInput(opens, timezone), closes_at: fromZonedInput(closes, timezone) }
-  const { id } = editing.value!
+  if (!opens || !closes || opens >= closes) {
+    app.showError(t('welfare.admin.errors.WELFARE_TIME_INVALID'))
+    return
+  }
+  saving.value = true
   try {
+    const { id } = editing.value!
+    const { timezone } = view.value!
+    const input = { ...fields, opens_at: fromZonedInput(opens, timezone), closes_at: fromZonedInput(closes, timezone) }
     const saved = id ? await updateWelfarePack(id, input) : await createWelfarePack(input)
     app.showSuccess(t(id ? 'welfare.admin.form.updated' : 'welfare.admin.form.created', { n: saved.issue_no }))
     editing.value = null

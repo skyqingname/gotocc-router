@@ -68,6 +68,9 @@ const lead = computed(() => t(props.festive === 'christmas' ? 'welfare.festive.l
 }))
 
 async function redeem() {
+  // 用户可以在到账前关闭弹窗，或切换到另一期的领取记录。
+  const pack = props.pack!
+  const original = pack.claim!
   redeeming.value = true
   const used = new Map<string, string>()
   try {
@@ -78,8 +81,8 @@ async function redeem() {
   } catch (err) {
     app.showError(extractApiErrorMessage(err, t('welfare.dialog.redeemFailed')))
   } finally {
-    const codes = claim.value!.codes.map(item => used.has(item.code) ? { ...item, used: true, used_at: used.get(item.code)! } : item)
-    emit('redeemed', { ...props.pack!, claim: { ...claim.value!, codes } })
+    const codes = original.codes.map(item => used.has(item.code) ? { ...item, used: true, used_at: used.get(item.code)! } : item)
+    emit('redeemed', { ...pack, claim: { ...original, codes } })
     redeeming.value = false
     await auth.refreshUser()
   }

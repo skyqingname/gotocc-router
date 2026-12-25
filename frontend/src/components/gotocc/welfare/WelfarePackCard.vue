@@ -232,8 +232,8 @@ function showHistoryCodes(past: WelfarePack) {
 
 // 码存进余额后，弹窗里的状态跟着变，本期的话主卡一起更新。
 function onRedeemed(updated: WelfarePack) {
-  dialog.value = { pack: updated, reveal: false }
-  if (pack.value!.id === updated.id) overview.value = { ...overview.value!, pack: updated }
+  if (dialog.value?.pack.id === updated.id) dialog.value = { pack: updated, reveal: false }
+  if (pack.value?.id === updated.id) overview.value = { ...overview.value!, pack: updated }
 }
 
 onMounted(() => { void load() })

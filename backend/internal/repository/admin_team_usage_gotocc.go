@@ -49,12 +49,15 @@ func (r *adminTeamUsageRepository) Options(ctx context.Context) ([]service.Usage
 	return items, rows.Err()
 }
 
-func (r *adminTeamUsageRepository) List(ctx context.Context, start, end time.Time, granularity string) ([]service.UsageTeamItem, error) {
+func (r *adminTeamUsageRepository) List(ctx context.Context, start, end time.Time, granularity string, filters UsageLogFilters) ([]service.UsageTeamItem, error) {
+	where, args := usageLogRangeWhere(filters, start, end)
+	args = append(args, start.Location().String(), safeDateFormat(granularity))
+	bucket := fmt.Sprintf("to_char(created_at AT TIME ZONE $%d,$%d)", len(args)-1, len(args))
 	rows, err := r.db.QueryContext(ctx, `
  WITH scoped AS (
   SELECT team_id,user_id,created_at,actual_cost,`+usageTeamTokensSQL+` AS tokens,
-         to_char(created_at AT TIME ZONE $3,$4) AS bucket
-  FROM usage_logs WHERE team_id IS NOT NULL AND created_at >= $1 AND created_at < $2
+         `+bucket+` AS bucket
+  FROM usage_logs `+where+` AND team_id IS NOT NULL
  ), totals AS (
   SELECT team_id,COUNT(DISTINCT user_id) AS active_members,COUNT(*) AS requests,SUM(tokens) AS tokens,
          SUM(actual_cost) AS actual_cost,MAX(created_at) AS last_used_at FROM scoped GROUP BY team_id
@@ -68,7 +71,7 @@ func (r *adminTeamUsageRepository) List(ctx context.Context, start, end time.Tim
  FROM teams t `+usageTeamOwnerSQL+`
  LEFT JOIN totals s ON s.team_id=t.id LEFT JOIN trends tr ON tr.team_id=t.id
  WHERE t.deleted_at IS NULL OR s.team_id IS NOT NULL
- ORDER BY s.actual_cost DESC NULLS LAST,t.name,t.id`, start, end, start.Location().String(), safeDateFormat(granularity))
+ ORDER BY s.actual_cost DESC NULLS LAST,t.name,t.id`, args...)
 	if err != nil {
 		return nil, err
 	}

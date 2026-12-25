@@ -297,6 +297,10 @@ const breakdownFilters = computed(() => {
   if (filters.value.request_type != null) f.request_type = filters.value.request_type
   if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
+  if (filters.value.billing_mode) f.billing_mode = filters.value.billing_mode
+  if (filters.value.completion_status) f.completion_status = filters.value.completion_status
+  if (filters.value.usage_source) f.usage_source = filters.value.usage_source
+  if (filters.value.upstream_model_mismatch != null) f.upstream_model_mismatch = filters.value.upstream_model_mismatch
   return f
 })
 
@@ -505,17 +509,9 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
     const baseParams = {
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
-      user_id: filters.value.user_id,
-      team_id: filters.value.team_id ?? undefined,
+      ...breakdownFilters.value,
       model: filters.value.model,
-      api_key_id: filters.value.api_key_id,
-      account_id: filters.value.account_id,
-      group_id: filters.value.group_id,
-      request_type: requestType,
       stream: legacyStream === null ? undefined : legacyStream,
-      native_compaction_v2: filters.value.native_compaction_v2,
-      billing_type: filters.value.billing_type,
-	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
     }
 
     const response = await adminAPI.dashboard.getModelStats({ ...baseParams, model_source: source })
@@ -557,17 +553,9 @@ const loadChartData = async () => {
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
       granularity: granularity.value,
-      user_id: filters.value.user_id,
-      team_id: filters.value.team_id ?? undefined,
+      ...breakdownFilters.value,
       model: filters.value.model,
-      api_key_id: filters.value.api_key_id,
-      account_id: filters.value.account_id,
-      group_id: filters.value.group_id,
-      request_type: requestType,
       stream: legacyStream === null ? undefined : legacyStream,
-      native_compaction_v2: filters.value.native_compaction_v2,
-      billing_type: filters.value.billing_type,
-	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
       include_stats: false,
       include_trend: true,
       include_model_stats: false,
@@ -579,6 +567,22 @@ const loadChartData = async () => {
     groupStats.value = snapshot.groups || []
   } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
+// 切换团队时不能在新标签下保留上个团队的数字，即便接下来的请求失败。
+watch(() => filters.value.team_id, () => {
+  usageLogs.value = []
+  pagination.total = 0
+  usageStats.value = null
+  trendData.value = []
+  groupStats.value = []
+  requestedModelStats.value = []
+  upstreamModelStats.value = []
+  mappingModelStats.value = []
+  inboundEndpointStats.value = []
+  upstreamEndpointStats.value = []
+  endpointPathStats.value = []
+  errRows.value = []
+  errTotal.value = 0
+})
 const applyFilters = () => {
   pagination.page = 1
   invalidateModelStatsCache()
@@ -590,6 +594,8 @@ const applyFilters = () => {
   if (activeTab.value === 'errors') {
     loadAdminErrors()
   } else {
+    ++errorRequest
+    errLoading.value = false
     errRows.value = []
   }
 }
@@ -913,7 +919,9 @@ const selectedErrorId = ref<number | null>(null)
 const toRFC3339 = (d: string | undefined, endOfDay = false): string | undefined =>
   d ? new Date(d + (endOfDay ? 'T23:59:59.999' : 'T00:00:00')).toISOString() : undefined
 
+let errorRequest = 0
 const loadAdminErrors = async () => {
+  const current = ++errorRequest
   errLoading.value = true
   try {
     const resp = await listErrorLogs({
@@ -935,13 +943,15 @@ const loadAdminErrors = async () => {
       sort_by: errSortBy.value,
       sort_order: errSortOrder.value,
     })
+    if (current !== errorRequest) return
     errRows.value = resp.items
     errTotal.value = resp.total
   } catch (error) {
+    if (current !== errorRequest) return
     console.error('Failed to load admin errors:', error)
     appStore.showError(t('usage.errors.failedToLoad'))
   } finally {
-    errLoading.value = false
+    if (current === errorRequest) errLoading.value = false
   }
 }
 

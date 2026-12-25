@@ -83,6 +83,7 @@ type DailyCheckinMilestoneView struct {
 type DailyCheckinOverview struct {
 	Timezone           string                      `json:"timezone"`
 	Today              string                      `json:"today"`
+	NextDayInMS        int64                       `json:"next_day_in_ms"`
 	CurrentMonth       string                      `json:"current_month"`
 	Month              string                      `json:"month"`
 	Unlocked           bool                        `json:"unlocked"`
@@ -221,6 +222,7 @@ func (s *DailyCheckinService) Overview(ctx context.Context, userID int64, month 
 	days, monthReward := dailyCheckinDays(viewedRecords)
 	out := &DailyCheckinOverview{
 		Timezone: timezone.Name(), Today: todayKey,
+		NextDayInMS:  max(1, time.Until(cal.today.AddDate(0, 0, 1)).Milliseconds()),
 		CurrentMonth: cal.month.Format(dailyCheckinMonthLayout), Month: viewed.Format(dailyCheckinMonthLayout),
 		Unlocked: unlocked, CheckedInToday: checkedToday, DailyReward: rules.DailyReward,
 		Days: days, MonthDays: len(days), MonthReward: monthReward, TotalReward: total,

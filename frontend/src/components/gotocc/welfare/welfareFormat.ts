@@ -4,7 +4,7 @@ import { withCreditUnit } from '@/utils/credits'
 // 福利包的时间都按站点时区显示和填写，不跟随浏览器时区；金额去掉末尾的 0。
 
 export const formatPackAmount = (value: number): string =>
-  withCreditUnit(new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(value))
+  withCreditUnit(new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 8 }).format(value))
 
 type ZonedPart = 'year' | 'month' | 'day' | 'hour' | 'minute'
 

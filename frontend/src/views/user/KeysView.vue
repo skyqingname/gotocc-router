@@ -779,7 +779,7 @@ import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import Toggle from '@/components/common/Toggle.vue'
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onScopeDispose, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -871,7 +871,7 @@ useQuoteRefresh(refreshQuotes)
 const publicSettings = ref<PublicSettings | null>(null)
 const teamFeatureEnabled = computed(() => publicSettings.value?.team_enabled !== false)
 /** 在团队里的人才需要个人 / 团队切换。 */
-const inTeam = ref(scope.value === 'team')
+const inTeam = ref(false)
 const showCcs = computed(() => !publicSettings.value?.hide_ccs_import_button)
 const windowOrigin = window.location.origin
 // Every Base URL shown or copied on this page follows the route chosen in the route dialog.
@@ -881,6 +881,8 @@ const { baseUrl: endpointBaseUrl, endpoints } = useApiEndpoint(publicSettings)
 // The whole scope is loaded once (the API allows 1000 per page) so platform tabs,
 // search, status and paging switch instantly on the client.
 const KEY_LIST_LIMIT = 1000
+// /usage/dashboard/api-keys-usage 每次最多接受 100 个 ID。
+const USAGE_BATCH_SIZE = 100
 
 const apiKeys = ref<ApiKey[]>([])
 const groups = ref<Group[]>([])
@@ -893,6 +895,7 @@ const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
 const usageLoading = ref(false)
 const userGroupRates = ref<Record<number, number>>({})
 let abortController: AbortController | null = null
+onScopeDispose(() => abortController?.abort())
 
 const filterSearch = ref('')
 const filterStatus = ref('')
@@ -1252,9 +1255,14 @@ const loadApiKeys = async () => {
   const { signal } = controller
   loading.value = true
   try {
-    const response = await keysAPI.list(1, KEY_LIST_LIMIT, { scope: scope.value, sort_by: 'name', sort_order: 'asc' }, { signal })
+    const params = { scope: scope.value, sort_by: 'name', sort_order: 'asc' as const }
+    const { items, pages: serverPages } = await keysAPI.list(1, KEY_LIST_LIMIT, params, { signal })
+    for (let p = 2; p <= serverPages && !signal.aborted; p++) {
+      const next = await keysAPI.list(p, KEY_LIST_LIMIT, params, { signal })
+      items.push(...next.items)
+    }
     if (signal.aborted) return
-    apiKeys.value = response.items
+    apiKeys.value = items
     selectedIds.value = selectedIds.value.filter(id => apiKeys.value.some(key => key.id === id))
     if (!showPlatformFilter.value || !platformOptions.value.some(option => option.value === platformTab.value)) platformTab.value = 'all'
     loadFailed.value = false
@@ -1263,9 +1271,9 @@ const loadApiKeys = async () => {
     if (page.value > pages) page.value = pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞列表渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
+    usageLoading.value = items.length > 0
+    if (items.length > 0) {
+      void loadUsageStats(items.map((k) => k.id), signal)
     }
   } catch (error) {
     if (isAbortError(error)) {
@@ -1283,9 +1291,13 @@ const loadApiKeys = async () => {
 let groupsRequest = 0
 const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
   try {
-    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
-    if (signal.aborted) return
-    usageStats.value = usageResponse.stats
+    const stats: Record<number, BatchApiKeyUsageStats> = {}
+    for (let i = 0; i < keyIds.length; i += USAGE_BATCH_SIZE) {
+      const batch = await usageAPI.getDashboardApiKeysUsage(keyIds.slice(i, i + USAGE_BATCH_SIZE), { signal })
+      if (signal.aborted) return
+      Object.assign(stats, batch.stats)
+    }
+    usageStats.value = stats
   } catch (e) {
     if (!isAbortError(e)) {
       console.error('Failed to load usage stats:', e)
@@ -1298,13 +1310,14 @@ const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
 }
 
 const loadTeamMembership = async () => {
-  if (!teamFeatureEnabled.value || inTeam.value) return
+  if (!teamFeatureEnabled.value) return false
   try {
     await teamAPI.current()
     inTeam.value = true
+    return true
   } catch (error) {
-    // 不在团队里时接口回 404，切换就不出现。
-    if ((error as { status?: number }).status !== 404) console.error('Failed to load team:', error)
+    if ((error as { status?: number }).status === 404) return false
+    console.error('Failed to load team:', error)
   }
 }
 
@@ -1320,7 +1333,9 @@ const loadGroups = async () => {
 
 const loadUserGroupRates = async () => {
   try {
-    userGroupRates.value = await userGroupsAPI.getUserGroupRates(scope.value)
+    const requestedScope = scope.value
+    const rates = await userGroupsAPI.getUserGroupRates(requestedScope)
+    if (requestedScope === scope.value) userGroupRates.value = rates
   } catch (error) {
     console.error('Failed to load user group rates:', error)
   }
@@ -1329,7 +1344,6 @@ const loadUserGroupRates = async () => {
 const loadPublicSettings = async () => {
   try {
     publicSettings.value = await authAPI.getPublicSettings()
-    if (!teamFeatureEnabled.value && scope.value === 'team') scope.value = 'personal'
   } catch (error) {
     console.error('Failed to load public settings:', error)
   }
@@ -1586,7 +1600,13 @@ const handleSubmit = async () => {
 const onScopeChange = async () => {
   closeUseKeyModal()
   stopSelecting()
+  abortController?.abort()
   listLoaded.value = false
+  loadFailed.value = false
+  ++groupsRequest
+  groups.value = []
+  userGroupRates.value = {}
+  usageStats.value = {}
   detailKeyId.value = null
   ccsKey.value = null
   page.value = 1
@@ -1774,13 +1794,31 @@ const handleOnboardingQuery = () => {
   return true
 }
 
+// 在 setup 里注册，离开页面时自动释放。初始跳转等分组和首次测速完成后再处理。
+let readyForIntent = false
+watch(() => [route.query.onboarding, route.query.tour], () => {
+  if (readyForIntent) handleOnboardingQuery()
+})
+watch(() => route.query.create, () => {
+  if (readyForIntent) void handleCreateQuery()
+})
+
 onMounted(async () => {
-  void refreshQuotes()
   void recommendation.load()
   await loadPublicSettings()
-  void loadTeamMembership()
+  if (scope.value === 'team') {
+    const member = await loadTeamMembership()
+    if (member === false) {
+      scope.value = 'personal'
+      await router.replace({ query: { ...route.query, scope: 'personal' } })
+    }
+  } else {
+    void loadTeamMembership()
+  }
+  void refreshQuotes()
   await Promise.all([loadApiKeys(), loadGroups(), loadUserGroupRates()])
   const continueIntent = async (confirmed: boolean) => {
+    readyForIntent = true
     const handled = await handleCreateQuery() || handleOnboardingQuery()
     if (!handled && confirmed && listLoaded.value && apiKeys.value.length === 0) showCreateModal.value = true
   }
@@ -1791,9 +1829,6 @@ onMounted(async () => {
   } else {
     await continueIntent(false)
   }
-  // 已在密钥页时从头像菜单再点「密钥页导览」，只有地址参数变化。
-  watch(() => [route.query.onboarding, route.query.tour], handleOnboardingQuery)
-  watch(() => route.query.create, () => { void handleCreateQuery() })
 })
 
 useLocaleRefresh(() => Promise.all([loadApiKeys(), loadGroups(), refreshQuotes()]))

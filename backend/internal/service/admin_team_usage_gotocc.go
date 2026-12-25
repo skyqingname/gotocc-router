@@ -53,7 +53,7 @@ type UsageTeamReport struct {
 
 type AdminTeamUsageRepository interface {
 	Options(context.Context) ([]UsageTeamOption, error)
-	List(ctx context.Context, start, end time.Time, granularity string) ([]UsageTeamItem, error)
+	List(ctx context.Context, start, end time.Time, granularity string, filters usagestats.UsageLogFilters) ([]UsageTeamItem, error)
 	Dashboard(ctx context.Context, previous, start, end time.Time, granularity string, filters usagestats.UsageLogFilters) (*UsageTeamReport, error)
 }
 
@@ -67,8 +67,8 @@ func (s *AdminTeamUsageService) Options(ctx context.Context) ([]UsageTeamOption,
 	return s.repo.Options(ctx)
 }
 
-func (s *AdminTeamUsageService) List(ctx context.Context, start, end time.Time, granularity string) ([]UsageTeamItem, error) {
-	return s.repo.List(ctx, start, end, granularity)
+func (s *AdminTeamUsageService) List(ctx context.Context, start, end time.Time, granularity string, filters usagestats.UsageLogFilters) ([]UsageTeamItem, error) {
+	return s.repo.List(ctx, start, end, granularity, filters)
 }
 
 func (s *AdminTeamUsageService) Dashboard(ctx context.Context, start, end time.Time, granularity string, filters usagestats.UsageLogFilters) (*UsageTeamReport, error) {

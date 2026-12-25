@@ -98,7 +98,7 @@ async function load() {
   error.value = ''
   try {
     if (props.teamId === undefined) {
-      const items = await listTeamUsage(props.range)
+      const items = await listTeamUsage({ ...props.filters, ...props.range })
       if (current === sequence) ranking.value = items
     } else {
       const next = await getTeamUsageDashboard(props.teamId, { ...props.filters, ...props.range })
