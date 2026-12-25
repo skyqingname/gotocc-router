@@ -6,6 +6,13 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.32+custom.002` (2026-12-25, branch `codex/release-0.2.32-custom.002-welfare`)
+builds on owned main `9b1633d6e280786d90648ae322fa30a81404f9de` (`v0.2.32+custom.001`)
+and retains `LuckyKuang/sub2api-plus v0.2.32+custom.001` at
+`4c61310307a534e63b3b5c3bfe96aca6665ee117`. Migrations 361 through 363 store
+welfare claims, shop orders, bonus snapshots and card assignments. The console
+adds team usage reports, guided API key setup and a unified recharge page.
+
 GoToCC `0.2.32+custom.001` (2026-12-24, branch `codex/release-0.2.32-custom.001-plaza`)
 builds on owned main `b6375057a9fc3825c784d77ded50b551af91f804` (`v0.2.30+custom.005`)
 and integrates `LuckyKuang/sub2api-plus v0.2.32+custom.001` at
