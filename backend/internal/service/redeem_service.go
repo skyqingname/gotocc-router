@@ -598,9 +598,11 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 					return nil, fmt.Errorf("accrue redeem affiliate rebate: %w", err)
 				}
 			}
-			cashbackAmount, err = creditBalanceCashback(txCtx, tx.Client(), userID, redeemCode)
-			if err != nil {
-				return nil, err
+			if ctx.Value(ctxKeySkipRedeemBalanceCashback{}) == nil {
+				cashbackAmount, err = creditBalanceCashback(txCtx, tx.Client(), userID, redeemCode)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 

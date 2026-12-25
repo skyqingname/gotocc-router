@@ -336,6 +336,7 @@ type UpdateSettingsRequest struct {
 	PaymentRedeemPurchaseEnabled *bool                    `json:"payment_redeem_purchase_enabled"`
 	PaymentRedeemPurchaseURL     *string                  `json:"payment_redeem_purchase_url"`
 	PaymentRedeemPurchaseMode    *string                  `json:"payment_redeem_purchase_mode"`
+	PaymentRedeemPurchaseProxyID *int64                   `json:"payment_redeem_purchase_proxy_id"`
 	PaymentHelpText              *string                  `json:"payment_help_text"`
 
 	// Cancel rate limit
@@ -2411,7 +2412,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		ForceEmailOnThirdPartySignup: boolValueOrDefault(req.ForceEmailOnThirdPartySignup, previousAuthSourceDefaults.ForceEmailOnThirdPartySignup),
 	}
 	if h.paymentConfigService != nil {
-		if err := h.paymentConfigService.ValidateRedeemPurchaseUpdate(c.Request.Context(), service.UpdatePaymentConfigRequest{RedeemPurchaseEnabled: req.PaymentRedeemPurchaseEnabled, RedeemPurchaseURL: req.PaymentRedeemPurchaseURL, RedeemPurchaseMode: req.PaymentRedeemPurchaseMode}); err != nil {
+		if err := h.paymentConfigService.ValidateRedeemPurchaseUpdate(c.Request.Context(), service.UpdatePaymentConfigRequest{
+			RedeemPurchaseEnabled: req.PaymentRedeemPurchaseEnabled, RedeemPurchaseURL: req.PaymentRedeemPurchaseURL,
+			RedeemPurchaseMode: req.PaymentRedeemPurchaseMode, RedeemPurchaseProxyID: req.PaymentRedeemPurchaseProxyID,
+		}); err != nil {
 			response.ErrorFrom(c, err)
 			return
 		}
@@ -2458,6 +2462,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			RedeemPurchaseEnabled:         req.PaymentRedeemPurchaseEnabled,
 			RedeemPurchaseURL:             req.PaymentRedeemPurchaseURL,
 			RedeemPurchaseMode:            req.PaymentRedeemPurchaseMode,
+			RedeemPurchaseProxyID:         req.PaymentRedeemPurchaseProxyID,
 			CancelRateLimitEnabled:        req.PaymentCancelRateLimitEnabled,
 			CancelRateLimitMax:            req.PaymentCancelRateLimitMax,
 			CancelRateLimitWindow:         req.PaymentCancelRateLimitWindow,
@@ -2510,7 +2515,7 @@ func mapDingTalkValidateError(err error) string {
 }
 
 func hasPaymentFields(req UpdateSettingsRequest) bool {
-	return req.PaymentRedeemPurchaseEnabled != nil || req.PaymentRedeemPurchaseURL != nil || req.PaymentRedeemPurchaseMode != nil || req.PaymentEnabled != nil || req.PaymentMinAmount != nil ||
+	return req.PaymentRedeemPurchaseEnabled != nil || req.PaymentRedeemPurchaseURL != nil || req.PaymentRedeemPurchaseMode != nil || req.PaymentRedeemPurchaseProxyID != nil || req.PaymentEnabled != nil || req.PaymentMinAmount != nil ||
 		req.PaymentMaxAmount != nil || req.PaymentDailyLimit != nil ||
 		req.PaymentOrderTimeoutMin != nil || req.PaymentMaxPendingOrders != nil ||
 		req.PaymentEnabledTypes != nil || req.PaymentBalanceDisabled != nil ||

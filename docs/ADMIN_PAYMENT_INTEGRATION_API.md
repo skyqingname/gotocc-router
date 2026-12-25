@@ -366,12 +366,16 @@ https://pay.example.com/pay?user_id=123&token=<jwt>&theme=light&lang=zh&ui_mode=
 The new third-party **redeem-code purchase** card uses independent settings:
 `payment_redeem_purchase_enabled` (default `false`),
 `payment_redeem_purchase_url` (default empty), and
-`payment_redeem_purchase_mode` (`new_tab`, default, or `iframe`). This entry uses
-the saved absolute HTTP(S) URL verbatim and never appends a token, API key, user
-ID or page URL. It is the first wallet tab, Shop (embedded with a new-window link,
-or a card that opens a new tab), and no longer requires the built-in
-`payment_enabled` entry. Buying a code on that page does not credit benefits or
-create an order; the subsequent redemption performs those actions.
+`payment_redeem_purchase_mode` (`new_tab`, default, `iframe`, or `native`). The
+`new_tab` and `iframe` modes use the saved absolute HTTP(S) URL without appending
+a token, API key, user ID or page URL. `native` accepts only the configured
+catfk.com shop URL and uses the backend shop API to place and track orders, then
+redeem delivered balance codes. The admin-only
+`payment_redeem_purchase_proxy_id` selects the proxy for every shop API request,
+with 0 meaning direct connection. Shop appears alongside Alipay on the Top up
+page and can operate independently of `payment_enabled`. Native purchases use
+the same bonus tiers as Alipay on the order face value excluding shop fees.
+Reseller customer sites receive no native shop access.
 
 ### 5) Failure handling recommendations
 - Persist payment success and recharge success as separate states

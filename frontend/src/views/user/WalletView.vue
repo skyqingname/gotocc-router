@@ -4,8 +4,7 @@
       <!-- 没有顶部选项卡：每个选项卡在侧栏「充值与订阅」下各有一项，点进来就是单独一页，当前页记在地址栏 ?tab=。
            余额在页头常驻（窄屏在头像菜单里）。 -->
       <div :key="tab" class="workspace-body wallet-body gc-reveal">
-        <WalletShopTab v-if="tab === 'shop'" />
-        <PaymentView v-else-if="tab === 'recharge'" tab="recharge" @update:tab="tab = $event" />
+        <PaymentView v-if="tab === 'recharge'" tab="recharge" @embed-shop="embedShop = $event" @update:tab="tab = $event" />
         <PaymentView v-else-if="tab === 'subscription' && paymentEnabled" tab="subscription" @update:tab="tab = $event">
           <template #lead><SubscriptionsView /></template>
         </PaymentView>
@@ -19,23 +18,18 @@
 
 <script setup lang="ts">
 import '@/styles/wallet.css'
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PaymentView from './PaymentView.vue'
 import SubscriptionsView from './SubscriptionsView.vue'
 import UserOrdersView from './UserOrdersView.vue'
 import RedeemView from './RedeemView.vue'
-import WalletShopTab from '@/components/gotocc/wallet/WalletShopTab.vue'
 import { useUserView } from '@/composables/useUserView'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { defaultWalletTab, walletTabs, type WalletTab } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
-// 充值与订阅：小铺充值（后台「兑换码购买」）和原「充值/订阅」「我的订阅」「我的订单」「兑换」合成一个入口。
-// 有哪些选项卡和默认选项卡见 router/walletRedirect.ts：小铺充值要开着兑换码购买且填了地址，排第一；充值要开着在线支付且没关余额充值；
-// 订单要开着在线支付；订阅要开着订阅功能，其中可购买的套餐也要开着在线支付；兑换始终有。
-// 默认是排第一的小铺充值；没有小铺时是充值，没有充值时开着支付进订阅、关着进兑换。
 const route = useRoute()
 const router = useRouter()
 const view = useUserView()
@@ -52,14 +46,19 @@ const tab = computed<WalletTab>({
 })
 
 // 内嵌小铺使用主内容区滚动。
-const embeddedShop = computed(() => tab.value === 'shop' && appStore.cachedPublicSettings?.payment_redeem_purchase_mode === 'iframe')
+const embedShop = ref(false)
+const embeddedShop = computed(() => tab.value === 'recharge' && embedShop.value)
 
 // 地址栏始终带着当前选项卡：侧栏「充值与订阅」的子项按 ?tab= 高亮，不带 tab 或 tab 不存在时补成实际显示的那个。
 // 公开设置到了才补，免得按没加载完的设置落到别的选项卡。
 // 只在本页的地址上补：离开本页时路由已经换成别的页面，不动它。
 const walletPath = route.path
 watch(() => appStore.publicSettingsLoaded && route.path === walletPath && route.query.tab !== tab.value, (stale) => {
-  if (stale) void router.replace({ path: walletPath, query: { ...route.query, tab: tab.value }, hash: route.hash })
+  if (!stale) return
+  const query = { ...route.query }
+  query.tab = tab.value
+  if (route.query.tab === 'shop' && tab.value === 'recharge') query.method = 'shop'
+  void router.replace({ path: walletPath, query, hash: route.hash })
 }, { immediate: true })
 
 // 进页面刷新一次用户，页头的余额跟着更新。

@@ -216,6 +216,10 @@ It stores OAuth grants, one-use authorization-code digests and rotating credenti
 digests for the opt-in management MCP. Existing users receive no grant during
 upgrade; schema installation alone does not enable MCP. See [management MCP](../../docs/mcp.md).
 
+Migration `362_shop_orders.sql` stores native card-shop orders, their payment/delivery progress, and manually redeemable card codes. Each card is credited through the existing redeem transaction. Only the buyer can retrieve the cards. See [payment behavior](../../docs/PAYMENT_CN.md#小铺自动充值).
+
+Migration `363_shop_order_bonus_and_card_claims.sql` records the bonus terms at checkout and the bonus actually credited. `shop_order_redeem_cards` links each redeem record ID to a single order and position. The order status, bonus ledger entry and balance change commit together when fulfillment completes.
+
 ## Mandatory Rules
 
 - Existing migration files are immutable: never modify, delete, or rename them.

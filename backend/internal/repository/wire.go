@@ -80,6 +80,7 @@ var ProviderSet = wire.NewSet(
 	NewClientDisconnectRiskRepository,
 	NewTeamRepository,
 	NewTeamWalletRepository,
+	NewShopOrderRepository,
 	NewCanvasCardRepository,
 	NewTeamInvitationLimiter,
 	NewMCPOAuthRepository,

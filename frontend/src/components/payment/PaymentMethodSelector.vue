@@ -4,21 +4,24 @@
     <div
       data-testid="payment-method-grid"
       class="method-grid"
+      :class="{ 'recharge-methods': recharge }"
     >
       <button
         v-for="method in sortedMethods"
         :key="method.type"
         type="button"
         :title="methodLabel(method)"
-        :disabled="!method.available"
+        :disabled="busy || !method.available"
         :class="['keycap keycap-quiet method-key min-w-0', { 'is-selected': method.available && selected === method.type }]"
         :aria-pressed="method.available && selected === method.type"
         @click="method.available && emit('select', method.type)"
       >
         <span class="keycap-skirt"></span>
         <span class="keycap-face method-key-face">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
+          <ShopIcon v-if="isShop(method)" class="method-symbol shop-symbol" aria-hidden="true" />
+          <img v-else :src="methodIcon(method.type)" alt="" class="method-symbol object-contain" />
+          <span v-if="isShop(method)" data-testid="payment-method-label" class="shop-label">{{ t('walletCenter.shop.method') }}<span class="shop-fee">{{ t('walletCenter.shop.feeNotice') }}</span></span>
+          <span v-else class="flex min-w-0 flex-col items-start gap-0.5 leading-none">
             <span data-testid="payment-method-label" class="block w-full truncate text-base font-bold">
               {{ methodLabel(method) }}
             </span>
@@ -47,6 +50,7 @@ import stripeIcon from '@/assets/icons/stripe.svg'
 import airwallexIcon from '@/assets/icons/airwallex.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
 import Icon from '@/components/icons/Icon.vue'
+import { ShopIcon } from '@/components/gotocc/navIcons'
 
 export interface PaymentMethodOption {
   type: string
@@ -58,6 +62,8 @@ export interface PaymentMethodOption {
 const props = defineProps<{
   methods: PaymentMethodOption[]
   selected: string
+  recharge?: boolean
+  busy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -90,7 +96,12 @@ function methodIcon(type: string): string {
   return METHOD_ICONS[type] || paymentIcon
 }
 
+function isShop(method: PaymentMethodOption) {
+  return props.recharge && method.type === 'shop'
+}
+
 function methodLabel(method: PaymentMethodOption): string {
+  if (isShop(method)) return t('walletCenter.shop.method') + t('walletCenter.shop.feeNotice')
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
 </script>
@@ -107,5 +118,24 @@ function methodLabel(method: PaymentMethodOption): string {
 @container method-selector (max-width: 420px) {
   .method-key-face { gap: 8px; padding: 0 30px 0 10px; }
   .method-key-face .keycap-check { right: 8px; }
+}
+.method-symbol { width: 28px; height: 28px; flex: none; }
+.shop-symbol { color: #a55713; }
+.dark .shop-symbol { color: #ffc076; }
+.shop-label { font-size: 16px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.shop-fee { font-size: 12px; font-weight: 600; color: var(--surface-muted); }
+.recharge-methods { grid-template-columns: 1fr 1.35fr; }
+.recharge-methods:has(> :only-child) { grid-template-columns: 1fr; }
+.recharge-methods .method-key-face { padding: 0 32px 0 14px; gap: 8px; }
+@container method-selector (max-width: 430px) {
+  .recharge-methods { grid-template-columns: 1fr 1.1fr; gap: 10px; }
+  .recharge-methods .method-key-face { padding: 0 27px 0 8px; gap: 6px; }
+  .recharge-methods .method-symbol { width: 22px; height: 22px; }
+  .recharge-methods .keycap-check { height: 17px; width: 17px; margin-top: -8.5px; right: 6px; }
+  .shop-fee { display: block; margin-top: 2px; font-size: 11px; }
+}
+@container method-selector (max-width: 319px) {
+  .recharge-methods .method-symbol { display: none; }
+  .recharge-methods [data-testid='payment-method-label'] { font-size: 14px; }
 }
 </style>

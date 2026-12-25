@@ -315,10 +315,10 @@ export interface PublicSettings {
   subscription_enabled: boolean
   /** Mirrors payment config BALANCE_PAYMENT_DISABLED; true = balance top-up closed (subscription-only site). */
   payment_balance_disabled: boolean
-  /** 兑换码购买（充值与订阅的「小铺充值」选项卡），与在线支付开关无关；地址或打开方式不合规时为 false。 */
+  /** 兑换码购买（充值页的「小铺充值」支付方式），与在线支付开关无关；地址或打开方式不合规时为 false。 */
   payment_redeem_purchase_enabled: boolean
   payment_redeem_purchase_url: string
-  payment_redeem_purchase_mode: 'iframe' | 'new_tab'
+  payment_redeem_purchase_mode: 'iframe' | 'new_tab' | 'native'
   model_plaza_enabled: boolean
   model_plaza_require_auth: boolean
   model_plaza_layout?: CatalogLayout
@@ -2014,7 +2014,7 @@ export interface RedeemCode {
   affiliate_confirmed_by?: number
   id: number
   code: string
-  type: RedeemCodeType | 'balance_cashback'
+  type: RedeemCodeType | 'balance_cashback' | 'shop_recharge_bonus'
   value: number
   status: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
   used_by: number | null
