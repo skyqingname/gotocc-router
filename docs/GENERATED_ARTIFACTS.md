@@ -22,6 +22,7 @@
 | `model-pricing-defaults.json` | `tools/generate_model_pricing_defaults.py`，支持 `--check` | 随包价格目录中的显式精确价卡；保留每款模型的核实日期与期限说明 |
 | `model-plaza-catalog.json`、`model-plaza-descriptions.json` | `tools/generate_model_catalog.py` | `backend/internal/pkg/modelcatalog/catalog_gen.json`；该生成器会联网下载数据，应用有来源记录的 metadata override，并把模型简介换成中文（新出现的英文简介要先补译文，否则生成器列出缺项并停下） |
 | `card-shop.json` | `tools/generate_card_shop.py`，支持 `--check` | `backend/internal/service/card_shop_config_gotocc.go`；商品、支付宝通道缓存和订单恢复间隔，前端读取订单轮询毫秒值。 |
+| `invoice-defaults.json` | `tools/generate_invoice_defaults.py`，支持 `--check` | `backend/internal/service/invoice_defaults_gotocc.go`；默认最低开票金额、单次订单上限、抬头上限、附件格式与默认开票说明。 |
 | `daily-checkin.json` | `tools/generate_daily_checkin.py` | `backend/internal/service/daily_checkin_config_gotocc.go`（首次写入系统设置的签到规则初始值、开启签到认可的充值来源） |
 | `easter-egg.json` | `tools/generate_easter_egg.py` | `backend/internal/service/easter_egg_config_gotocc.go`（首次写入系统设置的彩蛋规则初始值）；前端直接读取根 JSON 的出现节奏 `cadence` |
 | `festive-theme.json`、`welfare-pack.json` | 无生成器 | 前端直接读取：节日生效日期与飘雪参数，后台新建福利包的表单初值 |

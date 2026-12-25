@@ -524,3 +524,7 @@ conversion. See [Composite groups](../../docs/COMPOSITE_GROUPS.md).
 Migration 326 extends the provider checks for channel monitors and templates
 to permit `ollama_cloud` while retaining existing platforms including StepFun.
 Apply it before saving Ollama Cloud monitors. No account rewrite is required.
+
+### Invoice center (364)
+
+`364_invoice_center.sql` adds `invoice_titles`, `invoice_requests`, and `invoice_request_items` to support user electronic ordinary invoice titles, partial and merged invoicing across `payment_orders` and `shop_orders`, and administrator review and delivery records.

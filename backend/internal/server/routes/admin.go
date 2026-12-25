@@ -175,6 +175,7 @@ func RegisterAdminRoutes(
 		registerCanvasBridgeRoutes(admin, h)
 		registerModelPlazaOverrideRoutes(admin, h)
 		registerAdminCheckinRoutes(admin, h)
+		registerAdminInvoiceRoutes(admin, h)
 	}
 }
 

@@ -17,6 +17,7 @@ export default {
       paymentDashboard: 'Top-up and subscription revenue',
       orderManagement: 'Review and handle orders across the site',
       paymentPlans: 'Subscription plans users can buy',
+      invoiceManagement: 'Review e-invoice requests, upload invoice files, and manage rules',
       userPortal: 'Switch to the user console to call and track usage with your own account',
       backToAdmin: 'Back to the admin console',
       lightMode: 'Switch to the light theme',

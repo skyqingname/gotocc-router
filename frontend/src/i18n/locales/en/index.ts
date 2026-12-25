@@ -29,6 +29,7 @@ import consoleTips from './consoleTips'
 import accountHub from './accountHub'
 import checkin from './checkin'
 import welfare from './welfare'
+import invoice from './invoice'
 import teamUsage from './teamUsage'
 import serviceStatus from './serviceStatus'
 
@@ -45,6 +46,7 @@ export default {
   ...accountHub,
   ...checkin,
   ...welfare,
+  ...invoice,
   ...teamUsage,
   ...serviceStatus,
   ...featureExtensions,

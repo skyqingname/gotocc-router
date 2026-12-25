@@ -220,6 +220,8 @@ export default {
     recharge: 'Recharge',
     docs: 'Docs',
     myOrders: 'My Orders',
+    invoiceCenter: 'Invoice Center',
+    invoiceManagement: 'Invoices',
     orderManagement: 'Orders',
     paymentDashboard: 'Payment Dashboard',
     paymentConfig: 'Payment Config',

@@ -53,6 +53,7 @@ const personalReads = [
   /^\/service-status(?:\/groups\/\d+\/models)?$/,
   /^\/reseller(?:\/(customers(?:\/\d+(?:\/(credit-entries|keys|usage))?)?|prices|earnings|announcements|main-announcements))?$/,
   /^\/payment\/(config|checkout-info|plans|limits|orders\/(my|\d+|refund-eligible-providers))$/,
+  /^\/invoices\/(config|orders|titles|requests(?:\/\d+\/file)?)$/,
 ]
 
 export function supportReadURL(url: string, userId: number): string | null {

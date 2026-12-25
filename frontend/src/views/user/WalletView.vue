@@ -9,7 +9,7 @@
           <template #lead><SubscriptionsView /></template>
         </PaymentView>
         <div v-else-if="tab === 'subscription'" class="workspace-scroll wallet-scroll"><SubscriptionsView /></div>
-        <UserOrdersView v-else-if="tab === 'orders'" />
+        <GotoCCInvoiceCenterView v-else-if="tab === 'invoices'" />
         <div v-else class="workspace-scroll wallet-scroll"><RedeemView /></div>
       </div>
     </div>
@@ -23,7 +23,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PaymentView from './PaymentView.vue'
 import SubscriptionsView from './SubscriptionsView.vue'
-import UserOrdersView from './UserOrdersView.vue'
+import GotoCCInvoiceCenterView from './GotoCCInvoiceCenterView.vue'
 import RedeemView from './RedeemView.vue'
 import { useUserView } from '@/composables/useUserView'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
@@ -41,7 +41,10 @@ const tabs = computed(() => walletTabs(appStore.cachedPublicSettings))
 
 // 页面里切换（如订阅页的续费）只留 tab，支付回跳、续费分组这类一次性参数不跟到别的页。
 const tab = computed<WalletTab>({
-  get: () => tabs.value.find(value => value === route.query.tab) ?? defaultWalletTab(appStore.cachedPublicSettings),
+  get: () => {
+    const raw = route.query.tab === 'orders' ? 'invoices' : route.query.tab
+    return tabs.value.find(value => value === raw) ?? defaultWalletTab(appStore.cachedPublicSettings)
+  },
   set: value => { void router.replace({ path: route.path, query: { tab: value } }) },
 })
 

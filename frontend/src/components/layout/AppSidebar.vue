@@ -312,7 +312,7 @@ import { useTheme } from '@/composables/useTheme'
 // 侧栏图标用 GoToCC 的 Lucide 图形，悬停时播放动效。
 import {
   BellIcon, CalendarCheckIcon, ChannelIcon, ChartIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CogIcon, CreditCardIcon, DashboardIcon,
-  FolderIcon, GiftIcon, GlobeIcon, MoonIcon, OrderIcon, PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon,
+  FolderIcon, GiftIcon, GlobeIcon, InvoiceIcon, MoonIcon, OrderIcon, PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon,
   SunIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
@@ -552,6 +552,7 @@ const adminNavItems = computed((): NavItem[] => {
         { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: ChartIcon, tip: t('consoleTips.nav.paymentDashboard') },
         { path: '/admin/orders', label: t('nav.orderManagement'), icon: OrderIcon, tip: t('consoleTips.nav.orderManagement') },
         { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: CreditCardIcon, tip: t('consoleTips.nav.paymentPlans') },
+        { path: '/admin/orders/invoices', label: t('nav.invoiceManagement'), icon: InvoiceIcon, tip: t('consoleTips.nav.invoiceManagement') },
       ],
     },
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon, tip: t('admin.usage.description') },

@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { logoutWithTransition } from '@/components/gotocc/motion/routeTransition'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import {
-  BellIcon, CalendarCheckIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, KeyIcon, MCPIcon, OrderIcon,
+  BellIcon, CalendarCheckIcon, ChartIcon, CogIcon, CreditCardIcon, DashboardIcon, FolderIcon, GiftIcon, GlobeIcon, InvoiceIcon, KeyIcon, MCPIcon, OrderIcon,
   PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useUserNav, type UserNavEntry } from '@/components/gotocc/nav/userNav'
@@ -166,7 +166,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
         path: '/admin/orders',
         hideInSimpleMode: true,
         when: () => adminSettingsStore.paymentEnabled,
-        children: [{ path: '/admin/orders/dashboard', icon: ChartIcon }, { path: '/admin/orders', icon: OrderIcon }, { path: '/admin/orders/plans', icon: CreditCardIcon }],
+        children: [{ path: '/admin/orders/dashboard', icon: ChartIcon }, { path: '/admin/orders', icon: OrderIcon }, { path: '/admin/orders/plans', icon: CreditCardIcon }, { path: '/admin/orders/invoices', icon: InvoiceIcon }],
       },
       { path: '/admin/usage', icon: ChartIcon },
       { path: '/admin/audit-logs', icon: ShieldIcon, hideInSimpleMode: true },

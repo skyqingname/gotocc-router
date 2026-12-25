@@ -1040,6 +1040,7 @@ var ProviderSet = wire.NewSet(
 	NewDailyCheckinService,
 	NewEasterEggService,
 	NewWelfareService,
+	NewInvoiceService,
 	NewAdminTeamUsageService,
 	NewServiceStatusService,
 	ProvideImageTaskHistoryRetryService,

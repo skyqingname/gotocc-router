@@ -65,6 +65,22 @@ func registerUserCheckinRoutes(authenticated *gin.RouterGroup, h *handler.Handle
 	authenticated.POST("/welfare/:id/claim", h.Checkin.ClaimWelfare)
 	authenticated.GET("/easter-egg", h.Checkin.EasterEggStatus)
 	authenticated.POST("/easter-egg", h.Checkin.ClaimEasterEgg)
+	if h.Invoice != nil {
+		invoices := authenticated.Group("/invoices")
+		{
+			invoices.GET("/config", h.Invoice.GetConfig)
+			invoices.GET("/orders", h.Invoice.ListOrders)
+			invoices.GET("/titles", h.Invoice.ListTitles)
+			invoices.POST("/titles", h.Reseller.PlatformFunding, h.Invoice.CreateTitle)
+			invoices.PUT("/titles/:id", h.Reseller.PlatformFunding, h.Invoice.UpdateTitle)
+			invoices.DELETE("/titles/:id", h.Reseller.PlatformFunding, h.Invoice.DeleteTitle)
+			invoices.POST("/titles/:id/default", h.Reseller.PlatformFunding, h.Invoice.SetDefaultTitle)
+			invoices.GET("/requests", h.Invoice.ListRequests)
+			invoices.POST("/requests", h.Reseller.PlatformFunding, h.Invoice.CreateRequest)
+			invoices.POST("/requests/:id/cancel", h.Reseller.PlatformFunding, h.Invoice.CancelRequest)
+			invoices.GET("/requests/:id/file", panelRateLimiter.Heavy(), h.Invoice.DownloadFile)
+		}
+	}
 	status := authenticated.Group("/service-status")
 	status.Use(panelRateLimiter.Heavy())
 	{
