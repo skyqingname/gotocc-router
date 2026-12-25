@@ -183,7 +183,7 @@
               </p>
               <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
                 <span class="shrink-0">{{ formatDateTime(item.used_at) }}</span>
-                <span aria-hidden="true">·</span>
+                <span v-if="item.type !== 'shop_recharge_bonus'" aria-hidden="true">·</span>
                 <template v-if="item.canvas_card">
                   <span>{{ t(item.canvas_card.funding_source === 'team' ? 'canvasCard.team' : 'canvasCard.personal') }}</span>
                   <span v-if="item.canvas_card.team_id">· #{{ item.canvas_card.team_id }}</span>
@@ -195,7 +195,7 @@
                     <span class="truncate italic" :title="item.notes">{{ item.notes }}</span>
                   </template>
                 </template>
-                <span v-else class="truncate font-mono">{{ item.code.slice(0, 8) }}...</span>
+                <span v-else-if="item.type !== 'shop_recharge_bonus'" class="truncate font-mono">{{ item.code.slice(0, 8) }}...</span>
               </p>
             </div>
 
@@ -296,7 +296,7 @@ const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
-  return type === 'group_balance' || type === 'balance' || type === 'welfare_balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
+  return type === 'group_balance' || type === 'balance' || type === 'welfare_balance' || type === 'balance_cashback' || type === 'shop_recharge_bonus' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
 }
 
 const isSubscriptionType = (type: string) => {
@@ -335,6 +335,7 @@ const getCelebrationDetail = (result: RedeemHistoryItem) => {
 }
 
 const getHistoryItemTitle = (item: RedeemHistoryItem) => {
+  if (item.type === 'shop_recharge_bonus') return t('walletCenter.shop.bonusTitle')
   if (item.type === 'balance_cashback') {
     return t('balanceCashback.historyTitle')
   } else if (item.type === 'balance') {

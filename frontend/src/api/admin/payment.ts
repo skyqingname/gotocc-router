@@ -34,7 +34,8 @@ export interface AdminPaymentConfig {
   help_image_url: string
   redeem_purchase_enabled?: boolean
   redeem_purchase_url?: string
-  redeem_purchase_mode?: 'iframe' | 'new_tab'
+  redeem_purchase_mode?: 'iframe' | 'new_tab' | 'native'
+  redeem_purchase_proxy_id?: number
   help_text: string
 }
 
@@ -57,7 +58,8 @@ export interface UpdatePaymentConfigRequest {
   help_image_url?: string
   redeem_purchase_enabled?: boolean
   redeem_purchase_url?: string
-  redeem_purchase_mode?: 'iframe' | 'new_tab'
+  redeem_purchase_mode?: 'iframe' | 'new_tab' | 'native'
+  redeem_purchase_proxy_id?: number
   help_text?: string
 }
 

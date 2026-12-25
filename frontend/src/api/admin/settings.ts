@@ -739,7 +739,9 @@ export interface SystemSettings {
   payment_help_image_url: string;
   payment_redeem_purchase_enabled: boolean;
   payment_redeem_purchase_url: string;
-  payment_redeem_purchase_mode: 'iframe' | 'new_tab';
+  payment_redeem_purchase_mode: 'iframe' | 'new_tab' | 'native';
+  /** 站内购买时请求小铺用的代理，空或 0 为直连。 */
+  payment_redeem_purchase_proxy_id: number | null;
   payment_help_text: string;
   payment_cancel_rate_limit_enabled: boolean;
   payment_cancel_rate_limit_max: number;
@@ -1091,7 +1093,8 @@ export interface UpdateSettingsRequest {
   payment_help_image_url?: string;
   payment_redeem_purchase_enabled?: boolean;
   payment_redeem_purchase_url?: string;
-  payment_redeem_purchase_mode?: 'iframe' | 'new_tab';
+  payment_redeem_purchase_mode?: 'iframe' | 'new_tab' | 'native';
+  payment_redeem_purchase_proxy_id?: number;
   payment_help_text?: string;
   payment_cancel_rate_limit_enabled?: boolean;
   payment_cancel_rate_limit_max?: number;

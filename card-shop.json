@@ -1,0 +1,12 @@
+{
+  "shop_origin": "https://catfk.com",
+  "recharge_category": "兑换码",
+  "request_timeout_ms": 20000,
+  "catalog_refresh_seconds": 300,
+  "order_poll_ms": 3000,
+  "max_pending_orders": 3,
+  "max_quantity": 20,
+  "pending_fast_minutes": 30,
+  "pending_hours": 24,
+  "slow_check_minutes": 10
+}

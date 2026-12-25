@@ -7913,7 +7913,8 @@
             <div class="space-y-4 p-6">
               <div class="flex items-center justify-between"><label class="input-label">{{ t('featureExtensions.purchaseEnabled') }}</label><Toggle v-model="form.payment_redeem_purchase_enabled" /></div>
               <div><label class="input-label" for="redeem-purchase-url">{{ t('featureExtensions.purchaseURL') }}</label><input id="redeem-purchase-url" v-model="form.payment_redeem_purchase_url" type="url" class="input" placeholder="https://" /></div>
-              <div><label class="input-label">{{ t('featureExtensions.purchaseMode') }}</label><Select v-model="form.payment_redeem_purchase_mode" :options="[{ value: 'new_tab', label: t('featureExtensions.newTab') }, { value: 'iframe', label: t('featureExtensions.iframe') }]" /></div>
+              <div><label class="input-label">{{ t('featureExtensions.purchaseMode') }}</label><Select v-model="form.payment_redeem_purchase_mode" :options="[{ value: 'native', label: t('featureExtensions.native') }, { value: 'new_tab', label: t('featureExtensions.newTab') }, { value: 'iframe', label: t('featureExtensions.iframe') }]" /><p v-if="form.payment_redeem_purchase_mode === 'native'" class="input-hint">{{ t('featureExtensions.nativeHint', { url: `${cardShop.shop_origin}/shop/…`, category: cardShop.recharge_category }) }}</p></div>
+              <div v-if="form.payment_redeem_purchase_mode === 'native'"><label class="input-label">{{ t('featureExtensions.nativeProxy') }}</label><ProxySelector v-model="form.payment_redeem_purchase_proxy_id" :proxies="webSearchProxies" /><p class="input-hint">{{ t('featureExtensions.nativeProxyHint') }}</p></div>
             </div>
           </div>
 
@@ -8615,6 +8616,7 @@ import { validBalanceCashbackSettings } from '@/utils/balanceCashback';
 import balanceCashbackConfig from '../../../../balance-cashback.json';
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
+import cardShop from "../../../../card-shop.json";
 import { adminAPI } from "@/api";
 import {
   appendAuthSourceDefaultsToUpdateRequest,
@@ -9509,7 +9511,8 @@ const form = reactive<SettingsForm>({
   payment_help_text: "",
   payment_redeem_purchase_enabled: false,
   payment_redeem_purchase_url: "",
-  payment_redeem_purchase_mode: "new_tab" as "new_tab" | "iframe",
+  payment_redeem_purchase_mode: "new_tab" as "new_tab" | "iframe" | "native",
+  payment_redeem_purchase_proxy_id: null as number | null,
   payment_product_name_prefix: "",
   payment_product_name_suffix: "",
   payment_load_balance_strategy: "round-robin",
@@ -9986,7 +9989,7 @@ const authSourceDefaultsMeta = computed(() => [
   },
 ]);
 
-// Proxies for web search emulation ProxySelector
+// Proxies for web search emulation and the shop request ProxySelector
 const webSearchProxies = ref<Proxy[]>([]);
 
 // Web Search Emulation config (loaded/saved separately)
@@ -10828,7 +10831,8 @@ async function loadSettings() {
     );
     form.payment_redeem_purchase_enabled = Boolean(settings.payment_redeem_purchase_enabled);
     form.payment_redeem_purchase_url = settings.payment_redeem_purchase_url || "";
-    form.payment_redeem_purchase_mode = settings.payment_redeem_purchase_mode === "iframe" ? "iframe" : "new_tab";
+    form.payment_redeem_purchase_mode = settings.payment_redeem_purchase_mode;
+    form.payment_redeem_purchase_proxy_id = settings.payment_redeem_purchase_proxy_id || null;
     form.channel_monitor_v1_enabled = Boolean(settings.channel_monitor_v1_enabled);
     form.channel_monitor_show_quota = Boolean(
       settings.channel_monitor_show_quota
@@ -11513,6 +11517,7 @@ async function saveSettings() {
       payment_redeem_purchase_enabled: form.payment_redeem_purchase_enabled,
       payment_redeem_purchase_url: form.payment_redeem_purchase_url,
       payment_redeem_purchase_mode: form.payment_redeem_purchase_mode,
+      payment_redeem_purchase_proxy_id: form.payment_redeem_purchase_proxy_id ?? 0,
       payment_cancel_rate_limit_enabled: form.payment_cancel_rate_limit_enabled,
       payment_cancel_rate_limit_max:
         Number(form.payment_cancel_rate_limit_max) || 10,

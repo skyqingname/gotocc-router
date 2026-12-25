@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/LuckyKuang/sub2api-plus/ent/proxy"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 )
 
@@ -13,7 +14,13 @@ func (s *PaymentConfigService) SetOnUpdateCallback(callback func()) { s.onUpdate
 
 func ValidateRedeemPurchase(enabled bool, raw, mode string) error {
 	invalid := func() error {
-		return infraerrors.BadRequest("INVALID_REDEEM_PURCHASE_CONFIG", "redeem purchase requires an absolute HTTP(S) URL without credentials and mode iframe or new_tab")
+		return infraerrors.BadRequest("INVALID_REDEEM_PURCHASE_CONFIG", "redeem purchase requires an absolute HTTP(S) URL without credentials and mode iframe, new_tab or native")
+	}
+	if mode == "native" {
+		if shopToken(strings.TrimSpace(raw)) == "" || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+			return infraerrors.BadRequest("INVALID_REDEEM_PURCHASE_CONFIG", "native mode requires a shop URL under "+shopOrigin+"/shop/")
+		}
+		return nil
 	}
 	if mode != "iframe" && mode != "new_tab" {
 		return invalid()
@@ -38,6 +45,18 @@ func ValidateRedeemPurchase(enabled bool, raw, mode string) error {
 // Validate before any system-settings write, so an invalid URL cannot partially
 // save unrelated settings. Both configuration APIs use the same contract.
 func (s *PaymentConfigService) ValidateRedeemPurchaseUpdate(ctx context.Context, req UpdatePaymentConfigRequest) error {
+	if id := req.RedeemPurchaseProxyID; id != nil && *id != 0 {
+		if s.entClient == nil {
+			return infraerrors.BadRequest("INVALID_REDEEM_PURCHASE_PROXY", "小铺代理不存在")
+		}
+		exists, err := s.entClient.Proxy.Query().Where(proxy.IDEQ(*id), proxy.DeletedAtIsNil()).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return infraerrors.BadRequest("INVALID_REDEEM_PURCHASE_PROXY", "小铺代理不存在")
+		}
+	}
 	if req.RedeemPurchaseEnabled == nil && req.RedeemPurchaseURL == nil && req.RedeemPurchaseMode == nil {
 		return nil
 	}

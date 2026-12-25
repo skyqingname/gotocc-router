@@ -1010,6 +1010,7 @@ var ProviderSet = wire.NewSet(
 	NewClientDisconnectRiskService,
 	ProvideTeamService,
 	NewCanvasBridgeService,
+	NewCardShopService,
 	NewCanvasCardService,
 	NewMCPOAuthService,
 	ProvideAPIKeyService,

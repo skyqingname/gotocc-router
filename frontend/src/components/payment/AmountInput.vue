@@ -277,4 +277,17 @@ watch(() => props.modelValue, (v) => {
   pointer-events: none;
 }
 .amount-key-tag svg { width: 1.05em; height: 1.05em; }
+@media (min-width: 960px) and (max-height: 920px) {
+  .amount-screen { padding-block: 10px; }
+  .amount-keypad { margin-top: 18px; row-gap: 16px; }
+  .amount-key {
+    --keycap-wall: 16px;
+    --keycap-inset: 5px;
+    height: clamp(106px, min(16cqi, 40vh - 218px), 146px);
+  }
+  .amount-key-face { gap: 4px; padding-block: 4px; }
+  .amount-key-value { font-size: clamp(26px, min(5.2cqi, 12vh - 57px), 48px); }
+  .amount-key-hint { font-size: clamp(12px, 1.7cqi, 16px); }
+  .amount-key-tag { font-size: clamp(11px, 1.5cqi, 14px); }
+}
 </style>

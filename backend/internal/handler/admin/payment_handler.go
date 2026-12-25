@@ -491,7 +491,10 @@ func (h *PaymentHandler) GetConfig(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, cfg)
+	response.Success(c, struct {
+		*service.PaymentConfig
+		RedeemPurchaseProxyID int64 `json:"redeem_purchase_proxy_id"`
+	}{cfg, cfg.RedeemPurchaseProxyID})
 }
 
 // UpdateConfig updates the payment configuration.

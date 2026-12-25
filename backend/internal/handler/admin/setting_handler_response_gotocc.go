@@ -279,6 +279,7 @@ func (h *SettingHandler) loadSystemSettingsResponse(ctx context.Context, setting
 		PaymentRedeemPurchaseEnabled:                           paymentCfg.RedeemPurchaseEnabled,
 		PaymentRedeemPurchaseURL:                               paymentCfg.RedeemPurchaseURL,
 		PaymentRedeemPurchaseMode:                              paymentCfg.RedeemPurchaseMode,
+		PaymentRedeemPurchaseProxyID:                           paymentCfg.RedeemPurchaseProxyID,
 		PaymentHelpText:                                        paymentCfg.HelpText,
 		PaymentCancelRateLimitEnabled:                          paymentCfg.CancelRateLimitEnabled,
 		PaymentCancelRateLimitMax:                              paymentCfg.CancelRateLimitMax,

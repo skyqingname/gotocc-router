@@ -33,7 +33,7 @@ Sub2API Plus 内置支付系统，支持用户自助充值，无需部署独立�
 | **微信官方** | Native 扫码、H5、公众号/JSAPI 支付 | 直接对接微信支付 APIv3，按终端环境自动分流 |
 | **Stripe** | 银行卡、支付宝、微信支付、Link 等 | 国际支付，支持多币种 |
 
-> 支付宝官方 / 微信官方与易支付可以同时作为后台服务商实例存在，但前台始终只展示 `支付宝`、`微信支付` 两个可见按钮。管理员需要分别为这两个按钮选择唯一支付来源：官方或易支付。官方渠道直接对接 API，资金直达商户账户，手续费更低；易支付通过第三方平台聚合，接入门槛更低。
+> 管理员可以同时配置官方支付和易支付，并为每个渠道指定来源。余额充值页只提供「支付宝」和「小铺充值（有手续费）」。购买订阅仍按原有渠道设置展示支付方式。
 
 > **易支付服务商**：可配置任何兼容易支付协议、并适合自身结算地区与
 > 币种的服务商。请独立评估服务商的安全性、稳定性、费率、服务条款及合规性；
@@ -153,6 +153,22 @@ Sub2API Plus 内置支付系统，支持用户自助充值，无需部署独立�
 | **帮助文本** | 充值页面显示的说明文字 |
 
 ---
+
+## 小铺自动充值
+
+后台在“设置 → 支付设置”启用兑换码购买并选择 `native`，店铺地址须为
+`https://catfk.com/shop/<token>`。可选 `payment_redeem_purchase_proxy_id`
+指定 IP 管理中的代理，留空或 0 直连；代理只影响店铺请求，不改变官方支付与模型请求。
+`new_tab`、`iframe` 保持原行为。站长客户不能调用小铺充值。
+
+用户在「充值」中选择金额和「小铺充值（有手续费）」。前端按库存自动选择「兑换码」分类中能组成该金额且张数最少的一种面额。商品与支付宝通道按配置缓存，确认付款时只创建一笔小铺订单。实际付款金额以小铺收银台为准。
+
+- `GET /api/v1/shop/recharge` 返回商品、当前用户最近五笔订单和与在线充值相同的 `recharge_bonus_tiers`、`recharge_bonus_mode`、`recharge_bonus_notice`。单独开启小铺也能取得活动配置。
+- `POST /api/v1/shop/orders` 接收 `product_key` 和 `quantity`。赠金按整单面额套用下单时的充值阶梯，手续费不参与计算。站内自动核销不叠加独立余额码返现。外部收银台无法执行本站的现金折扣，`discount` 仅用于在线支付。
+- `GET /api/v1/shop/orders/:trade_no` 只返回本人订单。页面轮询和后台核对共同推进 `pending`、`paid`、`completed`、`manual`、`expired` 五种状态。整单核销成功才发放一次赠金。完成后 `credited_amount` 已含 `bonus_amount`，显示时不能重复相加。需要用户处理的卡密仅在 `manual` 返回。
+- 账户明细中的 `shop_recharge_bonus` 对应「小铺充值赠金」，仅由系统在完成订单时生成。若用户在下单后抢先手兑并取得返现，发放时只补到本单应赠数额。小铺只将卡密本金计入 `total_recharged`，在线支付沿用原有的含赠金统计。
+
+订单保留原店铺与访客标识，后续查询使用当前代理配置。应用日志和审计请求体不记录卡密。
 
 ## 服务商配置
 
@@ -362,11 +378,13 @@ CNY 实付本金除以比例后乘返利百分比，USD 本金直接乘返利百
 
 ## 第三方兑换码购买入口与兑换订单
 
-系统设置 → 支付设置新增第三方购买卡片。DB 设置 `payment_redeem_purchase_enabled` 默认关闭，`payment_redeem_purchase_url` 默认空，`payment_redeem_purchase_mode` 默认 `new_tab`，支持 `iframe`。这个入口只看自己的开关，不依赖内置 `payment_enabled`（它仍决定充值、购买订阅和订单选项卡）。开启且填了地址时，它是「充值与订阅」（`/wallet`）的第一个选项卡「小铺充值」（`tab=shop`，也是默认选项卡和各处「去充值」的去处）：站内嵌入时选项卡里直接显示小铺页面，新窗口时是一张卡片加「打开小铺」。侧栏的「充值与订阅」是和「推广返利」同一种展开分组，子项就是这页的各个选项卡（小铺充值、充值、我的订阅、我的订单、兑换，条件不满足的不出现），点子项进 `/wallet?tab=…`，页内选项卡照旧；打开 `/wallet` 不带 `tab` 时地址栏补成实际显示的选项卡，侧栏子项按它高亮。公开设置返回 `payment_redeem_purchase_enabled`、`payment_redeem_purchase_url`、`payment_redeem_purchase_mode`，站长客户站里为关闭。旧地址 `/purchase/redeem-shop` 跳到这个选项卡。
+「系统设置 → 支付设置」的第三方购买卡片管理 `payment_redeem_purchase_enabled`（默认关闭）、`payment_redeem_purchase_url`（默认空）、`payment_redeem_purchase_mode`（默认 `new_tab`，另有 `iframe` 与 `native`）以及 `payment_redeem_purchase_proxy_id`（默认 0，直连）。公开设置只返回前三项，站长客户站始终关闭。
+
+侧栏和仪表盘统一进入 `/wallet?tab=recharge`。在线余额充值或小铺任一可用时保留「充值」入口。可用时默认支付宝，选择小铺后地址带 `method=shop`。旧的 `/wallet?tab=shop` 和 `/purchase/redeem-shop` 会转到同一页面并选中小铺。关闭 `payment_enabled` 时仍可独立使用小铺，订阅购买和在线订单入口沿用原开关。
 
 支付配置不可用时，系统设置接口仍返回购买入口关闭、URL 为空、跳转方式为 `new_tab`。
 
-两个配置 API 共用校验：启用必须有完整 HTTP(S) URL，拒绝账号密码、控制字符及不支持的打开方式。新窗口使用 `noopener noreferrer`；小铺充值选项卡内嵌时提供新窗口打开。URL 不附加 JWT、API Key、用户 ID 或来源页地址；CSP 仅在第三方入口开启且使用 iframe 时允许配置 URL 的精确 origin。全部配置保存入口刷新 CSP 缓存。第三方页面不会自动充值或创建订单，也没有支付回调接入。
+两个配置 API 在保存前共用校验。`new_tab` 与 `iframe` 要求不带账号密码的完整 HTTP(S) 地址，`native` 只接受配置的 catfk.com 店铺地址；非零代理 ID 必须存在。代理只用于全部小铺 API 请求，不进入公开设置。新窗口使用 `noopener noreferrer`；iframe 模式提供新窗口打开，CSP 只允许配置 URL 的精确 origin。`native` 模式由后端创建和追踪店铺订单，并把发出的余额兑换码兑入用户余额。站长客户站不能调用小铺 API。
 
 iframe 使用 sandbox，允许脚本、表单、自身 origin 和支付弹窗（含不受 sandbox 限制的新弹窗），不允许导航外层站点页面。能否嵌入仍受第三方 `X-Frame-Options` 和 `frame-ancestors` 策略限制；无法嵌入时可使用新窗口打开按钮。
 
