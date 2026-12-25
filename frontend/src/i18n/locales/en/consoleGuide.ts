@@ -126,24 +126,16 @@ export default {
       done: 'Done',
       steps: {
         endpoint: {
-          title: 'API request entry',
-          body: 'This is the Base URL your client needs. "Test speed" measures each entry and picks the fastest; copy and import follow it.',
-        },
-        stats: {
-          title: 'Usage at a glance',
-          body: "Today's spend, total spend, active keys and the last use, all in one row.",
+          title: 'Base URL',
+          body: 'This is the address your client needs. Click to copy it. On a new network, test again and the fastest route is picked for you.',
         },
         create: {
           title: 'Create a key',
-          body: 'Create a key and choose its group; the success page gives you the key, Base URL and environment variables.',
+          body: 'Just pick whose models you want. The group and the name are filled in for you.',
         },
         list: {
-          title: 'Your keys live here',
-          body: 'Keys are listed by platform. Click any row for details: one-click CC Switch import and logs are there.',
-        },
-        ccswitch: {
-          title: 'One-click CC Switch import',
-          body: 'In key details, pick a client and model here to write the config into Claude Code, Codex and more at once. No CC Switch yet? Click "Download CC Switch" below, install it and open it once, then import.',
+          title: 'Connect and copy from the row',
+          body: 'Connect writes the key into Claude Code, Codex and other clients. Copy it to use it elsewhere, or click the name for details.',
         },
         logs: {
           title: 'View logs',

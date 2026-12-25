@@ -88,7 +88,7 @@ export default {
       speedTest: 'Speed Test',
     },
     allGroups: 'All Groups',
-    allStatus: 'All Status',
+    allStatus: 'All statuses',
     allRoutingModes: 'All routing modes',
     columnSettings: 'Column Settings',
     columnAlwaysVisible: 'This column is always visible',
@@ -127,19 +127,6 @@ export default {
     nameLabel: 'Name',
     namePlaceholder: 'My API Key',
     groupLabel: 'Group',
-    providerLabel: 'Provider',
-    providers: {
-      anthropic: 'Anthropic',
-      openai: 'OpenAI',
-      domestic: 'Chinese AI',
-      other: 'Other'
-    },
-    providerHints: {
-      anthropic: 'Choose an available Anthropic / Claude group',
-      openai: 'Choose an available OpenAI / GPT group',
-      domestic: 'Includes DeepSeek, Kimi, Zhipu GLM and MiniMax',
-      other: 'Includes Gemini, Grok, Antigravity, OpenCode and mixed groups'
-    },
     selectGroup: 'Select a group',
     statusLabel: 'Status',
     selectStatus: 'Select status',

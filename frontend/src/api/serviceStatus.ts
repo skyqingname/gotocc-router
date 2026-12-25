@@ -31,6 +31,8 @@ export interface GroupStatus {
   ttft_p50_ms: number | null
   cache_hit_rate: number | null
   buckets: StatusBucket[]
+  /** 近 24 小时使用人数在自己可见分组里的名次，1 最多；没人用为 0。 */
+  popular_rank: number
 }
 
 export interface ServiceStatusSnapshot {
