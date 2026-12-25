@@ -9,12 +9,13 @@ import (
 
 // CheckinHandler 是签到中心：查看某月的签到日历，以及签今天；控制台彩蛋的领取和设置也挂在这里。
 type CheckinHandler struct {
+	welfare  *service.WelfareService
 	checkins *service.DailyCheckinService
 	eggs     *service.EasterEggService
 }
 
-func NewCheckinHandler(checkins *service.DailyCheckinService, eggs *service.EasterEggService) *CheckinHandler {
-	return &CheckinHandler{checkins: checkins, eggs: eggs}
+func NewCheckinHandler(checkins *service.DailyCheckinService, eggs *service.EasterEggService, welfare *service.WelfareService) *CheckinHandler {
+	return &CheckinHandler{checkins: checkins, eggs: eggs, welfare: welfare}
 }
 
 // Overview GET /api/v1/checkin?month=YYYY-MM

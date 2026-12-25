@@ -17,43 +17,16 @@ var (
 	dashboardAPIKeysTrendCache = newSnapshotCache(30 * time.Second)
 )
 
-type dashboardTrendCacheKey struct {
-	StartTime             string `json:"start_time"`
-	EndTime               string `json:"end_time"`
-	Granularity           string `json:"granularity"`
-	UserID                int64  `json:"user_id"`
-	APIKeyID              int64  `json:"api_key_id"`
-	AccountID             int64  `json:"account_id"`
-	GroupID               int64  `json:"group_id"`
-	Model                 string `json:"model"`
-	RequestType           *int16 `json:"request_type"`
-	Stream                *bool  `json:"stream"`
-	NativeCompactionV2    *bool  `json:"native_compaction_v2"`
-	BillingType           *int8  `json:"billing_type"`
-	UpstreamModelMismatch *bool  `json:"upstream_model_mismatch"`
-}
-
-type dashboardModelGroupCacheKey struct {
-	StartTime             string `json:"start_time"`
-	EndTime               string `json:"end_time"`
-	UserID                int64  `json:"user_id"`
-	APIKeyID              int64  `json:"api_key_id"`
-	AccountID             int64  `json:"account_id"`
-	GroupID               int64  `json:"group_id"`
-	ModelSource           string `json:"model_source,omitempty"`
-	RequestType           *int16 `json:"request_type"`
-	Stream                *bool  `json:"stream"`
-	NativeCompactionV2    *bool  `json:"native_compaction_v2"`
-	BillingType           *int8  `json:"billing_type"`
-	UpstreamModelMismatch *bool  `json:"upstream_model_mismatch"`
-}
-
-type dashboardEntityTrendCacheKey struct {
-	StartTime   string `json:"start_time"`
-	EndTime     string `json:"end_time"`
-	Granularity string `json:"granularity"`
-	Limit       int    `json:"limit"`
-	Metric      string `json:"metric,omitempty"`
+// 缓存键和实际查询共用完整的筛选结构，避免漏掉团队或其他明细维度。
+type dashboardQueryKey struct {
+	StartTime   time.Time
+	EndTime     time.Time
+	Granularity string
+	Timezone    string
+	ModelSource string
+	Filters     usagestats.UsageLogFilters
+	Limit       int
+	Metric      string
 }
 
 func cacheStatusValue(hit bool) string {
@@ -80,154 +53,62 @@ func snapshotPayloadAs[T any](payload any) (T, error) {
 	return typed, nil
 }
 
-func (h *DashboardHandler) getUsageTrendCached(
-	ctx context.Context,
-	startTime, endTime time.Time,
-	granularity string,
-	userID, apiKeyID, accountID, groupID int64,
-	model string,
-	requestType *int16,
-	stream *bool,
-	nativeCompactionV2 *bool,
-	billingType *int8,
-	upstreamModelMismatch *bool,
-) ([]usagestats.TrendDataPoint, bool, error) {
-	key := mustMarshalDashboardCacheKey(dashboardTrendCacheKey{
-		StartTime:             startTime.UTC().Format(time.RFC3339),
-		EndTime:               endTime.UTC().Format(time.RFC3339),
-		Granularity:           granularity,
-		UserID:                userID,
-		APIKeyID:              apiKeyID,
-		AccountID:             accountID,
-		GroupID:               groupID,
-		Model:                 model,
-		RequestType:           requestType,
-		Stream:                stream,
-		NativeCompactionV2:    nativeCompactionV2,
-		BillingType:           billingType,
-		UpstreamModelMismatch: upstreamModelMismatch,
-	})
+func (h *DashboardHandler) getUsageTrendCached(ctx context.Context, start, end time.Time, filters usagestats.UsageLogFilters, granularity string) ([]usagestats.TrendDataPoint, bool, error) {
+	key := mustMarshalDashboardCacheKey(dashboardQueryKey{StartTime: start, EndTime: end, Filters: filters, Granularity: granularity, Timezone: start.Location().String()})
 	entry, hit, err := dashboardTrendCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetUsageTrendWithUsageFilters(ctx, startTime, endTime, granularity, usagestats.UsageLogFilters{
-			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
-			Model: model, RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
-			UpstreamModelMismatch: upstreamModelMismatch,
-		})
+		return h.dashboardService.GetUsageTrendWithUsageFilters(ctx, start, end, granularity, filters)
 	})
 	if err != nil {
 		return nil, hit, err
 	}
-	trend, err := snapshotPayloadAs[[]usagestats.TrendDataPoint](entry.Payload)
-	return trend, hit, err
+	data, err := snapshotPayloadAs[[]usagestats.TrendDataPoint](entry.Payload)
+	return data, hit, err
 }
 
-func (h *DashboardHandler) getModelStatsCached(
-	ctx context.Context,
-	startTime, endTime time.Time,
-	userID, apiKeyID, accountID, groupID int64,
-	modelSource string,
-	requestType *int16,
-	stream *bool,
-	nativeCompactionV2 *bool,
-	billingType *int8,
-	upstreamModelMismatch *bool,
-) ([]usagestats.ModelStat, bool, error) {
-	key := mustMarshalDashboardCacheKey(dashboardModelGroupCacheKey{
-		StartTime:             startTime.UTC().Format(time.RFC3339),
-		EndTime:               endTime.UTC().Format(time.RFC3339),
-		UserID:                userID,
-		APIKeyID:              apiKeyID,
-		AccountID:             accountID,
-		GroupID:               groupID,
-		ModelSource:           usagestats.NormalizeModelSource(modelSource),
-		RequestType:           requestType,
-		Stream:                stream,
-		NativeCompactionV2:    nativeCompactionV2,
-		BillingType:           billingType,
-		UpstreamModelMismatch: upstreamModelMismatch,
-	})
+func (h *DashboardHandler) getModelStatsCached(ctx context.Context, start, end time.Time, filters usagestats.UsageLogFilters, modelSource string) ([]usagestats.ModelStat, bool, error) {
+	key := mustMarshalDashboardCacheKey(dashboardQueryKey{StartTime: start, EndTime: end, Filters: filters, ModelSource: modelSource})
 	entry, hit, err := dashboardModelStatsCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetModelStatsWithUsageFiltersBySource(ctx, startTime, endTime, usagestats.UsageLogFilters{
-			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
-			RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
-			UpstreamModelMismatch: upstreamModelMismatch,
-		}, modelSource)
+		return h.dashboardService.GetModelStatsWithUsageFiltersBySource(ctx, start, end, filters, modelSource)
 	})
 	if err != nil {
 		return nil, hit, err
 	}
-	stats, err := snapshotPayloadAs[[]usagestats.ModelStat](entry.Payload)
-	return stats, hit, err
+	data, err := snapshotPayloadAs[[]usagestats.ModelStat](entry.Payload)
+	return data, hit, err
 }
 
-func (h *DashboardHandler) getGroupStatsCached(
-	ctx context.Context,
-	startTime, endTime time.Time,
-	userID, apiKeyID, accountID, groupID int64,
-	requestType *int16,
-	stream *bool,
-	nativeCompactionV2 *bool,
-	billingType *int8,
-	upstreamModelMismatch *bool,
-) ([]usagestats.GroupStat, bool, error) {
-	key := mustMarshalDashboardCacheKey(dashboardModelGroupCacheKey{
-		StartTime:             startTime.UTC().Format(time.RFC3339),
-		EndTime:               endTime.UTC().Format(time.RFC3339),
-		UserID:                userID,
-		APIKeyID:              apiKeyID,
-		AccountID:             accountID,
-		GroupID:               groupID,
-		RequestType:           requestType,
-		Stream:                stream,
-		NativeCompactionV2:    nativeCompactionV2,
-		BillingType:           billingType,
-		UpstreamModelMismatch: upstreamModelMismatch,
-	})
+func (h *DashboardHandler) getGroupStatsCached(ctx context.Context, start, end time.Time, filters usagestats.UsageLogFilters) ([]usagestats.GroupStat, bool, error) {
+	key := mustMarshalDashboardCacheKey(dashboardQueryKey{StartTime: start, EndTime: end, Filters: filters})
 	entry, hit, err := dashboardGroupStatsCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetGroupStatsWithUsageFilters(ctx, startTime, endTime, usagestats.UsageLogFilters{
-			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
-			RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
-			UpstreamModelMismatch: upstreamModelMismatch,
-		})
+		return h.dashboardService.GetGroupStatsWithUsageFilters(ctx, start, end, filters)
 	})
 	if err != nil {
 		return nil, hit, err
 	}
-	stats, err := snapshotPayloadAs[[]usagestats.GroupStat](entry.Payload)
-	return stats, hit, err
+	data, err := snapshotPayloadAs[[]usagestats.GroupStat](entry.Payload)
+	return data, hit, err
 }
 
-func (h *DashboardHandler) getAPIKeyUsageTrendCached(ctx context.Context, startTime, endTime time.Time, granularity string, limit int) ([]usagestats.APIKeyUsageTrendPoint, bool, error) {
-	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
-		StartTime:   startTime.UTC().Format(time.RFC3339),
-		EndTime:     endTime.UTC().Format(time.RFC3339),
-		Granularity: granularity,
-		Limit:       limit,
-	})
+func (h *DashboardHandler) getAPIKeyUsageTrendCached(ctx context.Context, start, end time.Time, filters usagestats.UsageLogFilters, granularity string, limit int) ([]usagestats.APIKeyUsageTrendPoint, bool, error) {
+	key := mustMarshalDashboardCacheKey(dashboardQueryKey{StartTime: start, EndTime: end, Filters: filters, Granularity: granularity, Timezone: start.Location().String(), Limit: limit})
 	entry, hit, err := dashboardAPIKeysTrendCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetAPIKeyUsageTrend(ctx, startTime, endTime, granularity, limit)
+		return h.dashboardService.FilteredAPIKeyTrend(ctx, start, end, granularity, limit, filters)
 	})
 	if err != nil {
 		return nil, hit, err
 	}
-	trend, err := snapshotPayloadAs[[]usagestats.APIKeyUsageTrendPoint](entry.Payload)
-	return trend, hit, err
+	data, err := snapshotPayloadAs[[]usagestats.APIKeyUsageTrendPoint](entry.Payload)
+	return data, hit, err
 }
 
-func (h *DashboardHandler) getUserUsageTrendCached(ctx context.Context, startTime, endTime time.Time, granularity string, limit int, metric string) ([]usagestats.UserUsageTrendPoint, bool, error) {
-	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
-		StartTime:   startTime.UTC().Format(time.RFC3339),
-		EndTime:     endTime.UTC().Format(time.RFC3339),
-		Granularity: granularity,
-		Limit:       limit,
-		Metric:      metric,
-	})
+func (h *DashboardHandler) getUserUsageTrendCached(ctx context.Context, start, end time.Time, filters usagestats.UsageLogFilters, granularity string, limit int, metric string) ([]usagestats.UserUsageTrendPoint, bool, error) {
+	key := mustMarshalDashboardCacheKey(dashboardQueryKey{StartTime: start, EndTime: end, Filters: filters, Granularity: granularity, Timezone: start.Location().String(), Limit: limit, Metric: metric})
 	entry, hit, err := dashboardUsersTrendCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetUserUsageTrend(ctx, startTime, endTime, granularity, limit, metric)
+		return h.dashboardService.FilteredUserTrend(ctx, start, end, granularity, limit, metric, filters)
 	})
 	if err != nil {
 		return nil, hit, err
 	}
-	trend, err := snapshotPayloadAs[[]usagestats.UserUsageTrendPoint](entry.Payload)
-	return trend, hit, err
+	data, err := snapshotPayloadAs[[]usagestats.UserUsageTrendPoint](entry.Payload)
+	return data, hit, err
 }

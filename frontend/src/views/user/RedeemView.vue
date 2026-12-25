@@ -296,7 +296,7 @@ const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
-  return type === 'group_balance' || type === 'balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
+  return type === 'group_balance' || type === 'balance' || type === 'welfare_balance' || type === 'balance_cashback' || type === 'admin_balance' || type === 'team_transfer' || type === 'canvas_card' || type === 'canvas_transfer' || type === 'canvas_reversal'
 }
 
 const isSubscriptionType = (type: string) => {
@@ -324,7 +324,7 @@ const getHistoryTone = (item: RedeemHistoryItem) => {
 // 庆祝内容取自兑换响应，不依赖随后的余额刷新。
 const getCelebrationDetail = (result: RedeemHistoryItem) => {
   if (result.type === 'group_balance') return [t('redeem.groupBalanceAdded'), result.group?.name, withCreditUnit(result.value.toFixed(2))].filter(Boolean).join(' · ')
-  if (result.type === 'balance') {
+  if (result.type === 'balance' || result.type === 'welfare_balance') {
     return `${t('redeem.added')} ${withCreditUnit(result.value.toFixed(2))}`
   }
   if (result.type === 'concurrency') {
@@ -339,6 +339,8 @@ const getHistoryItemTitle = (item: RedeemHistoryItem) => {
     return t('balanceCashback.historyTitle')
   } else if (item.type === 'balance') {
     return t('redeem.balanceAddedRedeem')
+  } else if (item.type === 'welfare_balance') {
+    return t('welfare.balanceHistory')
   } else if (item.type === 'group_balance') {
     return t('redeem.groupBalanceAdded')
   } else if (item.type === 'admin_balance') {

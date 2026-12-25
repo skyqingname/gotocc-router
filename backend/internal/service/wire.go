@@ -1038,6 +1038,8 @@ var ProviderSet = wire.NewSet(
 	NewVideoTaskUserService,
 	NewDailyCheckinService,
 	NewEasterEggService,
+	NewWelfareService,
+	NewAdminTeamUsageService,
 	NewServiceStatusService,
 	ProvideImageTaskHistoryRetryService,
 	ProvideBatchImageModelPricingResolver,

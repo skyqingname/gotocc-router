@@ -6,7 +6,7 @@ export default {
       modelPlaza: 'Models available here, with prices and capabilities',
       canvas: 'Open the canvas site in a new window',
       tasks: 'Progress and results of image and other async tasks',
-      checkin: 'Check in daily for rewards',
+      checkin: 'Daily check-in and gift packs',
       serviceStatus: 'Per group: whether each model works now, success rate and latency',
       wallet: 'Top up, manage subscriptions, view orders and redeem codes',
       custom: 'Open “{name}”',

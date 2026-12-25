@@ -159,9 +159,10 @@ func ProvideZhipuOAuthHandler(oauth *service.ZhipuOAuthService, adminService ser
 	return h
 }
 
-func ProvideAdminUsageHandler(usageService *service.UsageService, apiKeyService *service.APIKeyService, adminService service.AdminService, cleanupService *service.UsageCleanupService, risk *service.ClientDisconnectRiskService) *admin.UsageHandler {
+func ProvideAdminUsageHandler(teams *service.AdminTeamUsageService, usageService *service.UsageService, apiKeyService *service.APIKeyService, adminService service.AdminService, cleanupService *service.UsageCleanupService, risk *service.ClientDisconnectRiskService) *admin.UsageHandler {
 	h := admin.NewUsageHandler(usageService, apiKeyService, adminService, cleanupService)
 	h.SetClientDisconnectRiskService(risk)
+	h.SetTeamUsageService(teams)
 	return h
 }
 

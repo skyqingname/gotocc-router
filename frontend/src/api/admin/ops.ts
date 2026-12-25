@@ -1126,6 +1126,8 @@ export type OpsErrorListQueryParams = {
   group_id?: number | null
   account_id?: number | null
   user_id?: number
+  /** 按报错密钥所属的团队过滤。 */
+  team_id?: number
   api_key_id?: number
   // 模型过滤：后端以 COALESCE(requested_model, model) 精确匹配（admin 路径）。
   model?: string

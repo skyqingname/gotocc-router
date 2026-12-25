@@ -1,0 +1,10 @@
+{
+  "note": "后台「福利中心」新建福利包时表单的初始值，前端直接读取，保存前都能改。first_pack 只在还没有任何一期时使用，之后默认沿用上一期的标题、金额、份数和翻倍概率；window_days 是默认开放多少天，新一期默认接着上一期的截止时间。",
+  "first_pack": {
+    "amount": 5,
+    "total_count": 60,
+    "double_chance": 0,
+    "require_recharge": false
+  },
+  "window_days": 7
+}

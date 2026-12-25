@@ -27,6 +27,8 @@ import consoleGuide from './consoleGuide'
 import consoleTips from './consoleTips'
 import accountHub from './accountHub'
 import checkin from './checkin'
+import welfare from './welfare'
+import teamUsage from './teamUsage'
 import serviceStatus from './serviceStatus'
 
 export default {
@@ -40,6 +42,8 @@ export default {
   ...consoleTips,
   ...accountHub,
   ...checkin,
+  ...welfare,
+  ...teamUsage,
   ...serviceStatus,
   ...featureExtensions,
   ...canvasCard,

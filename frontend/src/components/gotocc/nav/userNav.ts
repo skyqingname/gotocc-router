@@ -63,7 +63,7 @@ export function useUserNav() {
         title: t('nav.sectionStart'),
         entries: [
           page({ key: 'dashboard', path: '/dashboard', titleKey: 'nav.dashboard', icon: DashboardIcon, tip: t('consoleTips.nav.dashboard') }),
-          // 签到中心单独一项，排在开始使用上面；开始使用直达新手指引。
+          // 福利中心单独一项，排在开始使用上面；开始使用直达新手指引。
           page({ key: 'checkin', path: '/checkin', titleKey: 'nav.checkin', icon: CalendarCheckIcon, tip: t('consoleTips.nav.checkin') }),
           page({ key: 'start', path: '/getting-started', titleKey: 'nav.startGroup', icon: RocketIcon, tip: t('consoleGuide.start.navDescription') }),
         ],

@@ -98,7 +98,7 @@ export default {
     loadFailed: '数据加载失败',
     retry: '重试',
     quick: {
-      checkin: '每天签到，领取奖励',
+      checkin: '每天签到，领取每期福利包',
       wallet: '充值余额、查看订阅和订单',
       reseller: '发展客户、管理定价和收益',
       affiliate: '邀请朋友充值，按比例拿返利',

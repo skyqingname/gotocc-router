@@ -55,6 +55,11 @@ func registerModelPlazaOverrideRoutes(admin *gin.RouterGroup, h *handler.Handler
 func registerAdminCheckinRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	admin.GET("/checkin", h.Checkin.AdminOverview)
 	admin.PUT("/checkin", h.Checkin.AdminUpdateRules)
+	admin.GET("/checkin/welfare", h.Checkin.AdminWelfare)
+	admin.POST("/checkin/welfare", h.Checkin.AdminSaveWelfare)
+	admin.PUT("/checkin/welfare/:id", h.Checkin.AdminSaveWelfare)
+	admin.DELETE("/checkin/welfare/:id", h.Checkin.AdminDeleteWelfare)
+	admin.GET("/checkin/welfare/:id/claims", h.Checkin.AdminWelfareClaims)
 	admin.GET("/checkin/easter-egg", h.Checkin.AdminEasterEgg)
 	admin.PUT("/checkin/easter-egg", h.Checkin.AdminUpdateEasterEgg)
 }

@@ -299,11 +299,13 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	systemOperationLockService := service.ProvideSystemOperationLockService(idempotencyRepository, configConfig)
 	systemHandler := handler.ProvideSystemHandler(updateService, systemOperationLockService)
 	adminSubscriptionHandler := admin.NewSubscriptionHandler(subscriptionService)
+	adminTeamUsageRepository := repository.NewAdminTeamUsageRepository(db)
+	adminTeamUsageService := service.NewAdminTeamUsageService(adminTeamUsageRepository)
 	usageCleanupRepository := repository.NewUsageCleanupRepository(client, db)
 	usageCleanupService := service.ProvideUsageCleanupService(usageCleanupRepository, timingWheelService, dashboardAggregationService, configConfig)
 	clientDisconnectRiskRepository := repository.NewClientDisconnectRiskRepository(db)
 	clientDisconnectRiskService := service.NewClientDisconnectRiskService(clientDisconnectRiskRepository, settingService, apiKeyAuthCacheInvalidator)
-	adminUsageHandler := handler.ProvideAdminUsageHandler(usageService, apiKeyService, adminService, usageCleanupService, clientDisconnectRiskService)
+	adminUsageHandler := handler.ProvideAdminUsageHandler(adminTeamUsageService, usageService, apiKeyService, adminService, usageCleanupService, clientDisconnectRiskService)
 	userAttributeHandler := admin.NewUserAttributeHandler(userAttributeService)
 	errorPassthroughRepository := repository.NewErrorPassthroughRepository(client)
 	errorPassthroughCache := repository.NewErrorPassthroughCache(redisClient)
@@ -414,7 +416,9 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	checkinHandler := handler.NewCheckinHandler(dailyCheckinService, easterEggService)
+	welfareRepository := repository.NewWelfareRepository(client)
+	welfareService := service.NewWelfareService(welfareRepository, dailyCheckinService, client)
+	checkinHandler := handler.NewCheckinHandler(dailyCheckinService, easterEggService, welfareService)
 	serviceStatusRepository := repository.NewServiceStatusRepository(db)
 	serviceStatusService := service.NewServiceStatusService(serviceStatusRepository, apiKeyService, modelPlazaService)
 	serviceStatusHandler := handler.NewServiceStatusHandler(serviceStatusService)

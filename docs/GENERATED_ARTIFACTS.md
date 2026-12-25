@@ -23,6 +23,7 @@
 | `model-plaza-catalog.json`、`model-plaza-descriptions.json` | `tools/generate_model_catalog.py` | `backend/internal/pkg/modelcatalog/catalog_gen.json`；该生成器会联网下载数据，应用有来源记录的 metadata override，并把模型简介换成中文（新出现的英文简介要先补译文，否则生成器列出缺项并停下） |
 | `daily-checkin.json` | `tools/generate_daily_checkin.py` | `backend/internal/service/daily_checkin_config_gotocc.go`（首次写入系统设置的签到规则初始值、开启签到认可的充值来源） |
 | `easter-egg.json` | `tools/generate_easter_egg.py` | `backend/internal/service/easter_egg_config_gotocc.go`（首次写入系统设置的彩蛋规则初始值）；前端直接读取根 JSON 的出现节奏 `cadence` |
+| `festive-theme.json`、`welfare-pack.json` | 无生成器 | 前端直接读取：节日生效日期与飘雪参数，后台新建福利包的表单初值 |
 | `service-status.json` | `tools/generate_service_status.py` | `backend/internal/service/service_status_config_gotocc.go`（最近请求条数、成功率阈值、状态条格数与时长、服务端缓存）；前端直接读取根 JSON 的阈值与刷新间隔 |
 | 其他路由、返佣、卡密、站长、审计根参数 | 对应 `tools/generate_*.py` | 依据本次改动逐项追踪，不能假设所有脚本都有检查模式 |
 | `backend/ent/schema/` | 现有 Ent/Wire 生成入口 | Ent 与依赖注入代码，见 [贡献说明](../CONTRIBUTING.md#generated-code) |

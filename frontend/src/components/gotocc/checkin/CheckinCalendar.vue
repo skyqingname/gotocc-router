@@ -51,7 +51,7 @@ import type { CheckinDay } from '@/api/checkin'
 import { formatCurrency } from '@/utils/format'
 import { getLocale } from '@/i18n'
 
-// 月历：周一到周日七列。已签的日子盖一枚渐变勾章（满里程碑的那天是礼物章），今天有呼吸光圈，
+// 月历：周一到周日七列。已签的日子盖一枚勾章（满里程碑的那天是礼物章），今天有呼吸光圈，
 // 没到的日子淡出。月份和日期都是站点时区里的日历日，只拿来排版，不做时区换算。
 const props = defineProps<{
   month: string
@@ -124,11 +124,10 @@ const cells = computed(() => {
 .cal-step:disabled { opacity: .35; cursor: default; }
 .cal-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--surface-muted); }
 .cal-current {
-  border-radius: 9999px; padding: 3px 10px; font-weight: 600; color: theme('colors.primary.600');
-  background: rgb(99 102 241 / 10%); transition: background-color var(--motion-hover) var(--motion-ease);
+  border-radius: 9999px; padding: 3px 10px; font-weight: 600; color: var(--wf-ink);
+  background: var(--wf-soft); transition: background-color var(--motion-hover) var(--motion-ease);
 }
-.cal-current:hover { background: rgb(99 102 241 / 18%); }
-.dark .cal-current { color: theme('colors.primary.300'); }
+.cal-current:hover { background: var(--wf-edge); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .cal-weekdays > span { padding-bottom: 2px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--surface-muted); }
 .cal-cell {
@@ -142,8 +141,8 @@ const cells = computed(() => {
 .cal-cell[data-state='future'] .cal-day { opacity: .45; }
 .cal-cell[data-state='missed'] .cal-day { opacity: .75; }
 .cal-cell[data-state='signed'] {
-  background: linear-gradient(145deg, rgb(99 102 241 / 14%), rgb(139 92 246 / 10%));
-  box-shadow: inset 0 0 0 1px rgb(99 102 241 / 18%);
+  background: var(--wf-soft);
+  box-shadow: inset 0 0 0 1px var(--wf-edge);
 }
 .cal-cell[data-state='milestone'] {
   background: linear-gradient(145deg, rgb(251 191 36 / 22%), rgb(249 115 22 / 12%));
@@ -151,29 +150,26 @@ const cells = computed(() => {
 }
 .cal-cell[data-state='signed'] .cal-day, .cal-cell[data-state='milestone'] .cal-day { color: var(--surface-text); }
 .cal-stamp {
-  display: grid; height: 26px; width: 26px; place-items: center; border-radius: 9999px; color: white;
-  background: linear-gradient(135deg, theme('colors.primary.500'), theme('colors.accent.500'));
-  box-shadow: 0 6px 14px -6px rgb(99 102 241 / 70%), inset 0 1px 0 rgb(255 255 255 / 35%);
+  display: grid; height: 26px; width: 26px; place-items: center; border-radius: 9999px;
+  color: var(--wf-on); background: var(--console-wf-main);
 }
 .cal-cell[data-state='milestone'] .cal-stamp {
   background: linear-gradient(135deg, theme('colors.amber.400'), theme('colors.orange.500'));
   box-shadow: 0 6px 14px -6px rgb(234 88 12 / 70%), inset 0 1px 0 rgb(255 255 255 / 40%);
 }
-.cal-amount { font-size: 11px; font-weight: 650; color: theme('colors.primary.700'); }
-.dark .cal-amount { color: theme('colors.primary.200'); }
+.cal-amount { font-size: 11px; font-weight: 650; color: var(--wf-ink); }
 .cal-cell[data-state='milestone'] .cal-amount { color: theme('colors.amber.700'); }
 .dark .cal-cell[data-state='milestone'] .cal-amount { color: theme('colors.amber.200'); }
-.cal-today-label { margin-top: 10px; font-size: 11px; font-weight: 650; color: theme('colors.primary.600'); }
-.dark .cal-today-label { color: theme('colors.primary.300'); }
-/* 今天：一圈品牌色描边，外面一层光慢慢呼吸。 */
+.cal-today-label { margin-top: 10px; font-size: 11px; font-weight: 650; color: var(--wf-ink); }
+/* 今天：一圈主色描边，外面一层光慢慢呼吸。 */
 .cal-cell[data-today]::after {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 0 2px rgb(99 102 241 / 70%), 0 0 0 0 rgb(99 102 241 / 35%);
+  box-shadow: 0 0 0 2px var(--console-wf-main), 0 0 0 0 var(--wf-glow);
   animation: cal-breathe 2.4s var(--motion-ease-fluid) infinite;
 }
 @keyframes cal-breathe {
-  0%, 100% { box-shadow: 0 0 0 2px rgb(99 102 241 / 70%), 0 0 0 0 rgb(99 102 241 / 30%); }
-  50% { box-shadow: 0 0 0 2px rgb(99 102 241 / 90%), 0 0 0 7px rgb(99 102 241 / 0%); }
+  0%, 100% { box-shadow: 0 0 0 2px var(--console-wf-main), 0 0 0 0 var(--wf-glow); }
+  50% { box-shadow: 0 0 0 2px var(--console-wf-main), 0 0 0 7px transparent; }
 }
 .cal-cell-new .cal-stamp { animation: cal-stamp 640ms var(--motion-ease-fluid) both; }
 @keyframes cal-stamp {

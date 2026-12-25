@@ -1,5 +1,11 @@
 # Database Migrations
 
+Migration `361_welfare_packs.sql` adds non-overlapping welfare periods
+(`welfare_packs`), one claim per period and user (`welfare_claims`), and
+links to one or two single-use `welfare_balance` codes per claim
+(`welfare_claim_codes`). Issued codes retain their original value. Keep the
+three tables and all linked codes on rollback. See [welfare packs](../../docs/SERVICE_STATUS_AND_CHECKIN.md#福利包).
+
 Migration `358_ops_upstream_error_rate_alert.sql` seeds the default high
 upstream-error-rate Ops alert rule.
 

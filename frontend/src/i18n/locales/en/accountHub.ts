@@ -98,7 +98,7 @@ export default {
     loadFailed: 'Could not load data',
     retry: 'Retry',
     quick: {
-      checkin: 'Check in daily for rewards',
+      checkin: 'Daily check-in and gift packs',
       wallet: 'Top up, subscriptions and orders',
       reseller: 'Customers, pricing and earnings',
       affiliate: 'Earn rebates when friends top up',

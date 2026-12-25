@@ -9,6 +9,8 @@
         <button type="button" class="btn btn-secondary mt-4" @click="load">{{ t('common.retry') }}</button>
       </div>
       <template v-else-if="view">
+        <AdminWelfarePanel />
+
         <!-- 规则：每日奖励和月累计里程碑，保存后只影响之后的签到 -->
         <form class="card workspace-shell" data-test="checkin-rules" @submit.prevent="save">
           <header class="admin-checkin-head">
@@ -114,6 +116,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import AdminWelfarePanel from '@/components/gotocc/welfare/AdminWelfarePanel.vue'
 import {
   getAdminCheckin, getAdminEasterEgg, updateAdminCheckinRules, updateAdminEasterEgg,
   type AdminCheckinView, type AdminEasterEggView, type CheckinRules, type EasterEggRules,
@@ -123,7 +126,7 @@ import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiErro
 import { exactCredit } from '@/utils/consoleTips'
 import { withCreditUnit } from '@/utils/credits'
 
-// 签到中心：改每日奖励和月累计里程碑（存在系统设置里，只影响之后的签到），看全站签到发放统计；
+// 福利中心：最上面是福利包（自己取数）；下面改每日奖励和月累计里程碑（存在系统设置里，只影响之后的签到），看全站签到发放统计；
 // 下面一块是控制台彩蛋：每天全站最多被发现几次、每次送多少，以及今天和累计的发现情况。
 // 校验在后端：天数 1–31 且不重复，彩蛋次数是不小于 0 的整数，金额都不小于 0。金额写法与用户管理里的余额一致。
 const { t } = useI18n()

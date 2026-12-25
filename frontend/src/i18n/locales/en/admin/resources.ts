@@ -397,6 +397,7 @@ export default {
         subscription: 'Subscription',
         invitation: 'Invitation',
         group_balance: 'Group Balance',
+        welfare_balance: 'Gift Pack',
         // Admin adjustment types (created when admin modifies user balance/concurrency)
         admin_balance: 'Balance (Admin)',
         admin_concurrency: 'Concurrency (Admin)'

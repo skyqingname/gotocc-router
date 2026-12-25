@@ -332,6 +332,7 @@ export default {
         subscription: '订阅',
         invitation: '邀请码',
         group_balance: '分组余额',
+        welfare_balance: '福利包',
         // 管理员在用户管理页面调整余额/并发时产生的记录
         admin_balance: '余额（管理员）',
         admin_concurrency: '并发数（管理员）'

@@ -1005,6 +1005,10 @@ func buildOpsErrorLogsWhere(filter *service.OpsErrorLogFilter) (string, []any) {
 		args = append(args, p)
 		clauses = append(clauses, "e.platform = $"+itoa(len(args)))
 	}
+	if filter.TeamID > 0 {
+		args = append(args, filter.TeamID)
+		clauses = append(clauses, "EXISTS (SELECT 1 FROM api_keys k WHERE k.id=e.api_key_id AND k.team_id=$"+itoa(len(args))+")")
+	}
 	if filter.GroupID != nil && *filter.GroupID > 0 {
 		args = append(args, *filter.GroupID)
 		clauses = append(clauses, "e.group_id = $"+itoa(len(args)))

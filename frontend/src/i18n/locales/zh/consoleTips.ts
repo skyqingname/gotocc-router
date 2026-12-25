@@ -6,7 +6,7 @@ export default {
       modelPlaza: '查看本站能用的模型、价格和能力',
       canvas: '在新窗口打开画布站',
       tasks: '查看生图等异步任务的进度和结果',
-      checkin: '每天签到，领取奖励',
+      checkin: '每天签到，领取每期福利包',
       serviceStatus: '按分组看各模型现在能不能用、成功率和延迟',
       wallet: '充值余额、管理订阅、查看订单和兑换卡密',
       custom: '打开「{name}」',

@@ -35,7 +35,7 @@ import { useUserNav } from '@/components/gotocc/nav/userNav'
 import { rechargePath } from '@/router/walletRedirect'
 import { useAppStore } from '@/stores/app'
 
-// 仪表盘快捷入口：创建密钥、使用记录、签到中心、充值与订阅（站长客户是我的额度），最后一格有站长资格是站长中心、否则是代理返利。
+// 仪表盘快捷入口：创建密钥、使用记录、福利中心、充值与订阅（站长客户是我的额度），最后一格有站长资格是站长中心、否则是代理返利。
 // 哪些出现、页面名称取自与侧栏共用的页面清单；这里只配动作的说法和颜色。
 // 紧凑样式参照 TokenRouter（LGPL-3.0）：36px 图标块、各自的图标底色，悬停时右侧箭头右移并换成该行的颜色。
 const router = useRouter()

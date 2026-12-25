@@ -170,7 +170,7 @@ export default {
     sectionAccount: '账户',
     startGroup: '开始使用',
     promotionGroup: '推广返利',
-    checkin: '签到中心',
+    checkin: '福利中心',
     serviceStatus: '服务状态',
     wallet: '充值与订阅',
     reseller: '站长中心',

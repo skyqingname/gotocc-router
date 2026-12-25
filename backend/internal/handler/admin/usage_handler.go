@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 // UsageHandler handles admin usage-related requests
 type UsageHandler struct {
+	teamUsage      *service.AdminTeamUsageService
 	liveRequests   *service.LiveRequestService
 	usageService   *service.UsageService
 	apiKeyService  *service.APIKeyService
@@ -213,17 +215,18 @@ func NewUsageHandler(
 
 // CreateUsageCleanupTaskRequest represents cleanup task creation request
 type CreateUsageCleanupTaskRequest struct {
-	StartDate   string  `json:"start_date"`
-	EndDate     string  `json:"end_date"`
-	UserID      *int64  `json:"user_id"`
-	APIKeyID    *int64  `json:"api_key_id"`
-	AccountID   *int64  `json:"account_id"`
-	GroupID     *int64  `json:"group_id"`
-	Model       *string `json:"model"`
-	RequestType *string `json:"request_type"`
-	Stream      *bool   `json:"stream"`
-	BillingType *int8   `json:"billing_type"`
-	Timezone    string  `json:"timezone"`
+	TeamID      json.RawMessage `json:"team_id"`
+	StartDate   string          `json:"start_date"`
+	EndDate     string          `json:"end_date"`
+	UserID      *int64          `json:"user_id"`
+	APIKeyID    *int64          `json:"api_key_id"`
+	AccountID   *int64          `json:"account_id"`
+	GroupID     *int64          `json:"group_id"`
+	Model       *string         `json:"model"`
+	RequestType *string         `json:"request_type"`
+	Stream      *bool           `json:"stream"`
+	BillingType *int8           `json:"billing_type"`
+	Timezone    string          `json:"timezone"`
 }
 
 // List handles listing all usage records with filters
@@ -240,98 +243,10 @@ func (h *UsageHandler) List(c *gin.Context) {
 		exactTotal = parsed
 	}
 
-	// Parse filters
-	var userID, apiKeyID, accountID, groupID int64
-	if userIDStr := c.Query("user_id"); userIDStr != "" {
-		id, err := strconv.ParseInt(userIDStr, 10, 64)
-		if err != nil {
-			response.BadRequest(c, "Invalid user_id")
-			return
-		}
-		userID = id
-	}
-
-	if apiKeyIDStr := c.Query("api_key_id"); apiKeyIDStr != "" {
-		id, err := strconv.ParseInt(apiKeyIDStr, 10, 64)
-		if err != nil {
-			response.BadRequest(c, "Invalid api_key_id")
-			return
-		}
-		apiKeyID = id
-	}
-
-	if accountIDStr := c.Query("account_id"); accountIDStr != "" {
-		id, err := strconv.ParseInt(accountIDStr, 10, 64)
-		if err != nil {
-			response.BadRequest(c, "Invalid account_id")
-			return
-		}
-		accountID = id
-	}
-
-	if groupIDStr := c.Query("group_id"); groupIDStr != "" {
-		id, err := strconv.ParseInt(groupIDStr, 10, 64)
-		if err != nil {
-			response.BadRequest(c, "Invalid group_id")
-			return
-		}
-		groupID = id
-	}
-
-	model := c.Query("model")
-	requestID := strings.TrimSpace(c.Query("request_id"))
-	billingMode := strings.TrimSpace(c.Query("billing_mode"))
-	completionStatus, usageSource, ok := parseUsageCompletionFilters(c)
+	filters, ok := parseAdminUsageFilters(c)
 	if !ok {
 		return
 	}
-
-	var requestType *int16
-	var stream *bool
-	if requestTypeStr := strings.TrimSpace(c.Query("request_type")); requestTypeStr != "" {
-		parsed, err := service.ParseUsageRequestType(requestTypeStr)
-		if err != nil {
-			response.BadRequest(c, err.Error())
-			return
-		}
-		value := int16(parsed)
-		requestType = &value
-	} else if streamStr := c.Query("stream"); streamStr != "" {
-		val, err := strconv.ParseBool(streamStr)
-		if err != nil {
-			response.BadRequest(c, "Invalid stream value, use true or false")
-			return
-		}
-		stream = &val
-	}
-
-	nativeCompactionV2, err := parseOptionalBoolDashboardFilter(c, "native_compaction_v2")
-	if err != nil {
-		response.BadRequest(c, "Invalid native_compaction_v2 value, use true or false")
-		return
-	}
-
-	var billingType *int8
-	if billingTypeStr := c.Query("billing_type"); billingTypeStr != "" {
-		val, err := strconv.ParseInt(billingTypeStr, 10, 8)
-		if err != nil {
-			response.BadRequest(c, "Invalid billing_type")
-			return
-		}
-		bt := int8(val)
-		billingType = &bt
-	}
-
-	var upstreamModelMismatch *bool
-	if raw := strings.TrimSpace(c.Query("upstream_model_mismatch")); raw != "" {
-		value, err := strconv.ParseBool(raw)
-		if err != nil {
-			response.BadRequest(c, "Invalid upstream_model_mismatch value, use true or false")
-			return
-		}
-		upstreamModelMismatch = &value
-	}
-
 	// Parse date range
 	var startTime, endTime *time.Time
 	userTZ := c.Query("timezone") // Get user's timezone from request
@@ -361,26 +276,9 @@ func (h *UsageHandler) List(c *gin.Context) {
 		SortBy:    c.DefaultQuery("sort_by", "created_at"),
 		SortOrder: c.DefaultQuery("sort_order", "desc"),
 	}
-	filters := usagestats.UsageLogFilters{
-		UserID:                userID,
-		APIKeyID:              apiKeyID,
-		AccountID:             accountID,
-		GroupID:               groupID,
-		RequestID:             requestID,
-		Model:                 model,
-		ModelFilterSource:     usagestats.ModelSourceRequested,
-		RequestType:           requestType,
-		Stream:                stream,
-		NativeCompactionV2:    nativeCompactionV2,
-		BillingType:           billingType,
-		BillingMode:           billingMode,
-		UpstreamModelMismatch: upstreamModelMismatch,
-		CompletionStatus:      completionStatus,
-		UsageSource:           usageSource,
-		StartTime:             startTime,
-		EndTime:               endTime,
-		ExactTotal:            exactTotal,
-	}
+	filters.StartTime, filters.EndTime = startTime, endTime
+	filters.ExactTotal = exactTotal
+	filters.RequestID = strings.TrimSpace(c.Query("request_id"))
 
 	boundary, err := usagestats.ParseSnapshotMaxID(c.Query("snapshot_max_id"))
 	if err != nil {
@@ -422,16 +320,31 @@ func parseUsageCompletionFilters(c *gin.Context) (string, string, bool) {
 	return completionStatus, usageSource, true
 }
 
-// Stats handles getting usage statistics with filters
-// GET /api/v1/admin/usage/stats
-func (h *UsageHandler) Stats(c *gin.Context) {
+func parseUsageTeamID(c *gin.Context) (int64, bool) {
+	raw, present := c.GetQuery("team_id")
+	if !present {
+		return 0, true
+	}
+	teamID, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || teamID <= 0 {
+		response.BadRequest(c, "Invalid team_id")
+		return 0, false
+	}
+	return teamID, true
+}
+
+func parseAdminUsageFilters(c *gin.Context) (usagestats.UsageLogFilters, bool) {
+	teamID, ok := parseUsageTeamID(c)
+	if !ok {
+		return usagestats.UsageLogFilters{}, false
+	}
 	// Parse filters - same as List endpoint
 	var userID, apiKeyID, accountID, groupID int64
 	if userIDStr := c.Query("user_id"); userIDStr != "" {
 		id, err := strconv.ParseInt(userIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid user_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		userID = id
 	}
@@ -440,7 +353,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(apiKeyIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid api_key_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		apiKeyID = id
 	}
@@ -449,7 +362,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		accountID = id
 	}
@@ -458,7 +371,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(groupIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid group_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		groupID = id
 	}
@@ -467,7 +380,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	billingMode := strings.TrimSpace(c.Query("billing_mode"))
 	completionStatus, usageSource, ok := parseUsageCompletionFilters(c)
 	if !ok {
-		return
+		return usagestats.UsageLogFilters{}, false
 	}
 
 	var requestType *int16
@@ -476,7 +389,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		parsed, err := service.ParseUsageRequestType(requestTypeStr)
 		if err != nil {
 			response.BadRequest(c, err.Error())
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		value := int16(parsed)
 		requestType = &value
@@ -484,7 +397,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		val, err := strconv.ParseBool(streamStr)
 		if err != nil {
 			response.BadRequest(c, "Invalid stream value, use true or false")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		stream = &val
 	}
@@ -492,7 +405,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	nativeCompactionV2, err := parseOptionalBoolDashboardFilter(c, "native_compaction_v2")
 	if err != nil {
 		response.BadRequest(c, "Invalid native_compaction_v2 value, use true or false")
-		return
+		return usagestats.UsageLogFilters{}, false
 	}
 
 	var billingType *int8
@@ -500,7 +413,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		val, err := strconv.ParseInt(billingTypeStr, 10, 8)
 		if err != nil {
 			response.BadRequest(c, "Invalid billing_type")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		bt := int8(val)
 		billingType = &bt
@@ -511,11 +424,37 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		value, err := strconv.ParseBool(raw)
 		if err != nil {
 			response.BadRequest(c, "Invalid upstream_model_mismatch value, use true or false")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		upstreamModelMismatch = &value
 	}
 
+	return usagestats.UsageLogFilters{
+		TeamID:                teamID,
+		UserID:                userID,
+		APIKeyID:              apiKeyID,
+		AccountID:             accountID,
+		GroupID:               groupID,
+		Model:                 model,
+		ModelFilterSource:     usagestats.ModelSourceRequested,
+		RequestType:           requestType,
+		Stream:                stream,
+		NativeCompactionV2:    nativeCompactionV2,
+		BillingType:           billingType,
+		BillingMode:           billingMode,
+		UpstreamModelMismatch: upstreamModelMismatch,
+		CompletionStatus:      completionStatus,
+		UsageSource:           usageSource,
+	}, true
+}
+
+// Stats handles getting usage statistics with filters
+// GET /api/v1/admin/usage/stats
+func (h *UsageHandler) Stats(c *gin.Context) {
+	filters, ok := parseAdminUsageFilters(c)
+	if !ok {
+		return
+	}
 	// Parse date range
 	userTZ := c.Query("timezone")
 	now := timezone.NowInUserLocation(userTZ)
@@ -554,24 +493,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	}
 
 	// Build filters and call GetStatsWithFilters
-	filters := usagestats.UsageLogFilters{
-		UserID:                userID,
-		APIKeyID:              apiKeyID,
-		AccountID:             accountID,
-		GroupID:               groupID,
-		Model:                 model,
-		ModelFilterSource:     usagestats.ModelSourceRequested,
-		RequestType:           requestType,
-		Stream:                stream,
-		NativeCompactionV2:    nativeCompactionV2,
-		BillingType:           billingType,
-		BillingMode:           billingMode,
-		UpstreamModelMismatch: upstreamModelMismatch,
-		CompletionStatus:      completionStatus,
-		UsageSource:           usageSource,
-		StartTime:             &startTime,
-		EndTime:               &endTime,
-	}
+	filters.StartTime, filters.EndTime = &startTime, &endTime
 
 	var stats *usagestats.UsageStats
 	// nocache: 绕过缓存直接回源,刷新者本人拿最新;不回写缓存(管理台"我刷新我自己拿最新"语义,非全局失效)。
@@ -716,6 +638,10 @@ func (h *UsageHandler) CreateCleanupTask(c *gin.Context) {
 	var req CreateUsageCleanupTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	if len(req.TeamID) != 0 || c.Request.URL.Query().Has("team_id") {
+		response.BadRequest(c, "team_id is not supported for usage cleanup")
 		return
 	}
 	req.StartDate = strings.TrimSpace(req.StartDate)

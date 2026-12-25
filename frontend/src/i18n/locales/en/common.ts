@@ -170,7 +170,7 @@ export default {
     sectionAccount: 'Account',
     startGroup: 'Getting started',
     promotionGroup: 'Promotion & rebates',
-    checkin: 'Check-in',
+    checkin: 'Rewards',
     serviceStatus: 'Service status',
     wallet: 'Top-up & Subscriptions',
     reseller: 'Reseller Center',
