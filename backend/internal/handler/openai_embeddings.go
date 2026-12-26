@@ -124,6 +124,7 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 	}
 	defer inflightDone()
 
+	sessionHash := h.gatewayService.GenerateExplicitSessionHash(c, body)
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
 	var lastFailoverErr *service.UpstreamFailoverError
@@ -143,7 +144,7 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 			c.Request.Context(),
 			apiKey.GroupID,
 			"",
-			"",
+			sessionHash,
 			forwardModel,
 			failedAccountIDs,
 			service.OpenAIUpstreamTransportHTTPSSE,
@@ -191,7 +192,7 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 		account := selection.Account
 		setOpsSelectedAccount(c, account.ID, account.Platform)
 
-		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, "", selection, false, &streamStarted, reqLog)
+		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, false, &streamStarted, reqLog)
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号；否决次数达上限则按无可用账号终止。
 			if !recordOpenAIProfitVeto(failedAccountIDs, account.ID, &profitVetoCount) {
@@ -218,7 +219,17 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 					accountReleaseFunc()
 				}
 			}()
-			return h.gatewayService.ForwardEmbeddings(c.Request.Context(), c, account, forwardBody, "")
+			for attempt := 0; ; attempt++ {
+				out, err := h.gatewayService.ForwardEmbeddings(c.Request.Context(), c, account, forwardBody, "")
+				var failure *service.UpstreamFailoverError
+				if !errors.As(err, &failure) || failure.StatusCode != http.StatusTooManyRequests || c.Writer.Size() != writerSizeBeforeForward ||
+					!sameAccountRetryAllowed(failure, attempt, effectiveSameAccountRetryLimit(failure, account)) {
+					return out, err
+				}
+				if !sleepWithContext(c.Request.Context(), sameAccountRetryDelayFor(failure, attempt+1)) {
+					return out, err
+				}
+			}
 		}()
 
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
@@ -243,6 +254,9 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 						zap.Int("upstream_status", failoverErr.StatusCode),
 					)
 					return
+				}
+				if failoverErr.StatusCode == http.StatusTooManyRequests {
+					h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
 				}
 				h.gatewayService.RecordOpenAIAccountSwitch()
 				failedAccountIDs[account.ID] = struct{}{}

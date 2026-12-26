@@ -16,15 +16,17 @@ func newPlanTestService(t *testing.T, storageAvailable bool) (*QualityInspection
 		2: {ID: 2, Name: "Composite", Platform: PlatformComposite},
 	}}
 	artifacts := &fakeArtifacts{available: storageAvailable}
-	composite := NewQualityCompositeResolver(nil)
-	return NewQualityInspectionPlanService(repo, groups, artifacts, composite), repo
+	return NewQualityInspectionPlanService(repo, groups, artifacts, &fakeAccountLister{accounts: []Account{
+		{ID: 11, Platform: PlatformOpenAI},
+		{ID: 12, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{"model_mapping": map[string]any{"gpt-5.1": "gpt-5.1"}}},
+	}}), repo
 }
 
 func basePlanParams() QualityPlanParams {
 	return QualityPlanParams{
-		GroupID: 1, Model: "gpt-5.1-codex", Effort: "medium",
+		AccountID: 11, Model: "gpt-5.1-codex", Effort: "medium",
 		Enabled: true, ScheduleEnabled: false, IntervalMinutes: 60,
-		MaxAccounts: 1, MaxSavedRounds: 20,
+		Questions: BuiltinQualityQuestions(), MaxSavedRounds: 20,
 	}
 }
 
@@ -34,7 +36,7 @@ func TestQualityPlanValidate_ConfiguredButDisabledStorage(t *testing.T) {
 		return NewImageResultUploader(&stubImageStorage{}, "images", true, 0, nil), false
 	})
 	params := basePlanParams()
-	params.Questions = []QualityQuestion{{ID: "pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
+	params.Questions = []QualityQuestion{{ID: "pelican", Title: "Drawing", Prompt: "Draw an SVG pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
 	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); !errors.Is(err, ErrQualityStorageUnavailable) {
 		t.Fatalf("drawing plan with disabled storage: %v", err)
 	}
@@ -48,7 +50,7 @@ func defaultQualitySettings() QualityPlanSettings {
 	return QualityPlanSettings{QuarantineEnabled: false, MaxRequestsPerRound: 30, DefaultStabilityRounds: 5}
 }
 
-func TestQualityPlanCreate_DefaultsToBuiltinQuestions(t *testing.T) {
+func TestQualityPlanCreate_WithBuiltinQuestions(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	plan, err := svc.Create(context.Background(), basePlanParams(), defaultQualitySettings(), 7)
 	if err != nil {
@@ -57,8 +59,8 @@ func TestQualityPlanCreate_DefaultsToBuiltinQuestions(t *testing.T) {
 	if len(plan.Questions) != 6 {
 		t.Fatalf("expected 6 builtin questions, got %d", len(plan.Questions))
 	}
-	if plan.Platform != PlatformOpenAI || plan.GroupName != "Plus" {
-		t.Fatalf("platform/group not derived: %+v", plan)
+	if plan.Platform != PlatformOpenAI || plan.AccountID != 11 {
+		t.Fatalf("platform/account not derived: %+v", plan)
 	}
 	if plan.Revision != 1 {
 		t.Fatalf("revision = %d, want 1", plan.Revision)
@@ -78,13 +80,13 @@ func TestQualityPlanValidate_RejectsInvalidInput(t *testing.T) {
 		name   string
 		mutate func(*QualityPlanParams)
 	}{
-		{"missing group", func(p *QualityPlanParams) { p.GroupID = 0 }},
-		{"unknown group", func(p *QualityPlanParams) { p.GroupID = 99 }},
+		{"missing account", func(p *QualityPlanParams) { p.AccountID = 0 }},
+		{"unknown account", func(p *QualityPlanParams) { p.AccountID = 99 }},
 		{"empty model", func(p *QualityPlanParams) { p.Model = "  " }},
 		{"bad effort", func(p *QualityPlanParams) { p.Effort = "turbo" }},
 		{"interval too small", func(p *QualityPlanParams) { p.IntervalMinutes = 10 }},
 		{"interval too large", func(p *QualityPlanParams) { p.IntervalMinutes = 2000 }},
-		{"accounts too many", func(p *QualityPlanParams) { p.MaxAccounts = 9 }},
+		{"no questions", func(p *QualityPlanParams) { p.Questions = nil }},
 		{"rounds retention too large", func(p *QualityPlanParams) { p.MaxSavedRounds = 500 }},
 		{"cooldown too small", func(p *QualityPlanParams) { p.QuarantineCooldownMinutes = 1 }},
 		{"fail rounds too large", func(p *QualityPlanParams) { p.QuarantineFailRounds = 9 }},
@@ -113,14 +115,14 @@ func TestQualityPlanValidate_QuarantineNeedsGradableQuestion(t *testing.T) {
 	settings.QuarantineEnabled = true
 	params := basePlanParams()
 	params.QuarantineEnabled = true
-	params.Questions = []QualityQuestion{{ID: "pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
+	params.Questions = []QualityQuestion{{ID: "pelican", Title: "Drawing", Prompt: "Draw an SVG pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
 
 	if _, err := svc.Create(context.Background(), params, settings, 1); err == nil {
 		t.Fatal("drawing-only plan must not enable quarantine")
 	}
 
 	params.Questions = append(params.Questions, QualityQuestion{
-		ID: "numeric", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1,
+		ID: "numeric", Title: "Calculation", Prompt: "17 * 19", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1,
 	})
 	if _, err := svc.Create(context.Background(), params, settings, 1); err != nil {
 		t.Fatalf("gradable question should allow quarantine: %v", err)
@@ -130,12 +132,12 @@ func TestQualityPlanValidate_QuarantineNeedsGradableQuestion(t *testing.T) {
 func TestQualityPlanValidate_DrawingRequiresStorage(t *testing.T) {
 	svc, _ := newPlanTestService(t, false)
 	params := basePlanParams()
-	params.Questions = []QualityQuestion{{ID: "pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
+	params.Questions = []QualityQuestion{{ID: "pelican", Title: "Drawing", Prompt: "Draw an SVG pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
 	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); !errors.Is(err, ErrQualityStorageUnavailable) {
 		t.Fatalf("expected storage error, got %v", err)
 	}
 
-	params.Questions = []QualityQuestion{{ID: "numeric", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1}}
+	params.Questions = []QualityQuestion{{ID: "numeric", Title: "Calculation", Prompt: "17 * 19", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1}}
 	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); err != nil {
 		t.Fatalf("answer-only plan must work without storage: %v", err)
 	}
@@ -144,25 +146,24 @@ func TestQualityPlanValidate_DrawingRequiresStorage(t *testing.T) {
 func TestQualityPlanValidate_RequestBudget(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	params := basePlanParams()
-	params.MaxAccounts = 2
 	settings := defaultQualitySettings()
 	settings.MaxRequestsPerRound = 5
 	if _, err := svc.Create(context.Background(), params, settings, 1); err == nil {
-		t.Fatal("2 accounts x 6 default questions should exceed the budget of 5")
+		t.Fatal("6 enabled questions should exceed the budget of 5")
 	}
 }
 
 func TestQualityPlanEstimate(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	plan := &QualityPlan{
-		MaxAccounts: 2,
+		AccountID: 11,
 		Questions: []QualityQuestion{
 			{Enabled: true, Rounds: 2}, {Enabled: true, Rounds: 1},
 			{Enabled: true, Rounds: 3}, {Enabled: false, Rounds: 3},
 		},
 	}
-	if got := svc.Estimate(plan); got != 12 {
-		t.Fatalf("estimate = %d, want 12", got)
+	if got := svc.Estimate(plan); got != 6 {
+		t.Fatalf("estimate = %d, want 6", got)
 	}
 	if got := svc.Estimate(nil); got != 0 {
 		t.Fatalf("nil plan estimate = %d, want 0", got)
@@ -175,10 +176,10 @@ func TestQualityPlanQuestions_Validation(t *testing.T) {
 		questions []QualityQuestion
 	}{
 		{"invalid id", []QualityQuestion{{ID: "Bad ID", Kind: QualityKindNumber, Expected: "1", Enabled: true}}},
-		{"bad kind", []QualityQuestion{{ID: "custom", Kind: "essay", Prompt: "x", Enabled: true}}},
-		{"missing expected", []QualityQuestion{{ID: "custom", Kind: QualityKindNumber, Prompt: "x", Enabled: true}}},
-		{"rounds too high", []QualityQuestion{{ID: "custom", Kind: QualityKindNumber, Expected: "1", Prompt: "x", Enabled: true, Rounds: 4}}},
-		{"choice expected not in choices", []QualityQuestion{{ID: "custom", Kind: QualityKindChoice, Expected: "4", Choices: []string{"1", "2"}, Prompt: "x", Enabled: true}}},
+		{"bad kind", []QualityQuestion{{ID: "custom", Title: "custom", Kind: "essay", Prompt: "x", Enabled: true}}},
+		{"missing expected", []QualityQuestion{{ID: "custom", Title: "custom", Kind: QualityKindNumber, Prompt: "x", Enabled: true}}},
+		{"rounds too high", []QualityQuestion{{ID: "custom", Title: "custom", Kind: QualityKindNumber, Expected: "1", Prompt: "x", Enabled: true, Rounds: 4}}},
+		{"choice expected not in choices", []QualityQuestion{{ID: "custom", Title: "custom", Kind: QualityKindChoice, Expected: "4", Choices: []string{"1", "2"}, Prompt: "x", Enabled: true}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -196,15 +197,15 @@ func TestQualityPlanQuestions_DuplicateRejected(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	params := basePlanParams()
 	params.Questions = []QualityQuestion{
-		{ID: "numeric", Kind: QualityKindNumber, Expected: "323", Enabled: true},
-		{ID: "numeric", Kind: QualityKindNumber, Expected: "323", Enabled: true},
+		{ID: "numeric", Title: "Calculation", Prompt: "17 * 19", Kind: QualityKindNumber, Expected: "323", Enabled: true},
+		{ID: "numeric", Title: "Calculation", Prompt: "17 * 19", Kind: QualityKindNumber, Expected: "323", Enabled: true},
 	}
 	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); err == nil {
 		t.Fatal("duplicate question ids must be rejected")
 	}
 }
 
-func TestQualityPlanCreate_DuplicateGroupModelConflict(t *testing.T) {
+func TestQualityPlanCreate_DuplicateAccountModelConflict(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	if _, err := svc.Create(context.Background(), basePlanParams(), defaultQualitySettings(), 1); err != nil {
 		t.Fatalf("first create: %v", err)
@@ -238,12 +239,13 @@ func TestQualityPlanUpdate_RevisionConflict(t *testing.T) {
 	}
 }
 
-func TestQualityPlanComposite_RequiresResolvableModel(t *testing.T) {
+func TestQualityPlanAccount_RequiresSupportedModel(t *testing.T) {
 	svc, _ := newPlanTestService(t, true)
 	params := basePlanParams()
-	params.GroupID = 2
+	params.AccountID = 12
+	var invalid *QualityValidationError
 	params.Model = "totally-unknown-model-xyz"
-	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); !errors.Is(err, ErrQualityCompositeUnresolved) {
-		t.Fatalf("expected composite unresolved, got %v", err)
+	if _, err := svc.Create(context.Background(), params, defaultQualitySettings(), 1); !errors.As(err, &invalid) {
+		t.Fatalf("expected unsupported model, got %v", err)
 	}
 }

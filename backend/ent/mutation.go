@@ -48327,6 +48327,8 @@ type QualityInspectionPlanMutation struct {
 	updated_at                     *time.Time
 	group_id                       *int64
 	addgroup_id                    *int64
+	account_id                     *int64
+	addaccount_id                  *int64
 	name                           *string
 	platform                       *string
 	model                          *string
@@ -48578,10 +48580,94 @@ func (m *QualityInspectionPlanMutation) AddedGroupID() (r int64, exists bool) {
 	return *v, true
 }
 
+// ClearGroupID clears the value of the "group_id" field.
+func (m *QualityInspectionPlanMutation) ClearGroupID() {
+	m.group_id = nil
+	m.addgroup_id = nil
+	m.clearedFields[qualityinspectionplan.FieldGroupID] = struct{}{}
+}
+
+// GroupIDCleared returns if the "group_id" field was cleared in this mutation.
+func (m *QualityInspectionPlanMutation) GroupIDCleared() bool {
+	_, ok := m.clearedFields[qualityinspectionplan.FieldGroupID]
+	return ok
+}
+
 // ResetGroupID resets all changes to the "group_id" field.
 func (m *QualityInspectionPlanMutation) ResetGroupID() {
 	m.group_id = nil
 	m.addgroup_id = nil
+	delete(m.clearedFields, qualityinspectionplan.FieldGroupID)
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *QualityInspectionPlanMutation) SetAccountID(i int64) {
+	m.account_id = &i
+	m.addaccount_id = nil
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *QualityInspectionPlanMutation) AccountID() (r int64, exists bool) {
+	v := m.account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the QualityInspectionPlan entity.
+// If the QualityInspectionPlan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityInspectionPlanMutation) OldAccountID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// AddAccountID adds i to the "account_id" field.
+func (m *QualityInspectionPlanMutation) AddAccountID(i int64) {
+	if m.addaccount_id != nil {
+		*m.addaccount_id += i
+	} else {
+		m.addaccount_id = &i
+	}
+}
+
+// AddedAccountID returns the value that was added to the "account_id" field in this mutation.
+func (m *QualityInspectionPlanMutation) AddedAccountID() (r int64, exists bool) {
+	v := m.addaccount_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (m *QualityInspectionPlanMutation) ClearAccountID() {
+	m.account_id = nil
+	m.addaccount_id = nil
+	m.clearedFields[qualityinspectionplan.FieldAccountID] = struct{}{}
+}
+
+// AccountIDCleared returns if the "account_id" field was cleared in this mutation.
+func (m *QualityInspectionPlanMutation) AccountIDCleared() bool {
+	_, ok := m.clearedFields[qualityinspectionplan.FieldAccountID]
+	return ok
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *QualityInspectionPlanMutation) ResetAccountID() {
+	m.account_id = nil
+	m.addaccount_id = nil
+	delete(m.clearedFields, qualityinspectionplan.FieldAccountID)
 }
 
 // SetName sets the "name" field.
@@ -49420,7 +49506,7 @@ func (m *QualityInspectionPlanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *QualityInspectionPlanMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 22)
 	if m.created_at != nil {
 		fields = append(fields, qualityinspectionplan.FieldCreatedAt)
 	}
@@ -49429,6 +49515,9 @@ func (m *QualityInspectionPlanMutation) Fields() []string {
 	}
 	if m.group_id != nil {
 		fields = append(fields, qualityinspectionplan.FieldGroupID)
+	}
+	if m.account_id != nil {
+		fields = append(fields, qualityinspectionplan.FieldAccountID)
 	}
 	if m.name != nil {
 		fields = append(fields, qualityinspectionplan.FieldName)
@@ -49498,6 +49587,8 @@ func (m *QualityInspectionPlanMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case qualityinspectionplan.FieldGroupID:
 		return m.GroupID()
+	case qualityinspectionplan.FieldAccountID:
+		return m.AccountID()
 	case qualityinspectionplan.FieldName:
 		return m.Name()
 	case qualityinspectionplan.FieldPlatform:
@@ -49549,6 +49640,8 @@ func (m *QualityInspectionPlanMutation) OldField(ctx context.Context, name strin
 		return m.OldUpdatedAt(ctx)
 	case qualityinspectionplan.FieldGroupID:
 		return m.OldGroupID(ctx)
+	case qualityinspectionplan.FieldAccountID:
+		return m.OldAccountID(ctx)
 	case qualityinspectionplan.FieldName:
 		return m.OldName(ctx)
 	case qualityinspectionplan.FieldPlatform:
@@ -49614,6 +49707,13 @@ func (m *QualityInspectionPlanMutation) SetField(name string, value ent.Value) e
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetGroupID(v)
+		return nil
+	case qualityinspectionplan.FieldAccountID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
 		return nil
 	case qualityinspectionplan.FieldName:
 		v, ok := value.(string)
@@ -49752,6 +49852,9 @@ func (m *QualityInspectionPlanMutation) AddedFields() []string {
 	if m.addgroup_id != nil {
 		fields = append(fields, qualityinspectionplan.FieldGroupID)
 	}
+	if m.addaccount_id != nil {
+		fields = append(fields, qualityinspectionplan.FieldAccountID)
+	}
 	if m.addinterval_minutes != nil {
 		fields = append(fields, qualityinspectionplan.FieldIntervalMinutes)
 	}
@@ -49783,6 +49886,8 @@ func (m *QualityInspectionPlanMutation) AddedField(name string) (ent.Value, bool
 	switch name {
 	case qualityinspectionplan.FieldGroupID:
 		return m.AddedGroupID()
+	case qualityinspectionplan.FieldAccountID:
+		return m.AddedAccountID()
 	case qualityinspectionplan.FieldIntervalMinutes:
 		return m.AddedIntervalMinutes()
 	case qualityinspectionplan.FieldMaxAccounts:
@@ -49812,6 +49917,13 @@ func (m *QualityInspectionPlanMutation) AddField(name string, value ent.Value) e
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddGroupID(v)
+		return nil
+	case qualityinspectionplan.FieldAccountID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAccountID(v)
 		return nil
 	case qualityinspectionplan.FieldIntervalMinutes:
 		v, ok := value.(int)
@@ -49870,6 +49982,12 @@ func (m *QualityInspectionPlanMutation) AddField(name string, value ent.Value) e
 // mutation.
 func (m *QualityInspectionPlanMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(qualityinspectionplan.FieldGroupID) {
+		fields = append(fields, qualityinspectionplan.FieldGroupID)
+	}
+	if m.FieldCleared(qualityinspectionplan.FieldAccountID) {
+		fields = append(fields, qualityinspectionplan.FieldAccountID)
+	}
 	if m.FieldCleared(qualityinspectionplan.FieldCreatedBy) {
 		fields = append(fields, qualityinspectionplan.FieldCreatedBy)
 	}
@@ -49887,6 +50005,12 @@ func (m *QualityInspectionPlanMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *QualityInspectionPlanMutation) ClearField(name string) error {
 	switch name {
+	case qualityinspectionplan.FieldGroupID:
+		m.ClearGroupID()
+		return nil
+	case qualityinspectionplan.FieldAccountID:
+		m.ClearAccountID()
+		return nil
 	case qualityinspectionplan.FieldCreatedBy:
 		m.ClearCreatedBy()
 		return nil
@@ -49906,6 +50030,9 @@ func (m *QualityInspectionPlanMutation) ResetField(name string) error {
 		return nil
 	case qualityinspectionplan.FieldGroupID:
 		m.ResetGroupID()
+		return nil
+	case qualityinspectionplan.FieldAccountID:
+		m.ResetAccountID()
 		return nil
 	case qualityinspectionplan.FieldName:
 		m.ResetName()
@@ -52371,6 +52498,8 @@ type QualityInspectionResultMutation struct {
 	account_id         *int64
 	addaccount_id      *int64
 	question_id        *string
+	question_title     *string
+	prompt             *string
 	kind               *string
 	status             *string
 	answer             *string
@@ -52694,6 +52823,78 @@ func (m *QualityInspectionResultMutation) OldQuestionID(ctx context.Context) (v 
 // ResetQuestionID resets all changes to the "question_id" field.
 func (m *QualityInspectionResultMutation) ResetQuestionID() {
 	m.question_id = nil
+}
+
+// SetQuestionTitle sets the "question_title" field.
+func (m *QualityInspectionResultMutation) SetQuestionTitle(s string) {
+	m.question_title = &s
+}
+
+// QuestionTitle returns the value of the "question_title" field in the mutation.
+func (m *QualityInspectionResultMutation) QuestionTitle() (r string, exists bool) {
+	v := m.question_title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestionTitle returns the old "question_title" field's value of the QualityInspectionResult entity.
+// If the QualityInspectionResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityInspectionResultMutation) OldQuestionTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestionTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestionTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestionTitle: %w", err)
+	}
+	return oldValue.QuestionTitle, nil
+}
+
+// ResetQuestionTitle resets all changes to the "question_title" field.
+func (m *QualityInspectionResultMutation) ResetQuestionTitle() {
+	m.question_title = nil
+}
+
+// SetPrompt sets the "prompt" field.
+func (m *QualityInspectionResultMutation) SetPrompt(s string) {
+	m.prompt = &s
+}
+
+// Prompt returns the value of the "prompt" field in the mutation.
+func (m *QualityInspectionResultMutation) Prompt() (r string, exists bool) {
+	v := m.prompt
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrompt returns the old "prompt" field's value of the QualityInspectionResult entity.
+// If the QualityInspectionResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityInspectionResultMutation) OldPrompt(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrompt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrompt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrompt: %w", err)
+	}
+	return oldValue.Prompt, nil
+}
+
+// ResetPrompt resets all changes to the "prompt" field.
+func (m *QualityInspectionResultMutation) ResetPrompt() {
+	m.prompt = nil
 }
 
 // SetKind sets the "kind" field.
@@ -53322,7 +53523,7 @@ func (m *QualityInspectionResultMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *QualityInspectionResultMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 20)
 	if m.run_id != nil {
 		fields = append(fields, qualityinspectionresult.FieldRunID)
 	}
@@ -53334,6 +53535,12 @@ func (m *QualityInspectionResultMutation) Fields() []string {
 	}
 	if m.question_id != nil {
 		fields = append(fields, qualityinspectionresult.FieldQuestionID)
+	}
+	if m.question_title != nil {
+		fields = append(fields, qualityinspectionresult.FieldQuestionTitle)
+	}
+	if m.prompt != nil {
+		fields = append(fields, qualityinspectionresult.FieldPrompt)
 	}
 	if m.kind != nil {
 		fields = append(fields, qualityinspectionresult.FieldKind)
@@ -53393,6 +53600,10 @@ func (m *QualityInspectionResultMutation) Field(name string) (ent.Value, bool) {
 		return m.AccountID()
 	case qualityinspectionresult.FieldQuestionID:
 		return m.QuestionID()
+	case qualityinspectionresult.FieldQuestionTitle:
+		return m.QuestionTitle()
+	case qualityinspectionresult.FieldPrompt:
+		return m.Prompt()
 	case qualityinspectionresult.FieldKind:
 		return m.Kind()
 	case qualityinspectionresult.FieldStatus:
@@ -53438,6 +53649,10 @@ func (m *QualityInspectionResultMutation) OldField(ctx context.Context, name str
 		return m.OldAccountID(ctx)
 	case qualityinspectionresult.FieldQuestionID:
 		return m.OldQuestionID(ctx)
+	case qualityinspectionresult.FieldQuestionTitle:
+		return m.OldQuestionTitle(ctx)
+	case qualityinspectionresult.FieldPrompt:
+		return m.OldPrompt(ctx)
 	case qualityinspectionresult.FieldKind:
 		return m.OldKind(ctx)
 	case qualityinspectionresult.FieldStatus:
@@ -53502,6 +53717,20 @@ func (m *QualityInspectionResultMutation) SetField(name string, value ent.Value)
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetQuestionID(v)
+		return nil
+	case qualityinspectionresult.FieldQuestionTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestionTitle(v)
+		return nil
+	case qualityinspectionresult.FieldPrompt:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrompt(v)
 		return nil
 	case qualityinspectionresult.FieldKind:
 		v, ok := value.(string)
@@ -53751,6 +53980,12 @@ func (m *QualityInspectionResultMutation) ResetField(name string) error {
 		return nil
 	case qualityinspectionresult.FieldQuestionID:
 		m.ResetQuestionID()
+		return nil
+	case qualityinspectionresult.FieldQuestionTitle:
+		m.ResetQuestionTitle()
+		return nil
+	case qualityinspectionresult.FieldPrompt:
+		m.ResetPrompt()
 		return nil
 	case qualityinspectionresult.FieldKind:
 		m.ResetKind()

@@ -218,16 +218,5 @@ func openAISharedRateLimit(headers http.Header, body []byte) bool {
 }
 
 func (a *Account) PreferNextAccountOn429(e *UpstreamFailoverError) bool {
-	if a == nil || a.Platform != PlatformOpenAI || e == nil || e.StatusCode != http.StatusTooManyRequests ||
-		!e.ShouldRetryNextAccount() || !e.ShouldReportAccountScheduleFailure() {
-		return false
-	}
-	if a.IsPoolMode() {
-		_, retryCountSet := a.Credentials["pool_mode_retry_count"]
-		_, retryCodesSet := a.Credentials["pool_mode_retry_status_codes"]
-		if retryCountSet || retryCodesSet {
-			return false
-		}
-	}
-	return true
+	return e != nil && e.StatusCode == http.StatusTooManyRequests && !a.Retry429Enabled()
 }

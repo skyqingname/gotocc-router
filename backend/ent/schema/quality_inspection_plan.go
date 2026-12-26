@@ -11,7 +11,7 @@ import (
 )
 
 // QualityInspectionPlan 模型质量巡检计划。
-// 单分组 + 单模型：unique(group_id, model)，同一分组可对不同模型各建一个计划。
+// 新计划固定单账号与单模型。group_id 仅保留未绑定账号的历史计划。
 type QualityInspectionPlan struct {
 	ent.Schema
 }
@@ -30,7 +30,8 @@ func (QualityInspectionPlan) Mixin() []ent.Mixin {
 
 func (QualityInspectionPlan) Fields() []ent.Field {
 	return []ent.Field{
-		field.Int64("group_id"),
+		field.Int64("group_id").Optional(),
+		field.Int64("account_id").Optional(),
 		field.String("name").MaxLen(120).NotEmpty(),
 		field.String("platform").MaxLen(32).Default(""),
 		field.String("model").MaxLen(160).NotEmpty(),
@@ -55,6 +56,7 @@ func (QualityInspectionPlan) Fields() []ent.Field {
 func (QualityInspectionPlan) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("group_id", "model").Unique(),
+		index.Fields("account_id", "model").Unique(),
 		index.Fields("enabled", "schedule_enabled"),
 	}
 }

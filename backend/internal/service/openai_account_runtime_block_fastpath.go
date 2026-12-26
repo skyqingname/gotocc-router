@@ -202,7 +202,7 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	if account != nil && account.Platform == PlatformOpenAI && openAIInputTerminalCode(statusCode, responseBody) != "" {
 		return false
 	}
-if account != nil && account.Platform == PlatformOpenAI && statusCode == http.StatusTooManyRequests && openAISharedRateLimit(headers, responseBody) {
+	if account != nil && account.Platform == PlatformOpenAI && statusCode == http.StatusTooManyRequests && openAISharedRateLimit(headers, responseBody) {
 		return false
 	}
 	streamRule := ctx != nil && ctx.Value(openAIStreamRuleKey{}) == true
@@ -423,8 +423,8 @@ func (s *OpenAIGatewayService) shouldRetryOpenAIOAuth429OnSameAccountWithRespons
 	return s.openAIOAuth429RetryWindowActive(account)
 }
 
-// ShouldRetryOpenAIOAuth429 lets RateLimitService defer persistent account
-// cooldown until the gateway's same-account retry window is exhausted.
+// ShouldRetryOpenAIOAuth429 lets RateLimitService defer persistent cooldown
+// for transient pressure. It does not authorize replay on the rejected account.
 func (s *OpenAIGatewayService) ShouldRetryOpenAIOAuth429(account *Account, headers http.Header, responseBody []byte) bool {
 	if s == nil || !isOpenAIOAuthAccount(account) || account.IsShadow() || s.isOpenAIAccountRuntimeBlocked(account) {
 		return false
@@ -858,8 +858,6 @@ func (s *OpenAIGatewayService) ShouldStopOpenAIOAuth429Failover(account *Account
 	if statusCode != http.StatusTooManyRequests || !isOpenAIOAuthAccount(account) {
 		return false
 	}
-	// Each OpenAI OAuth candidate has already consumed its full same-account
-	// retry window before reaching this switch point. A global storm is useful
-	// telemetry, but must not prevent trying the bounded next-account budget.
+	// The per-request switch budget also applies during provider-wide pressure.
 	return failedSwitches >= openAIOAuth429MaxAccountAttempts
 }

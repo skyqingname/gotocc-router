@@ -83,14 +83,12 @@ func sameAccountRetryDelayFor(failoverErr *service.UpstreamFailoverError, retryC
 	return delay
 }
 
-// wsSameAccountRetryAllowed preserves the WebSocket retry contract: an OAuth
-// 429 deadline or a request-scoped transient failure may use the existing
-// retry budget. The caller checks that the current turn can be replayed.
+// Only explicitly configured 429s and request-scoped transient errors can retry a replayable WS turn.
 func wsSameAccountRetryAllowed(account *service.Account, failoverErr *service.UpstreamFailoverError, retryCount int) bool {
 	if account == nil || failoverErr == nil {
 		return false
 	}
-	if (failoverErr.StatusCode != http.StatusTooManyRequests || failoverErr.SameAccountRetryDeadline.IsZero()) && !failoverErr.RequestScopedTransient {
+	if failoverErr.StatusCode != http.StatusTooManyRequests && !failoverErr.RequestScopedTransient {
 		return false
 	}
 	return sameAccountRetryAllowed(failoverErr, retryCount, effectiveSameAccountRetryLimit(failoverErr, account))
@@ -98,6 +96,9 @@ func wsSameAccountRetryAllowed(account *service.Account, failoverErr *service.Up
 
 func sameAccountRetryAllowed(failoverErr *service.UpstreamFailoverError, retryCount, retryLimit int) bool {
 	if failoverErr == nil || !failoverErr.RetryableOnSameAccount {
+		return false
+	}
+	if failoverErr.StatusCode == http.StatusTooManyRequests && (retryLimit <= 0 || retryCount >= retryLimit) {
 		return false
 	}
 	if !sameAccountRetryDeadlineAllows(failoverErr) {
@@ -114,8 +115,7 @@ func sameAccountRetryAllowed(failoverErr *service.UpstreamFailoverError, retryCo
 		}
 		return retryCount < retryLimit
 	}
-	// OAuth 429 explicitly opts into a deadline window. It is intentionally not
-	// bounded by the ordinary/default pool retry count.
+	// A deadline cannot extend an account’s configured 429 retry count.
 	if !failoverErr.SameAccountRetryDeadline.IsZero() {
 		return true
 	}
@@ -128,16 +128,9 @@ func sameAccountRetryDeadlineAllows(failoverErr *service.UpstreamFailoverError) 
 	return failoverErr == nil || failoverErr.SameAccountRetryDeadline.IsZero() || time.Now().Before(failoverErr.SameAccountRetryDeadline)
 }
 
-// sameAccountRetryDeadlineBound reports whether the same-account retry budget is
-// bounded by the OAuth 429 deadline window rather than the pool-mode retry
-// count. sameAccountRetryAllowed ignores the count in that case on purpose: the
-// window, not a counter, decides how many attempts fit.
-//
-// Like sameAccountRetryLogLimit it describes the budget shape only: it is meant
-// to be called once sameAccountRetryAllowed has accepted the attempt, so it does
-// not re-check RetryableOnSameAccount or an already elapsed deadline.
+// sameAccountRetryDeadlineBound reports whether the deadline alone controls retries.
 func sameAccountRetryDeadlineBound(failoverErr *service.UpstreamFailoverError) bool {
-	return failoverErr != nil &&
+	return failoverErr != nil && failoverErr.StatusCode != http.StatusTooManyRequests &&
 		failoverErr.SameAccountRetryMax <= 0 &&
 		!failoverErr.SameAccountRetryDeadline.IsZero()
 }
@@ -196,6 +189,7 @@ func effectiveSameAccountRetryLimit(failoverErr *service.UpstreamFailoverError, 
 
 // FailoverState 跨循环迭代共享的 failover 状态
 type FailoverState struct {
+	rateLimited           bool // Never clear a 429 exclusion during single-account 503 backoff.
 	SwitchCount           int
 	MaxSwitches           int
 	FailedAccountIDs      map[int64]struct{}
@@ -354,7 +348,7 @@ func (s *FailoverState) HandleFailoverError(
 	logger.FromContext(ctx).Warn("gateway.failover_switch_account", switchFields...)
 
 	// Antigravity 平台换号线性递增延时
-	if platform == service.PlatformAntigravity {
+	if platform == service.PlatformAntigravity && failoverErr.StatusCode != http.StatusTooManyRequests {
 		delay := time.Duration(s.SwitchCount-1) * time.Second
 		if !sleepWithContext(ctx, delay) {
 			return FailoverCanceled
@@ -382,7 +376,7 @@ func (s *FailoverState) HandleSelectionExhausted(ctx context.Context) FailoverAc
 		return FailoverExhausted
 	}
 
-	if s.LastFailoverErr != nil &&
+	if !s.rateLimited && s.LastFailoverErr != nil &&
 		s.LastFailoverErr.StatusCode == http.StatusServiceUnavailable &&
 		s.SwitchCount <= s.MaxSwitches {
 

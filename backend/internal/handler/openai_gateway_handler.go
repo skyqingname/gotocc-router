@@ -1326,7 +1326,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					if failoverErr.ShouldReportAccountScheduleFailure() {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, nil), false, nil, err)
 					}
-					if !failoverErr.ShouldRetryNextAccount() || (account.Platform == service.PlatformOpenAI && !failoverErr.AllowsOpenAIAccountSwitch()) {
+					if !h.allowAccountFailover(c.Request.Context(), apiKey.GroupID, sessionHash, account, failoverErr) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -1357,6 +1357,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 							}
 							continue
 						}
+					}
+					if failoverErr.StatusCode == http.StatusTooManyRequests {
+						h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
 					}
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					c.Request = c.Request.WithContext(service.WithOpenAISessionRecovery(c.Request.Context(), account.ID, false))
@@ -2052,7 +2055,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					if failoverErr.ShouldReportAccountScheduleFailure() {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, nil), false, nil, err)
 					}
-					if !failoverErr.ShouldRetryNextAccount() || (account.Platform == service.PlatformOpenAI && !failoverErr.AllowsOpenAIAccountSwitch()) {
+					if !h.allowAccountFailover(c.Request.Context(), apiKey.GroupID, sessionHash, account, failoverErr) {
 						h.handleAnthropicFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -2079,6 +2082,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 							}
 							continue
 						}
+					}
+					if failoverErr.StatusCode == http.StatusTooManyRequests {
+						h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
 					}
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					c.Request = c.Request.WithContext(service.WithOpenAISessionRecovery(c.Request.Context(), account.ID, false))
@@ -3313,12 +3319,15 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, wsForwardModel, false, nil), false, nil, failoverErr)
 		}
 		releaseAccountSlot()
-		if !failoverErr.ShouldRetryNextAccount() || (account.Platform == service.PlatformOpenAI && !failoverErr.AllowsOpenAIAccountSwitch()) {
+		if !h.allowAccountFailover(c.Request.Context(), apiKey.GroupID, sessionHash, account, failoverErr) {
 			h.closeOpenAIWSFailoverExhausted(c, wsConn, failoverErr)
 			return false
 		}
 		if ctx.Err() != nil {
 			return false
+		}
+		if failoverErr.StatusCode == http.StatusTooManyRequests {
+			h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
 		}
 		h.gatewayService.RecordOpenAIAccountSwitch()
 		ctx = service.WithOpenAISessionRecovery(ctx, account.ID, false)

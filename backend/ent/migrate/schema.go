@@ -1687,7 +1687,8 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
-		{Name: "group_id", Type: field.TypeInt64},
+		{Name: "group_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "account_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "name", Type: field.TypeString, Size: 120},
 		{Name: "platform", Type: field.TypeString, Size: 32, Default: ""},
 		{Name: "model", Type: field.TypeString, Size: 160},
@@ -1716,12 +1717,17 @@ var (
 			{
 				Name:    "qualityinspectionplan_group_id_model",
 				Unique:  true,
-				Columns: []*schema.Column{QualityInspectionPlansColumns[3], QualityInspectionPlansColumns[6]},
+				Columns: []*schema.Column{QualityInspectionPlansColumns[3], QualityInspectionPlansColumns[7]},
+			},
+			{
+				Name:    "qualityinspectionplan_account_id_model",
+				Unique:  true,
+				Columns: []*schema.Column{QualityInspectionPlansColumns[4], QualityInspectionPlansColumns[7]},
 			},
 			{
 				Name:    "qualityinspectionplan_enabled_schedule_enabled",
 				Unique:  false,
-				Columns: []*schema.Column{QualityInspectionPlansColumns[9], QualityInspectionPlansColumns[10]},
+				Columns: []*schema.Column{QualityInspectionPlansColumns[10], QualityInspectionPlansColumns[11]},
 			},
 		},
 	}
@@ -1802,6 +1808,8 @@ var (
 		{Name: "plan_id", Type: field.TypeInt64},
 		{Name: "account_id", Type: field.TypeInt64},
 		{Name: "question_id", Type: field.TypeString, Size: 40},
+		{Name: "question_title", Type: field.TypeString, Size: 80, Default: ""},
+		{Name: "prompt", Type: field.TypeString, Default: "", SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "kind", Type: field.TypeString, Size: 16, Default: ""},
 		{Name: "status", Type: field.TypeString, Size: 16, Default: "unknown"},
 		{Name: "answer", Type: field.TypeString, Default: "", SchemaType: map[string]string{"postgres": "text"}},
@@ -1826,7 +1834,7 @@ var (
 			{
 				Name:    "qualityinspectionresult_plan_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{QualityInspectionResultsColumns[2], QualityInspectionResultsColumns[18]},
+				Columns: []*schema.Column{QualityInspectionResultsColumns[2], QualityInspectionResultsColumns[20]},
 			},
 			{
 				Name:    "qualityinspectionresult_run_id",
@@ -1836,7 +1844,7 @@ var (
 			{
 				Name:    "qualityinspectionresult_plan_id_question_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{QualityInspectionResultsColumns[2], QualityInspectionResultsColumns[4], QualityInspectionResultsColumns[18]},
+				Columns: []*schema.Column{QualityInspectionResultsColumns[2], QualityInspectionResultsColumns[4], QualityInspectionResultsColumns[20]},
 			},
 		},
 	}

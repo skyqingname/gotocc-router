@@ -663,8 +663,8 @@ generic proxy failure.
 Anthropic `overloaded_error` / HTTP 529 and Grok shared model-capacity errors
 follow the same no-retry rule for the current request.
 
-Without a matching switch rule, transport failures, account-scoped 401/403/429
-and OAuth 429 windows keep their existing retry and failover behavior.
+Without a matching switch rule, transport failures and account-scoped 401/403
+retain their existing handling. Upstream 429s follow the session policy below.
 
 Account health scoring and permission to try another account are independent.
 A connection failure or gateway timeout explicitly permits a bounded attempt
@@ -804,10 +804,17 @@ scheduler masters and sibling requests retain their original credential maps.
 On an upstream `429`, the gateway classifies the condition before deciding how
 to schedule:
 
-- Account-scoped rejections prefer another eligible account before output.
-  An explicitly configured API-key pool can still retry its own members.
-  Shared, user, organization and project rate-limit scopes do not authorize
-  rotating the same request through other credentials.
+- Before semantic output, switch a replayable request immediately to another
+  eligible account within the group. This includes shared limits and long
+  `Retry-After` values. Shared pressure alone does not penalize credential health.
+  Only an enabled pool explicitly listing 429 with a positive retry budget may
+  retry that account first. The default pool status list is 401 and 403.
+- After retries, exclude the rejected account by group and session digest in
+  Redis for the sliding sticky lifetime. Durable conversation routes retain
+  the IDs on the route itself. A new session uses normal priority.
+  Keep account-bound continuations pinned. Never automatically replay hosted
+  searches or a request that already delivered semantic output. Local admission
+  limits and user quotas remain in force.
 - `x-codex-active-limit` names the metered family the upstream actually hit. When
   it names a family other than the default `codex` family, that family's window
   and reset time drive the cooldown; the default family's healthy 5h/7d windows

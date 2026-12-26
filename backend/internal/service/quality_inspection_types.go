@@ -26,6 +26,8 @@ const (
 	QualityTriggerTimer   = "timer"
 	QualityTriggerRecheck = "recheck"
 
+	QualityKindExact     = "exact"
+	QualityKindContains  = "contains"
 	QualityKindNumber    = "number"
 	QualityKindChoice    = "choice"
 	QualityKindJSON      = "json"
@@ -68,8 +70,20 @@ type QualityQuestion struct {
 	Position     int
 }
 
-// QualityPlan 巡检计划。单分组 + 单模型。
+// QualityAccountOption is safe to list without loading credentials or proxies.
+type QualityAccountOption struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Platform  string `json:"platform"`
+	Type      string `json:"type"`
+	Available bool   `json:"available"`
+}
+
+// QualityPlan runs one model on exactly one account. GroupID is historical.
 type QualityPlan struct {
+	AccountID                 int64
+	LatestStatus              string
+	LatestAt                  *time.Time
 	ID                        int64
 	GroupID                   int64
 	GroupName                 string
@@ -120,6 +134,8 @@ type QualityRun struct {
 
 // QualityResult 单题结果。作品正文在对象存储，只存键。
 type QualityResult struct {
+	QuestionTitle     string
+	Prompt            string
 	ID                int64
 	RunID             int64
 	PlanID            int64
@@ -165,9 +181,8 @@ type (
 	QualityGroupLookup interface {
 		GetByID(ctx context.Context, id int64) (*Group, error)
 	}
-	// QualityAccountLister 只需要按分组列账号。
-	QualityAccountLister interface {
-		ListByGroup(ctx context.Context, groupID int64) ([]Account, error)
+	QualityAccountLookup interface {
+		GetByID(ctx context.Context, id int64) (*Account, error)
 	}
 	// QualitySettingsSource 读取功能开关与每轮运行约束。
 	QualitySettingsSource interface {
@@ -193,11 +208,11 @@ type QualityInspectionBundle struct {
 	Plans     *QualityInspectionPlanService
 	Runner    *QualityInspectionRunner
 	Artifacts *QualityArtifactStore
-	Composite *QualityCompositeResolver
 }
 
 // QualityInspectionRepository 巡检持久化端口。
 type QualityInspectionRepository interface {
+	AccountOptions(ctx context.Context) ([]QualityAccountOption, error)
 	CreatePlan(ctx context.Context, plan *QualityPlan) (*QualityPlan, error)
 	UpdatePlan(ctx context.Context, plan *QualityPlan, expectedRevision int64) (*QualityPlan, error)
 	DeletePlan(ctx context.Context, id int64) error

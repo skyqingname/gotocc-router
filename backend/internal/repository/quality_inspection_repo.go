@@ -34,7 +34,7 @@ func (r *qualityInspectionRepository) CreatePlan(ctx context.Context, plan *serv
 		return nil, err
 	}
 	builder := tx.QualityInspectionPlan.Create().
-		SetGroupID(plan.GroupID).
+		SetAccountID(plan.AccountID).
 		SetName(plan.Name).
 		SetPlatform(plan.Platform).
 		SetModel(plan.Model).
@@ -78,7 +78,8 @@ func (r *qualityInspectionRepository) UpdatePlan(ctx context.Context, plan *serv
 	}
 	update := tx.QualityInspectionPlan.Update().
 		Where(qualityinspectionplan.IDEQ(plan.ID), qualityinspectionplan.RevisionEQ(expectedRevision)).
-		SetGroupID(plan.GroupID).
+		ClearGroupID().
+		SetAccountID(plan.AccountID).
 		SetName(plan.Name).
 		SetPlatform(plan.Platform).
 		SetModel(plan.Model).
@@ -164,13 +165,13 @@ func (r *qualityInspectionRepository) ListPlans(ctx context.Context) ([]*service
 		plan.Questions = questions[row.ID]
 		out = append(out, plan)
 	}
-	return out, nil
+	return out, r.fillQualityLatest(ctx, out)
 }
 
 func (r *qualityInspectionRepository) ListSchedulablePlans(ctx context.Context) ([]*service.QualityPlan, error) {
 	client := clientFromContext(ctx, r.client)
 	rows, err := client.QualityInspectionPlan.Query().
-		Where(qualityinspectionplan.EnabledEQ(true), qualityinspectionplan.ScheduleEnabledEQ(true)).
+		Where(qualityinspectionplan.AccountIDNotNil(), qualityinspectionplan.EnabledEQ(true), qualityinspectionplan.ScheduleEnabledEQ(true)).
 		All(ctx)
 	if err != nil {
 		return nil, err
@@ -254,7 +255,21 @@ func (r *qualityInspectionRepository) UpdateRun(ctx context.Context, run *servic
 	if run.FinishedAt != nil {
 		update.SetFinishedAt(*run.FinishedAt)
 	}
-	return update.Exec(ctx)
+	// A late probe must never reopen or complete a run the administrator stopped.
+	if run.Status == service.QualityRunRunning {
+		return update.Where(qualityinspectionrun.StatusEQ(service.QualityRunQueued)).Exec(ctx)
+	}
+	err := update.Where(qualityinspectionrun.StatusIn(service.QualityRunQueued, service.QualityRunRunning)).Exec(ctx)
+	if !dbent.IsNotFound(err) {
+		return err
+	}
+	if run.RequestCount == 0 {
+		return nil
+	}
+	// Count the already-sent request even if cancellation won the race.
+	return client.QualityInspectionRun.Update().Where(qualityinspectionrun.IDEQ(run.ID),
+		qualityinspectionrun.StatusEQ(service.QualityRunCancelled), qualityinspectionrun.RequestCountLT(run.RequestCount)).
+		SetRequestCount(run.RequestCount).Exec(ctx)
 }
 
 func (r *qualityInspectionRepository) GetRun(ctx context.Context, id int64) (*service.QualityRun, error) {
@@ -294,7 +309,7 @@ func (r *qualityInspectionRepository) InsertResult(ctx context.Context, result *
 		SetRunID(result.RunID).
 		SetPlanID(result.PlanID).
 		SetAccountID(result.AccountID).
-		SetQuestionID(result.QuestionID).
+		SetQuestionID(result.QuestionID).SetQuestionTitle(result.QuestionTitle).SetPrompt(result.Prompt).
 		SetKind(result.Kind).
 		SetStatus(result.Status).
 		SetAnswer(result.Answer).
@@ -497,7 +512,7 @@ func (r *qualityInspectionRepository) questionsFor(ctx context.Context, planIDs 
 
 func mapQualityPlan(row *dbent.QualityInspectionPlan) *service.QualityPlan {
 	plan := &service.QualityPlan{
-		ID: row.ID, GroupID: row.GroupID, Name: row.Name, Platform: row.Platform,
+		ID: row.ID, AccountID: row.AccountID, GroupID: row.GroupID, Name: row.Name, Platform: row.Platform,
 		Model: row.Model, Endpoint: row.Endpoint, Effort: row.Effort,
 		Enabled: row.Enabled, ScheduleEnabled: row.ScheduleEnabled,
 		IntervalMinutes: row.IntervalMinutes, PauseStart: row.PauseStart, PauseEnd: row.PauseEnd,
@@ -530,7 +545,7 @@ func mapQualityRun(row *dbent.QualityInspectionRun) *service.QualityRun {
 func mapQualityResult(row *dbent.QualityInspectionResult) *service.QualityResult {
 	result := &service.QualityResult{
 		ID: row.ID, RunID: row.RunID, PlanID: row.PlanID, AccountID: row.AccountID,
-		QuestionID: row.QuestionID, Kind: row.Kind, Status: row.Status, Answer: row.Answer,
+		QuestionID: row.QuestionID, QuestionTitle: row.QuestionTitle, Prompt: row.Prompt, Kind: row.Kind, Status: row.Status, Answer: row.Answer,
 		Expected: row.Expected, Response: row.Response, ArtifactKey: row.ArtifactKey,
 		ArtifactBytes: row.ArtifactBytes, ArtifactTruncated: row.ArtifactTruncated,
 		FailureClass: row.FailureClass, ErrorCode: row.ErrorCode, BankVersion: row.BankVersion,

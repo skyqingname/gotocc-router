@@ -23,6 +23,8 @@ type QualityInspectionPlan struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// GroupID holds the value of the "group_id" field.
 	GroupID int64 `json:"group_id,omitempty"`
+	// AccountID holds the value of the "account_id" field.
+	AccountID int64 `json:"account_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Platform holds the value of the "platform" field.
@@ -69,7 +71,7 @@ func (*QualityInspectionPlan) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case qualityinspectionplan.FieldEnabled, qualityinspectionplan.FieldScheduleEnabled, qualityinspectionplan.FieldQuarantineEnabled:
 			values[i] = new(sql.NullBool)
-		case qualityinspectionplan.FieldID, qualityinspectionplan.FieldGroupID, qualityinspectionplan.FieldIntervalMinutes, qualityinspectionplan.FieldMaxAccounts, qualityinspectionplan.FieldMaxSavedRounds, qualityinspectionplan.FieldQuarantineCooldownMinutes, qualityinspectionplan.FieldQuarantineFailRounds, qualityinspectionplan.FieldRevision, qualityinspectionplan.FieldCreatedBy:
+		case qualityinspectionplan.FieldID, qualityinspectionplan.FieldGroupID, qualityinspectionplan.FieldAccountID, qualityinspectionplan.FieldIntervalMinutes, qualityinspectionplan.FieldMaxAccounts, qualityinspectionplan.FieldMaxSavedRounds, qualityinspectionplan.FieldQuarantineCooldownMinutes, qualityinspectionplan.FieldQuarantineFailRounds, qualityinspectionplan.FieldRevision, qualityinspectionplan.FieldCreatedBy:
 			values[i] = new(sql.NullInt64)
 		case qualityinspectionplan.FieldName, qualityinspectionplan.FieldPlatform, qualityinspectionplan.FieldModel, qualityinspectionplan.FieldEndpoint, qualityinspectionplan.FieldEffort, qualityinspectionplan.FieldPauseStart, qualityinspectionplan.FieldPauseEnd, qualityinspectionplan.FieldTimezone:
 			values[i] = new(sql.NullString)
@@ -113,6 +115,12 @@ func (_m *QualityInspectionPlan) assignValues(columns []string, values []any) er
 				return fmt.Errorf("unexpected type %T for field group_id", values[i])
 			} else if value.Valid {
 				_m.GroupID = value.Int64
+			}
+		case qualityinspectionplan.FieldAccountID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field account_id", values[i])
+			} else if value.Valid {
+				_m.AccountID = value.Int64
 			}
 		case qualityinspectionplan.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -267,6 +275,9 @@ func (_m *QualityInspectionPlan) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("group_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GroupID))
+	builder.WriteString(", ")
+	builder.WriteString("account_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AccountID))
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)

@@ -55,6 +55,39 @@ func (_u *QualityInspectionPlanUpdate) AddGroupID(v int64) *QualityInspectionPla
 	return _u
 }
 
+// ClearGroupID clears the value of the "group_id" field.
+func (_u *QualityInspectionPlanUpdate) ClearGroupID() *QualityInspectionPlanUpdate {
+	_u.mutation.ClearGroupID()
+	return _u
+}
+
+// SetAccountID sets the "account_id" field.
+func (_u *QualityInspectionPlanUpdate) SetAccountID(v int64) *QualityInspectionPlanUpdate {
+	_u.mutation.ResetAccountID()
+	_u.mutation.SetAccountID(v)
+	return _u
+}
+
+// SetNillableAccountID sets the "account_id" field if the given value is not nil.
+func (_u *QualityInspectionPlanUpdate) SetNillableAccountID(v *int64) *QualityInspectionPlanUpdate {
+	if v != nil {
+		_u.SetAccountID(*v)
+	}
+	return _u
+}
+
+// AddAccountID adds value to the "account_id" field.
+func (_u *QualityInspectionPlanUpdate) AddAccountID(v int64) *QualityInspectionPlanUpdate {
+	_u.mutation.AddAccountID(v)
+	return _u
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (_u *QualityInspectionPlanUpdate) ClearAccountID() *QualityInspectionPlanUpdate {
+	_u.mutation.ClearAccountID()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *QualityInspectionPlanUpdate) SetName(v string) *QualityInspectionPlanUpdate {
 	_u.mutation.SetName(v)
@@ -469,6 +502,18 @@ func (_u *QualityInspectionPlanUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.AddedGroupID(); ok {
 		_spec.AddField(qualityinspectionplan.FieldGroupID, field.TypeInt64, value)
 	}
+	if _u.mutation.GroupIDCleared() {
+		_spec.ClearField(qualityinspectionplan.FieldGroupID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.AccountID(); ok {
+		_spec.SetField(qualityinspectionplan.FieldAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAccountID(); ok {
+		_spec.AddField(qualityinspectionplan.FieldAccountID, field.TypeInt64, value)
+	}
+	if _u.mutation.AccountIDCleared() {
+		_spec.ClearField(qualityinspectionplan.FieldAccountID, field.TypeInt64)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(qualityinspectionplan.FieldName, field.TypeString, value)
 	}
@@ -591,6 +636,39 @@ func (_u *QualityInspectionPlanUpdateOne) SetNillableGroupID(v *int64) *QualityI
 // AddGroupID adds value to the "group_id" field.
 func (_u *QualityInspectionPlanUpdateOne) AddGroupID(v int64) *QualityInspectionPlanUpdateOne {
 	_u.mutation.AddGroupID(v)
+	return _u
+}
+
+// ClearGroupID clears the value of the "group_id" field.
+func (_u *QualityInspectionPlanUpdateOne) ClearGroupID() *QualityInspectionPlanUpdateOne {
+	_u.mutation.ClearGroupID()
+	return _u
+}
+
+// SetAccountID sets the "account_id" field.
+func (_u *QualityInspectionPlanUpdateOne) SetAccountID(v int64) *QualityInspectionPlanUpdateOne {
+	_u.mutation.ResetAccountID()
+	_u.mutation.SetAccountID(v)
+	return _u
+}
+
+// SetNillableAccountID sets the "account_id" field if the given value is not nil.
+func (_u *QualityInspectionPlanUpdateOne) SetNillableAccountID(v *int64) *QualityInspectionPlanUpdateOne {
+	if v != nil {
+		_u.SetAccountID(*v)
+	}
+	return _u
+}
+
+// AddAccountID adds value to the "account_id" field.
+func (_u *QualityInspectionPlanUpdateOne) AddAccountID(v int64) *QualityInspectionPlanUpdateOne {
+	_u.mutation.AddAccountID(v)
+	return _u
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (_u *QualityInspectionPlanUpdateOne) ClearAccountID() *QualityInspectionPlanUpdateOne {
+	_u.mutation.ClearAccountID()
 	return _u
 }
 
@@ -1037,6 +1115,18 @@ func (_u *QualityInspectionPlanUpdateOne) sqlSave(ctx context.Context) (_node *Q
 	}
 	if value, ok := _u.mutation.AddedGroupID(); ok {
 		_spec.AddField(qualityinspectionplan.FieldGroupID, field.TypeInt64, value)
+	}
+	if _u.mutation.GroupIDCleared() {
+		_spec.ClearField(qualityinspectionplan.FieldGroupID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.AccountID(); ok {
+		_spec.SetField(qualityinspectionplan.FieldAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAccountID(); ok {
+		_spec.AddField(qualityinspectionplan.FieldAccountID, field.TypeInt64, value)
+	}
+	if _u.mutation.AccountIDCleared() {
+		_spec.ClearField(qualityinspectionplan.FieldAccountID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(qualityinspectionplan.FieldName, field.TypeString, value)

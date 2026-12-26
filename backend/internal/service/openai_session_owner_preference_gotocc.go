@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"sync"
 	"time"
@@ -26,6 +27,16 @@ type openAISessionCandidateSelector func(context.Context, string, map[int64]stru
 func (s *OpenAIGatewayService) selectAccountPreferringSessionOwner(
 	ctx context.Context, req OpenAIAccountScheduleRequest, selectCandidate openAISessionCandidateSelector,
 ) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	if req.SessionHash != "" && openAISessionRequestCanMove(ctx) && (req.PreviousResponseID == "" || req.PreviousResponseCanMove) {
+		ids := session429(ctx, s.cache, rateLimitSessionKey(req.GroupID, req.SessionHash), 0, s.openAIWSSessionStickyTTL())
+		// The canonical lookup adds durable exclusions to the same request-local
+		// map so that owner-independent selection also respects them.
+		req.sessionRateLimited = make(map[int64]struct{}, len(ids))
+		for _, id := range ids {
+			req.sessionRateLimited[id] = struct{}{}
+		}
+		req.ExcludedIDs = excludeSession429(req.ExcludedIDs, ids)
+	}
 	selection, decision, err := s.selectAccountBySessionOwner(ctx, req, selectCandidate)
 	if errors.Is(err, ErrNoAvailableAccounts) && s.liftOpenAIModelTransientCooldowns(ctx, req) {
 		return s.selectAccountBySessionOwner(ctx, req, selectCandidate)
@@ -70,6 +81,11 @@ func (s *OpenAIGatewayService) selectAccountBySessionOwner(
 	selection, decision, err := s.selectAccountWithCanonicalRoute(ctx, req, selectCandidate)
 	if (IsOpenAISessionRouteError(err) || errors.Is(err, ErrNoAvailableAccounts)) && openAISessionRequestCanMove(ctx) {
 		// A request that carries its whole conversation runs without an owner.
+		if len(req.sessionRateLimited) > 0 {
+			ids := maps.Clone(req.sessionRateLimited)
+			maps.Copy(ids, req.ExcludedIDs)
+			req.ExcludedIDs = ids
+		}
 		selection, decision, err = selectCandidate(WithoutOpenAISessionRoute(ctx), req.SessionHash, req.ExcludedIDs)
 		if selection != nil {
 			selection.sessionRouteDisabled = true
@@ -255,10 +271,9 @@ func (f *openAISessionAccountFailures) active(session openAISessionKey, now time
 
 // noteOpenAISessionAccountFailure remembers that this request's account broke
 // the session's stream, so the session's next request selects another account.
-// A broken upstream line surfaces as 502; rate limits, capacity shedding and
-// request errors would meet the session again on any other account.
-func noteOpenAISessionAccountFailure(c *gin.Context, upstreamStatus int) {
-	if upstreamStatus != http.StatusBadGateway {
+// 502 failures are short-lived preferences. A terminal 429 lasts for the session.
+func (s *OpenAIGatewayService) noteOpenAISessionAccountFailure(c *gin.Context, upstreamStatus int) {
+	if upstreamStatus != http.StatusBadGateway && upstreamStatus != http.StatusTooManyRequests {
 		return
 	}
 	a := openAIRouteAttempt(c.Request.Context())
@@ -268,5 +283,9 @@ func noteOpenAISessionAccountFailure(c *gin.Context, upstreamStatus int) {
 	a.mu.Lock()
 	session, accountID := openAISessionKey{domain: a.route.AuthzDomain, digest: a.route.SessionDigest}, a.accountID
 	a.mu.Unlock()
+	if upstreamStatus == http.StatusTooManyRequests {
+		s.rememberOpenAISession429(c.Request.Context(), session, accountID)
+		return
+	}
 	openAISessionFailedAccounts.note(session, accountID, time.Now())
 }

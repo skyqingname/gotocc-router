@@ -74,6 +74,16 @@ func QuestionID(v string) predicate.QualityInspectionResult {
 	return predicate.QualityInspectionResult(sql.FieldEQ(FieldQuestionID, v))
 }
 
+// QuestionTitle applies equality check predicate on the "question_title" field. It's identical to QuestionTitleEQ.
+func QuestionTitle(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEQ(FieldQuestionTitle, v))
+}
+
+// Prompt applies equality check predicate on the "prompt" field. It's identical to PromptEQ.
+func Prompt(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEQ(FieldPrompt, v))
+}
+
 // Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
 func Kind(v string) predicate.QualityInspectionResult {
 	return predicate.QualityInspectionResult(sql.FieldEQ(FieldKind, v))
@@ -327,6 +337,136 @@ func QuestionIDEqualFold(v string) predicate.QualityInspectionResult {
 // QuestionIDContainsFold applies the ContainsFold predicate on the "question_id" field.
 func QuestionIDContainsFold(v string) predicate.QualityInspectionResult {
 	return predicate.QualityInspectionResult(sql.FieldContainsFold(FieldQuestionID, v))
+}
+
+// QuestionTitleEQ applies the EQ predicate on the "question_title" field.
+func QuestionTitleEQ(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEQ(FieldQuestionTitle, v))
+}
+
+// QuestionTitleNEQ applies the NEQ predicate on the "question_title" field.
+func QuestionTitleNEQ(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldNEQ(FieldQuestionTitle, v))
+}
+
+// QuestionTitleIn applies the In predicate on the "question_title" field.
+func QuestionTitleIn(vs ...string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldIn(FieldQuestionTitle, vs...))
+}
+
+// QuestionTitleNotIn applies the NotIn predicate on the "question_title" field.
+func QuestionTitleNotIn(vs ...string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldNotIn(FieldQuestionTitle, vs...))
+}
+
+// QuestionTitleGT applies the GT predicate on the "question_title" field.
+func QuestionTitleGT(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldGT(FieldQuestionTitle, v))
+}
+
+// QuestionTitleGTE applies the GTE predicate on the "question_title" field.
+func QuestionTitleGTE(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldGTE(FieldQuestionTitle, v))
+}
+
+// QuestionTitleLT applies the LT predicate on the "question_title" field.
+func QuestionTitleLT(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldLT(FieldQuestionTitle, v))
+}
+
+// QuestionTitleLTE applies the LTE predicate on the "question_title" field.
+func QuestionTitleLTE(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldLTE(FieldQuestionTitle, v))
+}
+
+// QuestionTitleContains applies the Contains predicate on the "question_title" field.
+func QuestionTitleContains(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldContains(FieldQuestionTitle, v))
+}
+
+// QuestionTitleHasPrefix applies the HasPrefix predicate on the "question_title" field.
+func QuestionTitleHasPrefix(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldHasPrefix(FieldQuestionTitle, v))
+}
+
+// QuestionTitleHasSuffix applies the HasSuffix predicate on the "question_title" field.
+func QuestionTitleHasSuffix(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldHasSuffix(FieldQuestionTitle, v))
+}
+
+// QuestionTitleEqualFold applies the EqualFold predicate on the "question_title" field.
+func QuestionTitleEqualFold(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEqualFold(FieldQuestionTitle, v))
+}
+
+// QuestionTitleContainsFold applies the ContainsFold predicate on the "question_title" field.
+func QuestionTitleContainsFold(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldContainsFold(FieldQuestionTitle, v))
+}
+
+// PromptEQ applies the EQ predicate on the "prompt" field.
+func PromptEQ(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEQ(FieldPrompt, v))
+}
+
+// PromptNEQ applies the NEQ predicate on the "prompt" field.
+func PromptNEQ(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldNEQ(FieldPrompt, v))
+}
+
+// PromptIn applies the In predicate on the "prompt" field.
+func PromptIn(vs ...string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldIn(FieldPrompt, vs...))
+}
+
+// PromptNotIn applies the NotIn predicate on the "prompt" field.
+func PromptNotIn(vs ...string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldNotIn(FieldPrompt, vs...))
+}
+
+// PromptGT applies the GT predicate on the "prompt" field.
+func PromptGT(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldGT(FieldPrompt, v))
+}
+
+// PromptGTE applies the GTE predicate on the "prompt" field.
+func PromptGTE(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldGTE(FieldPrompt, v))
+}
+
+// PromptLT applies the LT predicate on the "prompt" field.
+func PromptLT(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldLT(FieldPrompt, v))
+}
+
+// PromptLTE applies the LTE predicate on the "prompt" field.
+func PromptLTE(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldLTE(FieldPrompt, v))
+}
+
+// PromptContains applies the Contains predicate on the "prompt" field.
+func PromptContains(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldContains(FieldPrompt, v))
+}
+
+// PromptHasPrefix applies the HasPrefix predicate on the "prompt" field.
+func PromptHasPrefix(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldHasPrefix(FieldPrompt, v))
+}
+
+// PromptHasSuffix applies the HasSuffix predicate on the "prompt" field.
+func PromptHasSuffix(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldHasSuffix(FieldPrompt, v))
+}
+
+// PromptEqualFold applies the EqualFold predicate on the "prompt" field.
+func PromptEqualFold(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldEqualFold(FieldPrompt, v))
+}
+
+// PromptContainsFold applies the ContainsFold predicate on the "prompt" field.
+func PromptContainsFold(v string) predicate.QualityInspectionResult {
+	return predicate.QualityInspectionResult(sql.FieldContainsFold(FieldPrompt, v))
 }
 
 // KindEQ applies the EQ predicate on the "kind" field.

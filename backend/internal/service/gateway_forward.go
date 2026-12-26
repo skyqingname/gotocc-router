@@ -35,7 +35,7 @@ const (
 
 func (s *GatewayService) shouldRetryUpstreamError(account *Account, statusCode int) bool {
 	// 529 是 Anthropic 容量降载，同账号连打和换号都没有收益。
-	if statusCode == 529 {
+	if statusCode == 529 || statusCode == http.StatusTooManyRequests {
 		return false
 	}
 	// OAuth/Setup Token 账号：仅 403 重试
@@ -60,7 +60,7 @@ func newAnthropicUpstreamFailoverError(statusCode int, body []byte, retryableOnS
 		ResponseBody:           body,
 		RetryableOnSameAccount: retryableOnSameAccount,
 	}
-	if isAnthropicCapacityShed(statusCode, body) {
+	if statusCode != http.StatusTooManyRequests && isAnthropicCapacityShed(statusCode, body) {
 		err.RetryableOnSameAccount = false
 		err.RequestScopedTransient = true
 		err.Scope = GatewayFailureScopeRequest

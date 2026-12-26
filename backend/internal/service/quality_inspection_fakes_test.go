@@ -49,7 +49,7 @@ func (f *fakeQualityRepo) CreatePlan(_ context.Context, plan *QualityPlan) (*Qua
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, existing := range f.plans {
-		if existing.GroupID == plan.GroupID && existing.Model == plan.Model {
+		if existing.AccountID == plan.AccountID && existing.Model == plan.Model {
 			return nil, ErrQualityPlanConflict
 		}
 	}
@@ -305,8 +305,17 @@ type fakeAccountLister struct {
 	err      error
 }
 
-func (f *fakeAccountLister) ListByGroup(_ context.Context, _ int64) ([]Account, error) {
-	return f.accounts, f.err
+func (f *fakeAccountLister) GetByID(_ context.Context, id int64) (*Account, error) {
+	for i := range f.accounts {
+		if f.accounts[i].ID == id {
+			return &f.accounts[i], f.err
+		}
+	}
+	return nil, f.err
+}
+
+func (f *fakeQualityRepo) AccountOptions(context.Context) ([]QualityAccountOption, error) {
+	return nil, nil
 }
 
 // fakeQualitySettings 只实现读取系统设置。
@@ -399,7 +408,7 @@ func (f *fakeCompositeRepo) DeleteByGroup(_ context.Context, _ int64) error     
 
 var _ QualityInspectionRepository = (*fakeQualityRepo)(nil)
 var _ QualityGroupLookup = (*fakeGroupLookup)(nil)
-var _ QualityAccountLister = (*fakeAccountLister)(nil)
+var _ QualityAccountLookup = (*fakeAccountLister)(nil)
 var _ QualitySettingsSource = (*fakeQualitySettings)(nil)
 var _ QualityProber = (*fakeProber)(nil)
 var _ QualityArtifactWriter = (*fakeArtifacts)(nil)

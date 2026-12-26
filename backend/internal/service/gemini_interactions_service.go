@@ -244,10 +244,6 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 				}
 				break
 			}
-			if resp.StatusCode == http.StatusTooManyRequests {
-				finalErrorHandled = true
-				s.handleGeminiUpstreamError(ctx, account, resp.StatusCode, resp.Header, respBody)
-			}
 			if attempt < maxAttempts {
 				upstreamReqID := resp.Header.Get(requestIDHeader)
 				if upstreamReqID == "" {

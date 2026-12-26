@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ var (
 	qualityQuestionIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
 	qualityKindValues        = map[string]bool{
 		QualityKindNumber: true, QualityKindChoice: true, QualityKindJSON: true,
-		QualityKindDrawing: true, QualityKindReference: true,
+		QualityKindDrawing: true, QualityKindReference: true, QualityKindExact: true, QualityKindContains: true,
 	}
 )
 
@@ -43,7 +44,7 @@ type QualityPlanSettings struct {
 
 // QualityPlanParams 计划保存入参。
 type QualityPlanParams struct {
-	GroupID                   int64
+	AccountID                 int64
 	Name                      string
 	Model                     string
 	Endpoint                  string
@@ -54,7 +55,6 @@ type QualityPlanParams struct {
 	PauseStart                string
 	PauseEnd                  string
 	Timezone                  string
-	MaxAccounts               int
 	MaxSavedRounds            int
 	QuarantineEnabled         bool
 	QuarantineCooldownMinutes int
@@ -67,12 +67,12 @@ type QualityInspectionPlanService struct {
 	repo      QualityInspectionRepository
 	groups    QualityGroupLookup
 	artifacts QualityArtifactWriter
-	composite *QualityCompositeResolver
+	accounts  QualityAccountLookup
 }
 
 func NewQualityInspectionPlanService(repo QualityInspectionRepository, groups QualityGroupLookup,
-	artifacts QualityArtifactWriter, composite *QualityCompositeResolver) *QualityInspectionPlanService {
-	return &QualityInspectionPlanService{repo: repo, groups: groups, artifacts: artifacts, composite: composite}
+	artifacts QualityArtifactWriter, accounts QualityAccountLookup) *QualityInspectionPlanService {
+	return &QualityInspectionPlanService{repo: repo, groups: groups, artifacts: artifacts, accounts: accounts}
 }
 
 func (s *QualityInspectionPlanService) List(ctx context.Context) ([]*QualityPlan, error) {
@@ -102,7 +102,7 @@ func (s *QualityInspectionPlanService) Create(ctx context.Context, params Qualit
 	created, err := s.repo.CreatePlan(ctx, plan)
 	if err != nil {
 		if errors.Is(err, ErrQualityPlanConflict) {
-			return nil, fmt.Errorf("%w: 该分组已有相同模型的巡检计划", ErrQualityPlanConflict)
+			return nil, fmt.Errorf("%w: 该账号已有相同模型的巡检计划", ErrQualityPlanConflict)
 		}
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func (s *QualityInspectionPlanService) Delete(ctx context.Context, id int64) err
 	return s.repo.DeletePlan(ctx, id)
 }
 
-// Estimate 返回单轮预估请求数：账号数 × 启用题目请求次数之和。
+// Estimate returns the sum of enabled requests on the selected account.
 func (s *QualityInspectionPlanService) Estimate(plan *QualityPlan) int {
 	if plan == nil {
 		return 0
@@ -147,20 +147,16 @@ func (s *QualityInspectionPlanService) Estimate(plan *QualityPlan) int {
 			total += question.Rounds
 		}
 	}
-	accounts := plan.MaxAccounts
-	if accounts < 1 {
-		accounts = 1
-	}
-	return total * accounts
+	return total
 }
 
 func (s *QualityInspectionPlanService) validate(ctx context.Context, params QualityPlanParams, settings QualityPlanSettings, current *QualityPlan) (*QualityPlan, error) {
-	if params.GroupID <= 0 {
-		return nil, qualityInvalid("请选择分组")
+	if params.AccountID <= 0 {
+		return nil, qualityInvalid("请选择巡检账号")
 	}
-	group, err := s.groups.GetByID(ctx, params.GroupID)
-	if err != nil || group == nil {
-		return nil, qualityInvalid("分组不存在")
+	account, err := s.accounts.GetByID(ctx, params.AccountID)
+	if err != nil || account == nil {
+		return nil, qualityInvalid("巡检账号不存在或已删除")
 	}
 	model := strings.TrimSpace(params.Model)
 	if model == "" || utf8.RuneCountInString(model) > 160 {
@@ -173,30 +169,15 @@ func (s *QualityInspectionPlanService) validate(ctx context.Context, params Qual
 	if !qualityEffortValues[effort] {
 		return nil, qualityInvalid("思考强度无效")
 	}
-	endpoint := strings.TrimSpace(params.Endpoint)
-	if endpoint == "" {
-		endpoint = CompositeRouteEndpointAny
+	if !account.IsModelSupported(model) {
+		return nil, qualityInvalid("该账号不支持所选模型")
 	}
-	platform := strings.TrimSpace(group.Platform)
-	if platform == "" {
-		return nil, qualityInvalid("分组平台信息不完整")
+	if params.ScheduleEnabled && (params.PauseStart != "" && parseClockMinutes(params.PauseStart) < 0 || params.PauseEnd != "" && parseClockMinutes(params.PauseEnd) < 0) {
+		return nil, qualityInvalid("请填写有效的暂停时间")
 	}
-	// 复合分组必须能把该模型解析到具体平台，否则保存即失败。
-	if platform == PlatformComposite {
-		decision, resolveErr := s.composite.Resolve(ctx, group.ID, model, endpoint)
-		if resolveErr != nil {
-			return nil, resolveErr
-		}
-		platform = decision.TargetPlatform
-	}
-
 	interval := defaultInt(params.IntervalMinutes, 60)
 	if interval < 30 || interval > 1440 {
 		return nil, qualityInvalid("巡检间隔应为 30–1440 分钟")
-	}
-	maxAccounts := defaultInt(params.MaxAccounts, 1)
-	if maxAccounts < 1 || maxAccounts > 5 {
-		return nil, qualityInvalid("每轮账号数应为 1–5")
 	}
 	maxRounds := defaultInt(params.MaxSavedRounds, 20)
 	if maxRounds < 1 || maxRounds > 200 {
@@ -227,7 +208,7 @@ func (s *QualityInspectionPlanService) validate(ctx context.Context, params Qual
 			}
 		}
 		if !gradable {
-			return nil, qualityInvalid("自动剔除需要至少一道启用的数值、选择或 JSON 题")
+			return nil, qualityInvalid("自动剔除需要至少一道启用的标准答案题")
 		}
 	}
 	if hasDrawing(questions) && (s.artifacts == nil || !s.artifacts.Available()) {
@@ -236,19 +217,19 @@ func (s *QualityInspectionPlanService) validate(ctx context.Context, params Qual
 
 	name := strings.TrimSpace(params.Name)
 	if name == "" {
-		name = group.Name + " · " + model
+		name = account.Name + " · " + model
 	}
 	if utf8.RuneCountInString(name) > 120 {
 		return nil, qualityInvalid("计划名称不超过 120 个字符")
 	}
 
 	plan := &QualityPlan{
-		GroupID: params.GroupID, GroupName: group.Name, Name: name, Platform: platform,
-		Model: model, Endpoint: endpoint, Effort: effort,
+		AccountID: account.ID, Name: name, Platform: account.Platform,
+		Model: model, Endpoint: CompositeRouteEndpointAny, Effort: effort,
 		Enabled: params.Enabled, ScheduleEnabled: params.ScheduleEnabled,
 		IntervalMinutes: interval, PauseStart: defaultString(params.PauseStart, "22:00"),
 		PauseEnd: defaultString(params.PauseEnd, "09:00"), Timezone: defaultString(params.Timezone, "Asia/Shanghai"),
-		MaxAccounts: maxAccounts, MaxSavedRounds: maxRounds,
+		MaxAccounts: 1, MaxSavedRounds: maxRounds,
 		QuarantineEnabled: params.QuarantineEnabled, QuarantineCooldownMinutes: cooldown,
 		QuarantineFailRounds: failRounds, Questions: questions,
 	}
@@ -263,7 +244,7 @@ func (s *QualityInspectionPlanService) validate(ctx context.Context, params Qual
 
 func (s *QualityInspectionPlanService) validateRequestBudget(plan *QualityPlan, limit int) error {
 	if estimated := s.Estimate(plan); limit > 0 && estimated > limit {
-		return qualityInvalid("单轮预估请求数 %d 超过上限 %d，请减少账号数或题目次数", estimated, limit)
+		return qualityInvalid("单轮预估请求数 %d 超过上限 %d，请减少题目或请求次数", estimated, limit)
 	}
 	return nil
 }
@@ -271,11 +252,12 @@ func (s *QualityInspectionPlanService) validateRequestBudget(plan *QualityPlan, 
 // normalizeQuestions 补齐默认值、校验字段并重算版本。
 func (s *QualityInspectionPlanService) normalizeQuestions(input []QualityQuestion) ([]QualityQuestion, error) {
 	if len(input) == 0 {
-		input = BuiltinQualityQuestions()
+		return nil, qualityInvalid("请添加至少一道题目")
 	}
 	if len(input) > 30 {
 		return nil, qualityInvalid("题目数量不能超过 30 道")
 	}
+	enabled := false
 	seen := make(map[string]bool, len(input))
 	out := make([]QualityQuestion, 0, len(input))
 	for index, raw := range input {
@@ -289,29 +271,15 @@ func (s *QualityInspectionPlanService) normalizeQuestions(input []QualityQuestio
 		}
 		seen[question.ID] = true
 
-		if builtin, ok := BuiltinQualityQuestion(question.ID); ok {
-			if strings.TrimSpace(question.Title) == "" {
-				question.Title = builtin.Title
-			}
-			if strings.TrimSpace(question.Kind) == "" {
-				question.Kind = builtin.Kind
-			}
-			if strings.TrimSpace(question.Prompt) == "" {
-				question.Prompt = builtin.Prompt
-			}
-			if strings.TrimSpace(question.Instructions) == "" {
-				question.Instructions = builtin.Instructions
-			}
-			if strings.TrimSpace(question.Expected) == "" {
-				question.Expected = builtin.Expected
-			}
-			if len(question.Choices) == 0 {
-				question.Choices = builtin.Choices
-			}
-			if strings.TrimSpace(question.Unit) == "" {
-				question.Unit = builtin.Unit
-			}
+		enabled = enabled || question.Enabled
+		question.Title = strings.TrimSpace(question.Title)
+		if question.Title == "" || utf8.RuneCountInString(question.Title) > 80 {
+			return nil, qualityInvalid("第 %d 题标题应为 1–80 个字符", index+1)
 		}
+		if utf8.RuneCountInString(question.Unit) > 16 {
+			return nil, qualityInvalid("题目 %s 的单位过长", question.Title)
+		}
+		question.Expected = strings.TrimSpace(question.Expected)
 		if !qualityKindValues[question.Kind] {
 			return nil, qualityInvalid("题目 %s 的判题类型无效", question.ID)
 		}
@@ -325,12 +293,27 @@ func (s *QualityInspectionPlanService) normalizeQuestions(input []QualityQuestio
 		question.Position = index
 		question.Version = QuestionVersion(question)
 		switch question.Kind {
-		case QualityKindNumber, QualityKindChoice, QualityKindJSON:
+		case QualityKindNumber, QualityKindChoice, QualityKindJSON, QualityKindExact, QualityKindContains:
 			if strings.TrimSpace(question.Expected) == "" {
 				return nil, qualityInvalid("题目 %s 需要标准答案", question.ID)
 			}
 		}
+		if question.Kind == QualityKindJSON {
+			if _, ok := decodeQualityJSON(question.Expected); !ok {
+				return nil, qualityInvalid("题目 %s 的标准答案不是有效的 JSON", question.Title)
+			}
+		}
+		if question.Kind == QualityKindNumber {
+			if _, ok := new(big.Rat).SetString(question.Expected); !ok {
+				return nil, qualityInvalid("题目 %s 的标准答案应为数字", question.Title)
+			}
+		}
 		if question.Kind == QualityKindChoice {
+			for _, option := range question.Choices {
+				if utf8.RuneCountInString(option) != 1 {
+					return nil, qualityInvalid("题目 %s 的每个选项应为单个字符", question.Title)
+				}
+			}
 			if len(question.Choices) == 0 {
 				return nil, qualityInvalid("选择题 %s 需要选项", question.ID)
 			}
@@ -339,6 +322,9 @@ func (s *QualityInspectionPlanService) normalizeQuestions(input []QualityQuestio
 			}
 		}
 		out = append(out, question)
+	}
+	if !enabled {
+		return nil, qualityInvalid("请至少启用一道题目")
 	}
 	return out, nil
 }
@@ -355,7 +341,7 @@ func (s *QualityInspectionPlanService) fillGroupNames(ctx context.Context, plans
 }
 
 func isGradableKind(kind string) bool {
-	return kind == QualityKindNumber || kind == QualityKindChoice || kind == QualityKindJSON
+	return kind == QualityKindExact || kind == QualityKindContains || kind == QualityKindNumber || kind == QualityKindChoice || kind == QualityKindJSON
 }
 
 func hasDrawing(questions []QualityQuestion) bool {

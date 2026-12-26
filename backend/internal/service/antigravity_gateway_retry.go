@@ -112,12 +112,6 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 		return s.cooldownAndSwitchAntigravity429(p, resp, respBody, true)
 	}
 
-	// "Resource has been exhausted" 是 URL 级别限流，切换 URL（仅 429）
-	if resp.StatusCode == http.StatusTooManyRequests && retryAfter <= 0 && isURLLevelRateLimit(respBody) && urlIdx < len(availableURLs)-1 {
-		logger.LegacyPrintf("service.antigravity_gateway", "%s URL fallback (429): %s -> %s", p.prefix, baseURL, availableURLs[urlIdx+1])
-		return &smartRetryResult{action: smartRetryActionContinueURL}
-	}
-
 	category := antigravity429Unknown
 	if resp.StatusCode == http.StatusTooManyRequests {
 		category = classifyAntigravity429(respBody)
@@ -142,6 +136,9 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 		}
 	}
 
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return s.cooldownAndSwitchAntigravity429(p, resp, respBody, false)
+	}
 	// MODEL_CAPACITY_EXHAUSTED：全池共享容量，同账号连打和换号都没有收益。
 	if isModelCapacityExhausted {
 		logger.LegacyPrintf("service.antigravity_gateway", "%s status=%d model_capacity_exhausted model=%s account=%d (return upstream error, no retry)",
@@ -247,7 +244,7 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 				lastRetryBody, _ = io.ReadAll(io.LimitReader(retryResp.Body, 8<<10))
 				_ = retryResp.Body.Close()
 			}
-			if !antigravity429RetryAt(retryResp.StatusCode, retryResp.Header, nil).IsZero() {
+			if retryResp.StatusCode == http.StatusTooManyRequests {
 				return s.cooldownAndSwitchAntigravity429(p, retryResp, lastRetryBody, true)
 			}
 
@@ -311,7 +308,7 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 func (s *AntigravityGatewayService) cooldownAndSwitchAntigravity429(
 	p antigravityRetryLoopParams, resp *http.Response, respBody []byte, explicitRetryAfter bool,
 ) *smartRetryResult {
-	reason := "quota_exhausted"
+	reason := "rate_limit"
 	switchErr := &AntigravityAccountSwitchError{
 		OriginalAccountID: p.account.ID,
 		RateLimitedModel:  p.requestedModel,
@@ -319,15 +316,8 @@ func (s *AntigravityGatewayService) cooldownAndSwitchAntigravity429(
 	}
 	if explicitRetryAfter {
 		reason = "retry_after"
-		// Keep the actual 429 so selection exhaustion never treats it as a
-		// capacity 503 and retries the single account before its deadline.
-		switchErr.upstream429 = &UpstreamFailoverError{
-			StatusCode:        resp.StatusCode,
-			ResponseBody:      respBody,
-			ResponseHeaders:   resp.Header.Clone(),
-			ForceCacheBilling: p.isStickySession,
-		}
 	}
+	switchErr.upstream429 = &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: respBody, ResponseHeaders: resp.Header.Clone(), ForceCacheBilling: p.isStickySession}
 	logger.LegacyPrintf("service.antigravity_gateway", "%s status=%d %s account=%d body=%s (cool down and switch account, skip same-account retries)",
 		p.prefix, resp.StatusCode, reason, p.account.ID, truncateForLog(respBody, 200))
 	// Preserve the upstream 429 in the diagnostic event when the caller switches accounts.
@@ -343,7 +333,9 @@ func (s *AntigravityGatewayService) cooldownAndSwitchAntigravity429(
 		Message:            sanitizeUpstreamErrorMessage(strings.TrimSpace(extractAntigravityErrorMessage(respBody))),
 		Detail:             s.getUpstreamErrorDetail(respBody),
 	})
-	s.applyAntigravity429Cooldown(p, resp, respBody)
+	if !p.account.Retry429Enabled() {
+		s.applyAntigravity429Cooldown(p, resp, respBody)
+	}
 	s.clearStickySession(p.ctx, p.groupID, p.sessionHash)
 	return &smartRetryResult{
 		action:      smartRetryActionBreakWithResp,
@@ -444,7 +436,7 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 		lastRetryResp = retryResp
 		lastRetryBody, _ = io.ReadAll(io.LimitReader(retryResp.Body, 8<<10))
 		_ = retryResp.Body.Close()
-		if !antigravity429RetryAt(retryResp.StatusCode, retryResp.Header, nil).IsZero() {
+		if retryResp.StatusCode == http.StatusTooManyRequests {
 			return s.cooldownAndSwitchAntigravity429(p, retryResp, lastRetryBody, true)
 		}
 

@@ -504,7 +504,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					if failoverErr.ShouldReportAccountScheduleFailure() {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, reqModel, false, nil), false, nil, err)
 					}
-					if !failoverErr.ShouldRetryNextAccount() || (account.Platform == service.PlatformOpenAI && !failoverErr.AllowsOpenAIAccountSwitch()) {
+					if !h.allowAccountFailover(c.Request.Context(), apiKey.GroupID, sessionHash, account, failoverErr) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -531,6 +531,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 							}
 							continue
 						}
+					}
+					if failoverErr.StatusCode == http.StatusTooManyRequests {
+						h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
 					}
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					c.Request = c.Request.WithContext(service.WithOpenAISessionRecovery(c.Request.Context(), account.ID, false))

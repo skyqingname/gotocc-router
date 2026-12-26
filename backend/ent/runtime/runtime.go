@@ -2154,7 +2154,7 @@ func init() {
 	// qualityinspectionplan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	qualityinspectionplan.UpdateDefaultUpdatedAt = qualityinspectionplanDescUpdatedAt.UpdateDefault.(func() time.Time)
 	// qualityinspectionplanDescName is the schema descriptor for name field.
-	qualityinspectionplanDescName := qualityinspectionplanFields[1].Descriptor()
+	qualityinspectionplanDescName := qualityinspectionplanFields[2].Descriptor()
 	// qualityinspectionplan.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	qualityinspectionplan.NameValidator = func() func(string) error {
 		validators := qualityinspectionplanDescName.Validators
@@ -2172,13 +2172,13 @@ func init() {
 		}
 	}()
 	// qualityinspectionplanDescPlatform is the schema descriptor for platform field.
-	qualityinspectionplanDescPlatform := qualityinspectionplanFields[2].Descriptor()
+	qualityinspectionplanDescPlatform := qualityinspectionplanFields[3].Descriptor()
 	// qualityinspectionplan.DefaultPlatform holds the default value on creation for the platform field.
 	qualityinspectionplan.DefaultPlatform = qualityinspectionplanDescPlatform.Default.(string)
 	// qualityinspectionplan.PlatformValidator is a validator for the "platform" field. It is called by the builders before save.
 	qualityinspectionplan.PlatformValidator = qualityinspectionplanDescPlatform.Validators[0].(func(string) error)
 	// qualityinspectionplanDescModel is the schema descriptor for model field.
-	qualityinspectionplanDescModel := qualityinspectionplanFields[3].Descriptor()
+	qualityinspectionplanDescModel := qualityinspectionplanFields[4].Descriptor()
 	// qualityinspectionplan.ModelValidator is a validator for the "model" field. It is called by the builders before save.
 	qualityinspectionplan.ModelValidator = func() func(string) error {
 		validators := qualityinspectionplanDescModel.Validators
@@ -2196,69 +2196,69 @@ func init() {
 		}
 	}()
 	// qualityinspectionplanDescEndpoint is the schema descriptor for endpoint field.
-	qualityinspectionplanDescEndpoint := qualityinspectionplanFields[4].Descriptor()
+	qualityinspectionplanDescEndpoint := qualityinspectionplanFields[5].Descriptor()
 	// qualityinspectionplan.DefaultEndpoint holds the default value on creation for the endpoint field.
 	qualityinspectionplan.DefaultEndpoint = qualityinspectionplanDescEndpoint.Default.(string)
 	// qualityinspectionplan.EndpointValidator is a validator for the "endpoint" field. It is called by the builders before save.
 	qualityinspectionplan.EndpointValidator = qualityinspectionplanDescEndpoint.Validators[0].(func(string) error)
 	// qualityinspectionplanDescEffort is the schema descriptor for effort field.
-	qualityinspectionplanDescEffort := qualityinspectionplanFields[5].Descriptor()
+	qualityinspectionplanDescEffort := qualityinspectionplanFields[6].Descriptor()
 	// qualityinspectionplan.DefaultEffort holds the default value on creation for the effort field.
 	qualityinspectionplan.DefaultEffort = qualityinspectionplanDescEffort.Default.(string)
 	// qualityinspectionplan.EffortValidator is a validator for the "effort" field. It is called by the builders before save.
 	qualityinspectionplan.EffortValidator = qualityinspectionplanDescEffort.Validators[0].(func(string) error)
 	// qualityinspectionplanDescEnabled is the schema descriptor for enabled field.
-	qualityinspectionplanDescEnabled := qualityinspectionplanFields[6].Descriptor()
+	qualityinspectionplanDescEnabled := qualityinspectionplanFields[7].Descriptor()
 	// qualityinspectionplan.DefaultEnabled holds the default value on creation for the enabled field.
 	qualityinspectionplan.DefaultEnabled = qualityinspectionplanDescEnabled.Default.(bool)
 	// qualityinspectionplanDescScheduleEnabled is the schema descriptor for schedule_enabled field.
-	qualityinspectionplanDescScheduleEnabled := qualityinspectionplanFields[7].Descriptor()
+	qualityinspectionplanDescScheduleEnabled := qualityinspectionplanFields[8].Descriptor()
 	// qualityinspectionplan.DefaultScheduleEnabled holds the default value on creation for the schedule_enabled field.
 	qualityinspectionplan.DefaultScheduleEnabled = qualityinspectionplanDescScheduleEnabled.Default.(bool)
 	// qualityinspectionplanDescIntervalMinutes is the schema descriptor for interval_minutes field.
-	qualityinspectionplanDescIntervalMinutes := qualityinspectionplanFields[8].Descriptor()
+	qualityinspectionplanDescIntervalMinutes := qualityinspectionplanFields[9].Descriptor()
 	// qualityinspectionplan.DefaultIntervalMinutes holds the default value on creation for the interval_minutes field.
 	qualityinspectionplan.DefaultIntervalMinutes = qualityinspectionplanDescIntervalMinutes.Default.(int)
 	// qualityinspectionplanDescPauseStart is the schema descriptor for pause_start field.
-	qualityinspectionplanDescPauseStart := qualityinspectionplanFields[9].Descriptor()
+	qualityinspectionplanDescPauseStart := qualityinspectionplanFields[10].Descriptor()
 	// qualityinspectionplan.DefaultPauseStart holds the default value on creation for the pause_start field.
 	qualityinspectionplan.DefaultPauseStart = qualityinspectionplanDescPauseStart.Default.(string)
 	// qualityinspectionplan.PauseStartValidator is a validator for the "pause_start" field. It is called by the builders before save.
 	qualityinspectionplan.PauseStartValidator = qualityinspectionplanDescPauseStart.Validators[0].(func(string) error)
 	// qualityinspectionplanDescPauseEnd is the schema descriptor for pause_end field.
-	qualityinspectionplanDescPauseEnd := qualityinspectionplanFields[10].Descriptor()
+	qualityinspectionplanDescPauseEnd := qualityinspectionplanFields[11].Descriptor()
 	// qualityinspectionplan.DefaultPauseEnd holds the default value on creation for the pause_end field.
 	qualityinspectionplan.DefaultPauseEnd = qualityinspectionplanDescPauseEnd.Default.(string)
 	// qualityinspectionplan.PauseEndValidator is a validator for the "pause_end" field. It is called by the builders before save.
 	qualityinspectionplan.PauseEndValidator = qualityinspectionplanDescPauseEnd.Validators[0].(func(string) error)
 	// qualityinspectionplanDescTimezone is the schema descriptor for timezone field.
-	qualityinspectionplanDescTimezone := qualityinspectionplanFields[11].Descriptor()
+	qualityinspectionplanDescTimezone := qualityinspectionplanFields[12].Descriptor()
 	// qualityinspectionplan.DefaultTimezone holds the default value on creation for the timezone field.
 	qualityinspectionplan.DefaultTimezone = qualityinspectionplanDescTimezone.Default.(string)
 	// qualityinspectionplan.TimezoneValidator is a validator for the "timezone" field. It is called by the builders before save.
 	qualityinspectionplan.TimezoneValidator = qualityinspectionplanDescTimezone.Validators[0].(func(string) error)
 	// qualityinspectionplanDescMaxAccounts is the schema descriptor for max_accounts field.
-	qualityinspectionplanDescMaxAccounts := qualityinspectionplanFields[12].Descriptor()
+	qualityinspectionplanDescMaxAccounts := qualityinspectionplanFields[13].Descriptor()
 	// qualityinspectionplan.DefaultMaxAccounts holds the default value on creation for the max_accounts field.
 	qualityinspectionplan.DefaultMaxAccounts = qualityinspectionplanDescMaxAccounts.Default.(int)
 	// qualityinspectionplanDescMaxSavedRounds is the schema descriptor for max_saved_rounds field.
-	qualityinspectionplanDescMaxSavedRounds := qualityinspectionplanFields[13].Descriptor()
+	qualityinspectionplanDescMaxSavedRounds := qualityinspectionplanFields[14].Descriptor()
 	// qualityinspectionplan.DefaultMaxSavedRounds holds the default value on creation for the max_saved_rounds field.
 	qualityinspectionplan.DefaultMaxSavedRounds = qualityinspectionplanDescMaxSavedRounds.Default.(int)
 	// qualityinspectionplanDescQuarantineEnabled is the schema descriptor for quarantine_enabled field.
-	qualityinspectionplanDescQuarantineEnabled := qualityinspectionplanFields[14].Descriptor()
+	qualityinspectionplanDescQuarantineEnabled := qualityinspectionplanFields[15].Descriptor()
 	// qualityinspectionplan.DefaultQuarantineEnabled holds the default value on creation for the quarantine_enabled field.
 	qualityinspectionplan.DefaultQuarantineEnabled = qualityinspectionplanDescQuarantineEnabled.Default.(bool)
 	// qualityinspectionplanDescQuarantineCooldownMinutes is the schema descriptor for quarantine_cooldown_minutes field.
-	qualityinspectionplanDescQuarantineCooldownMinutes := qualityinspectionplanFields[15].Descriptor()
+	qualityinspectionplanDescQuarantineCooldownMinutes := qualityinspectionplanFields[16].Descriptor()
 	// qualityinspectionplan.DefaultQuarantineCooldownMinutes holds the default value on creation for the quarantine_cooldown_minutes field.
 	qualityinspectionplan.DefaultQuarantineCooldownMinutes = qualityinspectionplanDescQuarantineCooldownMinutes.Default.(int)
 	// qualityinspectionplanDescQuarantineFailRounds is the schema descriptor for quarantine_fail_rounds field.
-	qualityinspectionplanDescQuarantineFailRounds := qualityinspectionplanFields[16].Descriptor()
+	qualityinspectionplanDescQuarantineFailRounds := qualityinspectionplanFields[17].Descriptor()
 	// qualityinspectionplan.DefaultQuarantineFailRounds holds the default value on creation for the quarantine_fail_rounds field.
 	qualityinspectionplan.DefaultQuarantineFailRounds = qualityinspectionplanDescQuarantineFailRounds.Default.(int)
 	// qualityinspectionplanDescRevision is the schema descriptor for revision field.
-	qualityinspectionplanDescRevision := qualityinspectionplanFields[17].Descriptor()
+	qualityinspectionplanDescRevision := qualityinspectionplanFields[18].Descriptor()
 	// qualityinspectionplan.DefaultRevision holds the default value on creation for the revision field.
 	qualityinspectionplan.DefaultRevision = qualityinspectionplanDescRevision.Default.(int64)
 	qualityinspectionquarantineMixin := schema.QualityInspectionQuarantine{}.Mixin()
@@ -2402,64 +2402,74 @@ func init() {
 			return nil
 		}
 	}()
+	// qualityinspectionresultDescQuestionTitle is the schema descriptor for question_title field.
+	qualityinspectionresultDescQuestionTitle := qualityinspectionresultFields[4].Descriptor()
+	// qualityinspectionresult.DefaultQuestionTitle holds the default value on creation for the question_title field.
+	qualityinspectionresult.DefaultQuestionTitle = qualityinspectionresultDescQuestionTitle.Default.(string)
+	// qualityinspectionresult.QuestionTitleValidator is a validator for the "question_title" field. It is called by the builders before save.
+	qualityinspectionresult.QuestionTitleValidator = qualityinspectionresultDescQuestionTitle.Validators[0].(func(string) error)
+	// qualityinspectionresultDescPrompt is the schema descriptor for prompt field.
+	qualityinspectionresultDescPrompt := qualityinspectionresultFields[5].Descriptor()
+	// qualityinspectionresult.DefaultPrompt holds the default value on creation for the prompt field.
+	qualityinspectionresult.DefaultPrompt = qualityinspectionresultDescPrompt.Default.(string)
 	// qualityinspectionresultDescKind is the schema descriptor for kind field.
-	qualityinspectionresultDescKind := qualityinspectionresultFields[4].Descriptor()
+	qualityinspectionresultDescKind := qualityinspectionresultFields[6].Descriptor()
 	// qualityinspectionresult.DefaultKind holds the default value on creation for the kind field.
 	qualityinspectionresult.DefaultKind = qualityinspectionresultDescKind.Default.(string)
 	// qualityinspectionresult.KindValidator is a validator for the "kind" field. It is called by the builders before save.
 	qualityinspectionresult.KindValidator = qualityinspectionresultDescKind.Validators[0].(func(string) error)
 	// qualityinspectionresultDescStatus is the schema descriptor for status field.
-	qualityinspectionresultDescStatus := qualityinspectionresultFields[5].Descriptor()
+	qualityinspectionresultDescStatus := qualityinspectionresultFields[7].Descriptor()
 	// qualityinspectionresult.DefaultStatus holds the default value on creation for the status field.
 	qualityinspectionresult.DefaultStatus = qualityinspectionresultDescStatus.Default.(string)
 	// qualityinspectionresult.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	qualityinspectionresult.StatusValidator = qualityinspectionresultDescStatus.Validators[0].(func(string) error)
 	// qualityinspectionresultDescAnswer is the schema descriptor for answer field.
-	qualityinspectionresultDescAnswer := qualityinspectionresultFields[6].Descriptor()
+	qualityinspectionresultDescAnswer := qualityinspectionresultFields[8].Descriptor()
 	// qualityinspectionresult.DefaultAnswer holds the default value on creation for the answer field.
 	qualityinspectionresult.DefaultAnswer = qualityinspectionresultDescAnswer.Default.(string)
 	// qualityinspectionresultDescExpected is the schema descriptor for expected field.
-	qualityinspectionresultDescExpected := qualityinspectionresultFields[7].Descriptor()
+	qualityinspectionresultDescExpected := qualityinspectionresultFields[9].Descriptor()
 	// qualityinspectionresult.DefaultExpected holds the default value on creation for the expected field.
 	qualityinspectionresult.DefaultExpected = qualityinspectionresultDescExpected.Default.(string)
 	// qualityinspectionresultDescResponse is the schema descriptor for response field.
-	qualityinspectionresultDescResponse := qualityinspectionresultFields[8].Descriptor()
+	qualityinspectionresultDescResponse := qualityinspectionresultFields[10].Descriptor()
 	// qualityinspectionresult.DefaultResponse holds the default value on creation for the response field.
 	qualityinspectionresult.DefaultResponse = qualityinspectionresultDescResponse.Default.(string)
 	// qualityinspectionresultDescArtifactKey is the schema descriptor for artifact_key field.
-	qualityinspectionresultDescArtifactKey := qualityinspectionresultFields[9].Descriptor()
+	qualityinspectionresultDescArtifactKey := qualityinspectionresultFields[11].Descriptor()
 	// qualityinspectionresult.DefaultArtifactKey holds the default value on creation for the artifact_key field.
 	qualityinspectionresult.DefaultArtifactKey = qualityinspectionresultDescArtifactKey.Default.(string)
 	// qualityinspectionresult.ArtifactKeyValidator is a validator for the "artifact_key" field. It is called by the builders before save.
 	qualityinspectionresult.ArtifactKeyValidator = qualityinspectionresultDescArtifactKey.Validators[0].(func(string) error)
 	// qualityinspectionresultDescArtifactBytes is the schema descriptor for artifact_bytes field.
-	qualityinspectionresultDescArtifactBytes := qualityinspectionresultFields[10].Descriptor()
+	qualityinspectionresultDescArtifactBytes := qualityinspectionresultFields[12].Descriptor()
 	// qualityinspectionresult.DefaultArtifactBytes holds the default value on creation for the artifact_bytes field.
 	qualityinspectionresult.DefaultArtifactBytes = qualityinspectionresultDescArtifactBytes.Default.(int64)
 	// qualityinspectionresultDescArtifactTruncated is the schema descriptor for artifact_truncated field.
-	qualityinspectionresultDescArtifactTruncated := qualityinspectionresultFields[11].Descriptor()
+	qualityinspectionresultDescArtifactTruncated := qualityinspectionresultFields[13].Descriptor()
 	// qualityinspectionresult.DefaultArtifactTruncated holds the default value on creation for the artifact_truncated field.
 	qualityinspectionresult.DefaultArtifactTruncated = qualityinspectionresultDescArtifactTruncated.Default.(bool)
 	// qualityinspectionresultDescFailureClass is the schema descriptor for failure_class field.
-	qualityinspectionresultDescFailureClass := qualityinspectionresultFields[14].Descriptor()
+	qualityinspectionresultDescFailureClass := qualityinspectionresultFields[16].Descriptor()
 	// qualityinspectionresult.DefaultFailureClass holds the default value on creation for the failure_class field.
 	qualityinspectionresult.DefaultFailureClass = qualityinspectionresultDescFailureClass.Default.(string)
 	// qualityinspectionresult.FailureClassValidator is a validator for the "failure_class" field. It is called by the builders before save.
 	qualityinspectionresult.FailureClassValidator = qualityinspectionresultDescFailureClass.Validators[0].(func(string) error)
 	// qualityinspectionresultDescErrorCode is the schema descriptor for error_code field.
-	qualityinspectionresultDescErrorCode := qualityinspectionresultFields[15].Descriptor()
+	qualityinspectionresultDescErrorCode := qualityinspectionresultFields[17].Descriptor()
 	// qualityinspectionresult.DefaultErrorCode holds the default value on creation for the error_code field.
 	qualityinspectionresult.DefaultErrorCode = qualityinspectionresultDescErrorCode.Default.(string)
 	// qualityinspectionresult.ErrorCodeValidator is a validator for the "error_code" field. It is called by the builders before save.
 	qualityinspectionresult.ErrorCodeValidator = qualityinspectionresultDescErrorCode.Validators[0].(func(string) error)
 	// qualityinspectionresultDescBankVersion is the schema descriptor for bank_version field.
-	qualityinspectionresultDescBankVersion := qualityinspectionresultFields[16].Descriptor()
+	qualityinspectionresultDescBankVersion := qualityinspectionresultFields[18].Descriptor()
 	// qualityinspectionresult.DefaultBankVersion holds the default value on creation for the bank_version field.
 	qualityinspectionresult.DefaultBankVersion = qualityinspectionresultDescBankVersion.Default.(string)
 	// qualityinspectionresult.BankVersionValidator is a validator for the "bank_version" field. It is called by the builders before save.
 	qualityinspectionresult.BankVersionValidator = qualityinspectionresultDescBankVersion.Validators[0].(func(string) error)
 	// qualityinspectionresultDescCreatedAt is the schema descriptor for created_at field.
-	qualityinspectionresultDescCreatedAt := qualityinspectionresultFields[17].Descriptor()
+	qualityinspectionresultDescCreatedAt := qualityinspectionresultFields[19].Descriptor()
 	// qualityinspectionresult.DefaultCreatedAt holds the default value on creation for the created_at field.
 	qualityinspectionresult.DefaultCreatedAt = qualityinspectionresultDescCreatedAt.Default.(func() time.Time)
 	qualityinspectionrunFields := schema.QualityInspectionRun{}.Fields()

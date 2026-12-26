@@ -93,7 +93,7 @@ export default {
         },
       qualityInspection: {
         title: 'Model Quality Inspection',
-        description: 'Scheduled per-group inspection of a single model. When disabled it makes no requests and incurs no cost; after enabling you still need a configured plan before any model call happens.',
+        description: 'Inspect one account and model on demand or on a schedule. A plan is required before any requests are sent.',
         configureLink: 'Configure inspection plans',
         enabled: 'Enable model quality inspection',
         enabledHint: 'Disabling stops the scheduler and rejects admin APIs; existing plans and history are kept.',
@@ -101,7 +101,7 @@ export default {
         quarantineHint: 'Configuration only in this version: no accounts are removed from scheduling or restored automatically.',
         cooldown: 'Default cooldown (minutes)',
         maxRequests: 'Requests per round cap',
-        maxRequestsHint: 'accounts × enabled question rounds must not exceed this; validated on save and on run.',
+        maxRequestsHint: 'The sum of enabled question requests for this account cannot exceed this limit.',
         stabilityRounds: 'Stability window (rounds)',
         stabilityHint: 'Configuration only in this version. The result page currently shows individual rounds; no rolling pass rate is calculated.',
       },

@@ -20,10 +20,8 @@ const qualityRunnerTick = 30 * time.Second
 type QualityInspectionRunner struct {
 	repo      QualityInspectionRepository
 	plans     *QualityInspectionPlanService
-	accounts  QualityAccountLister
 	probe     QualityProber
 	artifacts QualityArtifactWriter
-	composite *QualityCompositeResolver
 	settings  QualitySettingsSource
 
 	ctx    context.Context
@@ -36,11 +34,10 @@ type QualityInspectionRunner struct {
 }
 
 func NewQualityInspectionRunner(repo QualityInspectionRepository, plans *QualityInspectionPlanService,
-	accounts QualityAccountLister, probe QualityProber, artifacts QualityArtifactWriter,
-	composite *QualityCompositeResolver, settings QualitySettingsSource) *QualityInspectionRunner {
+	probe QualityProber, artifacts QualityArtifactWriter, settings QualitySettingsSource) *QualityInspectionRunner {
 	return &QualityInspectionRunner{
-		repo: repo, plans: plans, accounts: accounts, probe: probe,
-		artifacts: artifacts, composite: composite, settings: settings,
+		repo: repo, plans: plans, probe: probe,
+		artifacts: artifacts, settings: settings,
 		inFlight: make(map[int64]bool),
 	}
 }
@@ -93,6 +90,9 @@ func (r *QualityInspectionRunner) enabled(ctx context.Context) bool {
 
 // validateRun 在入队与真正执行前读取当前约束，避免已保存计划绕过后续设置变更。
 func (r *QualityInspectionRunner) validateRun(ctx context.Context, plan *QualityPlan) error {
+	if plan.AccountID <= 0 {
+		return qualityInvalid("请先编辑旧计划，指定巡检账号")
+	}
 	if !plan.Enabled {
 		return qualityInvalid("计划未启用，不能运行")
 	}
@@ -142,7 +142,7 @@ func (r *QualityInspectionRunner) tick(ctx context.Context) {
 		}
 		slot := now.Unix() / int64(qualityMaxInt(plan.IntervalMinutes, 1)*60)
 		run := &QualityRun{
-			PlanID: plan.ID, PlanRevision: plan.Revision, Trigger: QualityTriggerTimer,
+			AccountID: plan.AccountID, PlanID: plan.ID, PlanRevision: plan.Revision, Trigger: QualityTriggerTimer,
 			Slot: slot, Status: QualityRunQueued, Model: plan.Model, Effort: plan.Effort,
 		}
 		created, createErr := r.repo.CreateRun(ctx, run)
@@ -158,7 +158,7 @@ func (r *QualityInspectionRunner) tick(ctx context.Context) {
 func manualTimeSlot(now time.Time) int64 { return now.UnixNano() / int64(time.Millisecond) }
 
 // RunManual 创建并异步执行一轮手动巡检。
-func (r *QualityInspectionRunner) RunManual(ctx context.Context, planID int64) (*QualityRun, error) {
+func (r *QualityInspectionRunner) RunManual(ctx context.Context, planID int64, revision ...int64) (*QualityRun, error) {
 	plan, err := r.repo.GetPlan(ctx, planID)
 	if err != nil {
 		return nil, err
@@ -166,8 +166,11 @@ func (r *QualityInspectionRunner) RunManual(ctx context.Context, planID int64) (
 	if err := r.validateRun(ctx, plan); err != nil {
 		return nil, err
 	}
+	if len(revision) > 0 && revision[0] != plan.Revision {
+		return nil, ErrQualityPlanConflict
+	}
 	run := &QualityRun{
-		PlanID: plan.ID, PlanRevision: plan.Revision, Trigger: QualityTriggerManual,
+		AccountID: plan.AccountID, PlanID: plan.ID, PlanRevision: plan.Revision, Trigger: QualityTriggerManual,
 		Slot: manualTimeSlot(time.Now()), Status: QualityRunQueued,
 		Model: plan.Model, Effort: plan.Effort,
 	}
@@ -193,6 +196,7 @@ func (r *QualityInspectionRunner) StopRun(ctx context.Context, runID int64) (*Qu
 		if err := r.repo.UpdateRun(ctx, run); err != nil {
 			return nil, err
 		}
+		return r.repo.GetRun(ctx, runID)
 	}
 	return run, nil
 }
@@ -233,90 +237,92 @@ func (r *QualityInspectionRunner) execute(runID int64) {
 		return
 	}
 
+	if plan.Revision != run.PlanRevision || plan.AccountID != run.AccountID || (run.Trigger == QualityTriggerTimer && !plan.ScheduleEnabled) {
+		r.finish(ctx, run, QualityRunCancelled, "计划已更改，请重新确认后运行", nil)
+		return
+	}
 	started := time.Now()
 	run.Status = QualityRunRunning
 	run.StartedAt = &started
-	_ = r.repo.UpdateRun(ctx, run)
-
-	upstreamModel := plan.Model
-	run.ResolvedPlatform = plan.Platform
-	run.ResolvedUpstreamModel = plan.Model
-	run.ResolvedEndpoint = plan.Endpoint
-	run.ResolvedSource = CompositeRouteSourceDetector
-	if plan.Platform == PlatformComposite {
-		decision, resolveErr := r.composite.Resolve(ctx, plan.GroupID, plan.Model, plan.Endpoint)
-		if resolveErr != nil {
-			r.finish(ctx, run, QualityRunWithError, resolveErr.Error(), nil)
-			return
-		}
-		run.ResolvedPlatform = decision.TargetPlatform
-		run.ResolvedUpstreamModel = decision.UpstreamModel
-		run.ResolvedEndpoint = decision.Endpoint
-		run.ResolvedSource = decision.Source
-		upstreamModel = decision.UpstreamModel
-	}
-
-	candidates := r.candidates(ctx, plan, run.ResolvedPlatform)
-	if len(candidates) == 0 {
-		r.finish(ctx, run, QualityRunWithError, "当前分组没有可巡检的账号", nil)
+	if err := r.repo.UpdateRun(ctx, run); err != nil {
 		return
 	}
-	if len(candidates) > qualityMaxInt(plan.MaxAccounts, 1) {
-		candidates = candidates[:qualityMaxInt(plan.MaxAccounts, 1)]
-	}
 
+	account, err := r.plans.accounts.GetByID(ctx, run.AccountID)
+	if err != nil || account == nil || account.ID != run.AccountID || !qualityAccountAvailable(account, plan.Platform, time.Now()) || !account.IsModelSupported(run.Model) {
+		r.finish(ctx, run, QualityRunWithError, "指定账号不可用或不支持该模型，本轮未发送请求", nil)
+		r.prune(ctx, plan)
+		return
+	}
+	run.ResolvedPlatform = account.Platform
+	run.ResolvedUpstreamModel = account.GetMappedModel(run.Model)
+	run.ResolvedEndpoint = plan.Endpoint
+	run.ResolvedSource = "account"
 	counts := make(map[string]int)
 	statuses := make([]string, 0, 8)
 	requestCount := 0
+	message := ""
 
-	for _, account := range candidates {
-		for _, question := range plan.Questions {
-			if !question.Enabled {
-				continue
+questions:
+	for _, question := range plan.Questions {
+		if !question.Enabled {
+			continue
+		}
+		for round := 0; round < qualityMaxInt(question.Rounds, 1); round++ {
+			current, getErr := r.repo.GetRun(ctx, run.ID)
+			if getErr != nil {
+				run.RequestCount = requestCount
+				r.finish(ctx, run, QualityRunWithError, "无法读取运行状态，本轮已停止", nil)
+				return
 			}
-			for round := 0; round < qualityMaxInt(question.Rounds, 1); round++ {
-				if current, getErr := r.repo.GetRun(ctx, run.ID); getErr == nil && current.Status == QualityRunCancelled {
-					run.Status = QualityRunCancelled
-					run.RequestCount = requestCount
-					r.finish(ctx, run, QualityRunCancelled, "已取消", nil)
-					return
-				}
-				outcome, probeErr := r.probe.Run(ctx, account.ID, upstreamModel, BuildQualityPrompt(question))
-				requestCount++
-				result := &QualityResult{
-					RunID: run.ID, PlanID: plan.ID, AccountID: account.ID,
-					QuestionID: question.ID, Kind: question.Kind,
-					Expected: question.Expected, BankVersion: question.Version,
-					CreatedAt: time.Now(), FirstTokenMs: outcome.FirstTokenMs, DurationMs: outcome.DurationMs,
-				}
-				switch {
-				case probeErr != nil:
-					result.Status = QualityStatusError
-					result.FailureClass = QualityFailureLocal
-					result.ErrorCode = "PROBE_UNAVAILABLE"
-					result.Response = probeErr.Error()
-				case outcome.Status == QualityStatusError || outcome.Status == QualityStatusQuota:
-					result.Status = outcome.Status
-					result.FailureClass = outcome.FailureClass
-					result.ErrorCode = outcome.ErrorCode
-					result.Response = truncateQualityText(outcome.Text, 12000)
-				default:
-					status, answer := GradeQualityQuestion(question, outcome.Text)
-					result.Status = status
-					result.Answer = answer
-					result.Response = truncateQualityText(outcome.Text, 100000)
-				}
+			if current.Status == QualityRunCancelled {
+				run.Status = QualityRunCancelled
+				run.RequestCount = requestCount
+				r.finish(ctx, run, QualityRunCancelled, "已取消", nil)
+				return
+			}
+			prompt := BuildQualityPrompt(question)
+			outcome, probeErr := r.probe.Run(ctx, run.AccountID, run.Model, prompt)
+			requestCount++
+			result := &QualityResult{
+				RunID: run.ID, PlanID: plan.ID, AccountID: account.ID,
+				QuestionID: question.ID, QuestionTitle: question.Title, Prompt: prompt, Kind: question.Kind,
+				Expected: question.Expected, BankVersion: question.Version,
+				CreatedAt: time.Now(), FirstTokenMs: outcome.FirstTokenMs, DurationMs: outcome.DurationMs,
+			}
+			switch {
+			case probeErr != nil:
+				result.Status = QualityStatusError
+				result.FailureClass = QualityFailureLocal
+				result.ErrorCode = "PROBE_UNAVAILABLE"
+				result.Response = probeErr.Error()
+			case outcome.Status == QualityStatusError || outcome.Status == QualityStatusQuota:
+				result.Status = outcome.Status
+				result.FailureClass = outcome.FailureClass
+				result.ErrorCode = outcome.ErrorCode
+				result.Response = truncateQualityText(outcome.Text, 12000)
+			default:
+				status, answer := GradeQualityQuestion(question, outcome.Text)
+				result.Status = status
+				result.Answer = answer
+				result.Response = truncateQualityText(outcome.Text, 100000)
+			}
 
-				stored, insertErr := r.repo.InsertResult(ctx, result)
-				if insertErr != nil {
-					slog.Warn("quality_inspection.insert_result_failed", "error", insertErr)
-					continue
-				}
-				if stored != nil && result.Kind == QualityKindDrawing && result.Status == QualityStatusPass {
-					r.saveArtifact(ctx, plan, run, stored)
-				}
-				counts[result.Status]++
-				statuses = append(statuses, result.Status)
+			stored, insertErr := r.repo.InsertResult(ctx, result)
+			if insertErr != nil {
+				slog.Warn("quality_inspection.insert_result_failed", "error", insertErr)
+				run.RequestCount = requestCount
+				r.finish(ctx, run, QualityRunWithError, "本轮结果保存失败", nil)
+				return
+			}
+			if stored != nil && result.Kind == QualityKindDrawing && result.Status == QualityStatusPass {
+				r.saveArtifact(ctx, plan, run, stored)
+			}
+			counts[result.Status]++
+			statuses = append(statuses, result.Status)
+			if result.Status == QualityStatusQuota {
+				message = "指定账号限流或额度不足，本轮已停止"
+				break questions
 			}
 		}
 	}
@@ -327,10 +333,10 @@ func (r *QualityInspectionRunner) execute(runID int64) {
 		stats[key] = value
 	}
 	stats["verdict"] = verdict
-	stats["accounts"] = len(candidates)
+	stats["accounts"] = 1
 
 	run.RequestCount = requestCount
-	r.finish(ctx, run, QualityRunCompleted, "", stats)
+	r.finish(ctx, run, QualityRunCompleted, message, stats)
 	r.prune(ctx, plan)
 }
 
@@ -349,6 +355,11 @@ func (r *QualityInspectionRunner) saveArtifact(ctx context.Context, plan *Qualit
 }
 
 func (r *QualityInspectionRunner) finish(ctx context.Context, run *QualityRun, status, message string, stats map[string]any) {
+	if ctx.Err() != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+	}
 	finished := time.Now()
 	run.Status = status
 	run.FinishedAt = &finished
@@ -363,30 +374,16 @@ func (r *QualityInspectionRunner) finish(ctx context.Context, run *QualityRun, s
 	}
 }
 
-// candidates 选出分组内可巡检账号：启用、可调度、未过期、无临时限额。
-func (r *QualityInspectionRunner) candidates(ctx context.Context, plan *QualityPlan, platform string) []Account {
-	all, err := r.accounts.ListByGroup(ctx, plan.GroupID)
-	if err != nil {
-		return nil
-	}
-	return FilterQualityAccounts(all, platform, time.Now(), qualityMaxInt(plan.MaxAccounts, 1))
+func qualityAccountAvailable(account *Account, platform string, now time.Time) bool {
+	return (platform == "" || account.Platform == platform) && account.Status == StatusActive && account.Schedulable &&
+		(account.ExpiresAt == nil || account.ExpiresAt.After(now)) && !futureTime(account.RateLimitResetAt, now) &&
+		!futureTime(account.OverloadUntil, now) && !futureTime(account.TempUnschedulableUntil, now)
 }
 
-// FilterQualityAccounts 是账号筛选的纯函数，便于单测覆盖各条排除规则。
 func FilterQualityAccounts(all []Account, platform string, now time.Time, limit int) []Account {
 	out := make([]Account, 0, len(all))
 	for _, account := range all {
-		if platform != "" && account.Platform != platform {
-			continue
-		}
-		if account.Status != StatusActive || !account.Schedulable {
-			continue
-		}
-		if account.ExpiresAt != nil && !account.ExpiresAt.After(now) {
-			continue
-		}
-		if futureTime(account.RateLimitResetAt, now) || futureTime(account.OverloadUntil, now) ||
-			futureTime(account.TempUnschedulableUntil, now) {
+		if !qualityAccountAvailable(&account, platform, now) {
 			continue
 		}
 		out = append(out, account)

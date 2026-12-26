@@ -233,6 +233,9 @@ func (s *OpenAIGatewayService) shouldFailoverGrokUpstreamError(statusCode int, r
 	if isGrokContentPolicyRejection(statusCode, responseBody) {
 		return false
 	}
+	if statusCode == http.StatusTooManyRequests {
+		return true
+	}
 	// A 422 emitted by xAI's ModelInput decoder is account/runtime compatibility,
 	// not quota exhaustion. Another account may run a different upstream build,
 	// so fail over without applying an account cooldown.

@@ -2254,7 +2254,9 @@ func (s *OpenAIGatewayService) recordOpenAIStreamUpstreamError(
 	}
 	if c != nil {
 		setOpsUpstreamError(c, statusCode, message, detail)
-		noteOpenAISessionAccountFailure(c, statusCode)
+		if statusCode != http.StatusTooManyRequests || kind != "failover" {
+			s.noteOpenAISessionAccountFailure(c, statusCode)
+		}
 		event := OpsUpstreamErrorEvent{
 			ProxyID:            opsUpstreamProxyID(account),
 			ProxyName:          opsUpstreamProxyName(account),

@@ -1,4 +1,15 @@
 :root {
+  --console-accent-50: 238 242 255;
+  --console-accent-100: 224 231 255;
+  --console-accent-200: 199 210 254;
+  --console-accent-300: 165 180 252;
+  --console-accent-400: 129 140 248;
+  --console-accent-500: 99 102 241;
+  --console-accent-600: 79 70 229;
+  --console-accent-700: 67 56 202;
+  --console-accent-800: 55 48 163;
+  --console-accent-900: 49 46 129;
+  --console-accent-950: 30 27 75;
   --console-accent-readable: rgb(var(--console-accent-700, 15 118 110));
   --console-control-edge: rgb(var(--console-accent-500, 20 184 166) / 36%);
   --console-control-hover-edge: rgb(var(--console-accent-500, 20 184 166) / 65%);

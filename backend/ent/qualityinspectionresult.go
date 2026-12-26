@@ -25,6 +25,10 @@ type QualityInspectionResult struct {
 	AccountID int64 `json:"account_id,omitempty"`
 	// QuestionID holds the value of the "question_id" field.
 	QuestionID string `json:"question_id,omitempty"`
+	// QuestionTitle holds the value of the "question_title" field.
+	QuestionTitle string `json:"question_title,omitempty"`
+	// Prompt holds the value of the "prompt" field.
+	Prompt string `json:"prompt,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind string `json:"kind,omitempty"`
 	// Status holds the value of the "status" field.
@@ -65,7 +69,7 @@ func (*QualityInspectionResult) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case qualityinspectionresult.FieldID, qualityinspectionresult.FieldRunID, qualityinspectionresult.FieldPlanID, qualityinspectionresult.FieldAccountID, qualityinspectionresult.FieldArtifactBytes, qualityinspectionresult.FieldFirstTokenMs, qualityinspectionresult.FieldDurationMs:
 			values[i] = new(sql.NullInt64)
-		case qualityinspectionresult.FieldQuestionID, qualityinspectionresult.FieldKind, qualityinspectionresult.FieldStatus, qualityinspectionresult.FieldAnswer, qualityinspectionresult.FieldExpected, qualityinspectionresult.FieldResponse, qualityinspectionresult.FieldArtifactKey, qualityinspectionresult.FieldFailureClass, qualityinspectionresult.FieldErrorCode, qualityinspectionresult.FieldBankVersion:
+		case qualityinspectionresult.FieldQuestionID, qualityinspectionresult.FieldQuestionTitle, qualityinspectionresult.FieldPrompt, qualityinspectionresult.FieldKind, qualityinspectionresult.FieldStatus, qualityinspectionresult.FieldAnswer, qualityinspectionresult.FieldExpected, qualityinspectionresult.FieldResponse, qualityinspectionresult.FieldArtifactKey, qualityinspectionresult.FieldFailureClass, qualityinspectionresult.FieldErrorCode, qualityinspectionresult.FieldBankVersion:
 			values[i] = new(sql.NullString)
 		case qualityinspectionresult.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -113,6 +117,18 @@ func (_m *QualityInspectionResult) assignValues(columns []string, values []any) 
 				return fmt.Errorf("unexpected type %T for field question_id", values[i])
 			} else if value.Valid {
 				_m.QuestionID = value.String
+			}
+		case qualityinspectionresult.FieldQuestionTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field question_title", values[i])
+			} else if value.Valid {
+				_m.QuestionTitle = value.String
+			}
+		case qualityinspectionresult.FieldPrompt:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field prompt", values[i])
+			} else if value.Valid {
+				_m.Prompt = value.String
 			}
 		case qualityinspectionresult.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -247,6 +263,12 @@ func (_m *QualityInspectionResult) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("question_id=")
 	builder.WriteString(_m.QuestionID)
+	builder.WriteString(", ")
+	builder.WriteString("question_title=")
+	builder.WriteString(_m.QuestionTitle)
+	builder.WriteString(", ")
+	builder.WriteString("prompt=")
+	builder.WriteString(_m.Prompt)
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(_m.Kind)

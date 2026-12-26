@@ -520,7 +520,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 					h.handleCCFailoverExhausted(c, failoverErr, true)
 					return
 				}
-				action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+				action := fs.handleAccountFailure(c.Request.Context(), h.gatewayService, schedAPIKey.GroupID, selectionSessionHash, account, failoverErr)
 				switch action {
 				case FailoverContinue:
 					if h.gatewayService.ShouldClearStickyAccount(account, schedReqModel) {

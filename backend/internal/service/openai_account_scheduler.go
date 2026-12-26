@@ -69,6 +69,7 @@ var openAIAdvancedSchedulerSettingCache atomic.Value // *cachedOpenAIAdvancedSch
 var openAIAdvancedSchedulerSettingSF singleflight.Group
 
 type OpenAIAccountScheduleRequest struct {
+	sessionRateLimited      map[int64]struct{}
 	GroupID                 *int64
 	Platform                string
 	SessionHash             string

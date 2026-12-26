@@ -3,7 +3,7 @@ import { apiClient } from '../client'
 export interface QualityQuestion {
   id: string
   title: string
-  kind: 'number' | 'choice' | 'json' | 'drawing' | 'reference'
+  kind: 'exact' | 'contains' | 'number' | 'choice' | 'json' | 'drawing' | 'reference'
   prompt: string
   instructions: string
   expected: string
@@ -14,7 +14,18 @@ export interface QualityQuestion {
   version?: string
 }
 
+export interface QualityAccountOption {
+  id: number
+  name: string
+  platform: string
+  type: string
+  available: boolean
+}
+
 export interface QualityPlan {
+  account_id: number
+  latest_status: string
+  latest_at: string | null
   id: number
   group_id: number
   group_name: string
@@ -29,7 +40,6 @@ export interface QualityPlan {
   pause_start: string
   pause_end: string
   timezone: string
-  max_accounts: number
   max_saved_rounds: number
   quarantine_enabled: boolean
   quarantine_cooldown_minutes: number
@@ -41,7 +51,7 @@ export interface QualityPlan {
 }
 
 export interface QualityPlanPayload {
-  group_id: number
+  account_id: number
   name: string
   model: string
   endpoint: string
@@ -52,7 +62,6 @@ export interface QualityPlanPayload {
   pause_start: string
   pause_end: string
   timezone: string
-  max_accounts: number
   max_saved_rounds: number
   quarantine_enabled: boolean
   quarantine_cooldown_minutes: number
@@ -70,6 +79,8 @@ export interface QualitySettings {
 }
 
 export interface QualityRun {
+  plan_revision: number
+  account_id: number
   id: number
   plan_id: number
   trigger: string
@@ -92,6 +103,8 @@ export interface QualityResult {
   run_id: number
   account_id: number
   question_id: string
+  question_title: string
+  prompt: string
   kind: string
   status: string
   answer: string
@@ -116,6 +129,7 @@ async function unwrap<T>(promise: Promise<{ data: { data?: T } & T }>): Promise<
 }
 
 export async function listQualityPlans(): Promise<{
+  accounts: QualityAccountOption[]
   plans: QualityPlan[]
   settings: QualitySettings
   questions: QualityQuestion[]
@@ -135,12 +149,12 @@ export async function deleteQualityPlan(id: number): Promise<void> {
   await apiClient.delete(`${base}/plans/${id}`)
 }
 
-export async function runQualityPlan(id: number, confirmed: boolean): Promise<QualityRun> {
-  return unwrap(apiClient.post(`${base}/plans/${id}/run`, { confirmed }))
+export async function runQualityPlan(id: number, confirmed: boolean, revision: number): Promise<QualityRun> {
+  return unwrap(apiClient.post(`${base}/plans/${id}/run`, { confirmed, revision }))
 }
 
 export async function listQualityRuns(planId: number): Promise<QualityRun[]> {
-  const data = await unwrap<{ runs: QualityRun[] }>(apiClient.get(`${base}/plans/${planId}/runs`))
+  const data = await unwrap<{ runs: QualityRun[] }>(apiClient.get(`${base}/plans/${planId}/runs`, { params: { limit: 200 } }))
   return data.runs ?? []
 }
 
@@ -157,17 +171,4 @@ export async function compareQualityResults(ids: number[]): Promise<QualityResul
     apiClient.get(`${base}/compare`, { params: { ids: ids.join(',') } }),
   )
   return data.results ?? []
-}
-
-export interface QualityGroupOption {
-  id: number
-  name: string
-  platform: string
-}
-
-export async function listQualityGroupOptions(): Promise<QualityGroupOption[]> {
-  const response = await apiClient.get('/admin/groups', { params: { page: 1, page_size: 200 } })
-  const body = response.data as { data?: { items?: QualityGroupOption[] }; items?: QualityGroupOption[] }
-  const items = body.data?.items ?? body.items ?? []
-  return items.map((item) => ({ id: item.id, name: item.name, platform: item.platform }))
 }

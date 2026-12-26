@@ -1,8 +1,13 @@
-export const DEFAULT_CONSOLE_ACCENT = '#14b8a6'
+export const DEFAULT_CONSOLE_ACCENT = '#6366f1'
 
 export const DEFAULT_CONSOLE_PALETTE = {
+  50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8',
+  500: DEFAULT_CONSOLE_ACCENT, 600: '#4f46e5', 700: '#4338ca', 800: '#3730a3', 900: '#312e81', 950: '#1e1b4b'
+} as const
+
+const tealPalette = {
   50: '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4', 300: '#5eead4', 400: '#2dd4bf',
-  500: DEFAULT_CONSOLE_ACCENT, 600: '#0d9488', 700: '#0f766e', 800: '#115e59', 900: '#134e4a', 950: '#042f2e'
+  500: '#14b8a6', 600: '#0d9488', 700: '#0f766e', 800: '#115e59', 900: '#134e4a', 950: '#042f2e'
 } as const
 
 export function normalizeConsoleAccent(value: unknown): string {
@@ -15,8 +20,8 @@ export function consoleAccentPalette(value: unknown): Record<string, string> {
   const channels = rgb(color)
   const light: Record<string, number> = { 50: .96, 100: .90, 200: .78, 300: .62, 400: .32 }
   const dark: Record<string, number> = { 600: .82, 700: .67, 800: .50, 900: .35, 950: .20 }
-  return Object.fromEntries(Object.entries(DEFAULT_CONSOLE_PALETTE).map(([shade, hex]) => [shade,
-    (color === DEFAULT_CONSOLE_ACCENT ? rgb(hex) : channels.map(channel =>
+  return Object.fromEntries(Object.entries(color === '#14b8a6' ? tealPalette : DEFAULT_CONSOLE_PALETTE).map(([shade, hex]) => [shade,
+    (color === DEFAULT_CONSOLE_ACCENT || color === '#14b8a6' ? rgb(hex) : channels.map(channel =>
       Math.round(shade in light ? channel + (255 - channel) * light[shade]! : shade in dark ? channel * dark[shade]! : channel)
     )).join(' ')
   ]))
@@ -32,7 +37,8 @@ export function consolePrimaryColors(value: unknown, options: { alpha?: number; 
   // WCAG relative luminance: select the higher-contrast black/white foreground
   // after compositing the accent over the theme surface, then move the other
   // gradient stop away from that foreground at the same alpha.
-  const [red, green, blue] = palette[500]!.split(' ').map((channel, index) => {
+  const brand = normalizeConsoleAccent(value) === DEFAULT_CONSOLE_ACCENT
+  const [red, green, blue] = palette[brand ? 600 : 500]!.split(' ').map((channel, index) => {
     const srgb = (Number(channel) * alpha + surface[index]! * (1 - alpha)) / 255
     return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4
   })
@@ -40,5 +46,5 @@ export function consolePrimaryColors(value: unknown, options: { alpha?: number; 
   const blackContrast = (luminance + .05) / .05
   const whiteContrast = 1.05 / (luminance + .05)
   const blackText = blackContrast >= whiteContrast
-  return { foreground: blackText ? '#000000' : '#ffffff', end: palette[blackText ? 400 : 600]! }
+  return { foreground: blackText ? '#000000' : '#ffffff', end: palette[brand ? (blackText ? 500 : 700) : (blackText ? 400 : 600)]! }
 }

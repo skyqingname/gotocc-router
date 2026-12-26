@@ -29,15 +29,16 @@ const (
 // OpenAISessionRoute is the authoritative route record for one logical session.
 // It deliberately carries no prompt text, credentials, or conversation history.
 type OpenAISessionRoute struct {
-	AuthzDomain        string
-	SessionDigest      string
-	OwnerAccountID     int64
-	Generation         int64
-	Status             OpenAISessionRouteStatus
-	MigrationReason    string
-	CandidateAccountID int64
-	LeaseID            string
-	LeaseExpiresAt     time.Time
+	AuthzDomain           string
+	SessionDigest         string
+	OwnerAccountID        int64
+	RateLimitedAccountIDs []int64 `json:"-"`
+	Generation            int64
+	Status                OpenAISessionRouteStatus
+	MigrationReason       string
+	CandidateAccountID    int64
+	LeaseID               string
+	LeaseExpiresAt        time.Time
 }
 
 var (

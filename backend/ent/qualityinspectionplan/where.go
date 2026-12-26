@@ -69,6 +69,11 @@ func GroupID(v int64) predicate.QualityInspectionPlan {
 	return predicate.QualityInspectionPlan(sql.FieldEQ(FieldGroupID, v))
 }
 
+// AccountID applies equality check predicate on the "account_id" field. It's identical to AccountIDEQ.
+func AccountID(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldEQ(FieldAccountID, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.QualityInspectionPlan {
 	return predicate.QualityInspectionPlan(sql.FieldEQ(FieldName, v))
@@ -277,6 +282,66 @@ func GroupIDLT(v int64) predicate.QualityInspectionPlan {
 // GroupIDLTE applies the LTE predicate on the "group_id" field.
 func GroupIDLTE(v int64) predicate.QualityInspectionPlan {
 	return predicate.QualityInspectionPlan(sql.FieldLTE(FieldGroupID, v))
+}
+
+// GroupIDIsNil applies the IsNil predicate on the "group_id" field.
+func GroupIDIsNil() predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldIsNull(FieldGroupID))
+}
+
+// GroupIDNotNil applies the NotNil predicate on the "group_id" field.
+func GroupIDNotNil() predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldNotNull(FieldGroupID))
+}
+
+// AccountIDEQ applies the EQ predicate on the "account_id" field.
+func AccountIDEQ(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldEQ(FieldAccountID, v))
+}
+
+// AccountIDNEQ applies the NEQ predicate on the "account_id" field.
+func AccountIDNEQ(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldNEQ(FieldAccountID, v))
+}
+
+// AccountIDIn applies the In predicate on the "account_id" field.
+func AccountIDIn(vs ...int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldIn(FieldAccountID, vs...))
+}
+
+// AccountIDNotIn applies the NotIn predicate on the "account_id" field.
+func AccountIDNotIn(vs ...int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldNotIn(FieldAccountID, vs...))
+}
+
+// AccountIDGT applies the GT predicate on the "account_id" field.
+func AccountIDGT(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldGT(FieldAccountID, v))
+}
+
+// AccountIDGTE applies the GTE predicate on the "account_id" field.
+func AccountIDGTE(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldGTE(FieldAccountID, v))
+}
+
+// AccountIDLT applies the LT predicate on the "account_id" field.
+func AccountIDLT(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldLT(FieldAccountID, v))
+}
+
+// AccountIDLTE applies the LTE predicate on the "account_id" field.
+func AccountIDLTE(v int64) predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldLTE(FieldAccountID, v))
+}
+
+// AccountIDIsNil applies the IsNil predicate on the "account_id" field.
+func AccountIDIsNil() predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldIsNull(FieldAccountID))
+}
+
+// AccountIDNotNil applies the NotNil predicate on the "account_id" field.
+func AccountIDNotNil() predicate.QualityInspectionPlan {
+	return predicate.QualityInspectionPlan(sql.FieldNotNull(FieldAccountID))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.

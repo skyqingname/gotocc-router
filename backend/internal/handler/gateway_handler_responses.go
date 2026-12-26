@@ -572,7 +572,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 					h.handleResponsesFailoverExhausted(c, failoverErr, true)
 					return
 				}
-				action := fs.HandleFailoverError(requestCtx, h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+				action := fs.handleAccountFailure(requestCtx, h.gatewayService, schedAPIKey.GroupID, selectionSessionHash, account, failoverErr)
 				switch action {
 				case FailoverContinue:
 					if h.gatewayService.ShouldClearStickyAccount(account, schedReqModel) {
