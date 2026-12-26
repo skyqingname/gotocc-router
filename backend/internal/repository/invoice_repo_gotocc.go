@@ -3,12 +3,14 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/payment"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/lib/pq"
 	"github.com/shopspring/decimal"
@@ -22,22 +24,30 @@ func NewInvoiceRepository(db *sql.DB) service.InvoiceRepository {
 	return &invoiceRepository{db: db}
 }
 
-func (r *invoiceRepository) ListOrders(ctx context.Context, userID int64, params service.InvoiceOrderListParams) ([]*service.InvoiceOrderItem, int64, error) {
-	page := params.Page
-	if page < 1 {
-		page = 1
-	}
-	pageSize := params.PageSize
-	if pageSize < 1 {
-		pageSize = 20
-	}
-	if pageSize > 100 {
-		pageSize = 100
-	}
-	offset := (page - 1) * pageSize
+// The same calculation feeds the order list, application and approval. Older
+// orders lack a principal snapshot. In minor units paid = principal + ceil(fee),
+// so floor(paid / (1 + rate)) is the only candidate. Require an exact round trip.
+var invoiceCurrencyPrecision = func() string {
+	raw, _ := json.Marshal(payment.CurrencyPrecisionOverrides())
+	return string(raw)
+}()
 
-	const baseCTE = `
-WITH payment_base AS (
+func invoicePaymentOrdersCTE(lock bool) string {
+	lockClause := ""
+	if lock {
+		lockClause = " AND po.id = ANY($3) ORDER BY po.id FOR UPDATE"
+	}
+	return `
+WITH source_orders AS (
+ SELECT po.*, UPPER(COALESCE(
+			NULLIF(TRIM(po.currency), ''),
+			NULLIF(TRIM(po.affiliate_currency), ''),
+			NULLIF(TRIM(po.provider_snapshot->>'currency'), ''),
+			'CNY'
+		)) AS invoice_currency
+ FROM payment_orders po
+ WHERE po.user_id = $1` + lockClause + `
+), payment_base AS (
 	SELECT
 		po.id,
 		COALESCE(NULLIF(TRIM(po.out_trade_no), ''), '#' || po.id::text) AS order_no,
@@ -45,12 +55,7 @@ WITH payment_base AS (
 		po.order_type,
 		po.payment_type,
 		COALESCE(po.plan_name, '') AS plan_name,
-		UPPER(COALESCE(
-			NULLIF(TRIM(po.currency), ''),
-			NULLIF(TRIM(po.affiliate_currency), ''),
-			NULLIF(TRIM(po.provider_snapshot->>'currency'), ''),
-			'CNY'
-		)) AS currency,
+		po.invoice_currency AS currency,
 		po.pay_amount,
 		po.fee_rate,
 		po.amount AS credited_amount,
@@ -63,14 +68,16 @@ WITH payment_base AS (
 			WHEN COALESCE(NULLIF(TRIM(po.order_source), ''), 'payment') = 'redeem' THEN 0::numeric(20,2)
 			WHEN po.status NOT IN ('COMPLETED', 'PARTIALLY_REFUNDED') THEN 0::numeric(20,2)
 			WHEN po.affiliate_principal IS NOT NULL THEN
-				ROUND(GREATEST(LEAST(po.affiliate_principal, GREATEST(po.pay_amount - COALESCE(po.affiliate_fee, 0), 0)), 0), 2)
+				TRUNC(GREATEST(LEAST(po.affiliate_principal, GREATEST(po.pay_amount - COALESCE(po.affiliate_fee, 0), 0)), 0), 2)
 			WHEN po.fee_rate > 0 THEN
-				ROUND(GREATEST(po.pay_amount / (1 + po.fee_rate / 100.0), 0), 2)
+				CASE WHEN principal_units > 0 AND principal_units + ceil(principal_units * po.fee_rate / 100) = po.pay_amount * scale
+                     THEN trunc(principal_units / scale, 2) ELSE 0 END
 			ELSE
-				ROUND(GREATEST(po.pay_amount, 0), 2)
+				TRUNC(GREATEST(po.pay_amount, 0), 2)
 		END AS gross_principal
-	FROM payment_orders po
-	WHERE po.user_id = $1
+ FROM source_orders po
+ CROSS JOIN LATERAL (SELECT power(10::numeric,COALESCE(($2::jsonb ->> po.invoice_currency)::integer,2)) AS scale) precision_unit
+ CROSS JOIN LATERAL (SELECT div(po.pay_amount * scale * 100,100 + GREATEST(po.fee_rate,0)) AS principal_units) legacy
 ),
 payment_orders_calc AS (
 	SELECT
@@ -115,7 +122,24 @@ payment_orders_calc AS (
 		pb.provider_instance_id,
 		pb.created_at
 	FROM payment_base pb
-),
+)`
+}
+
+func (r *invoiceRepository) ListOrders(ctx context.Context, userID int64, params service.InvoiceOrderListParams) ([]*service.InvoiceOrderItem, int64, error) {
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	offset := (page - 1) * pageSize
+
+	baseCTE := invoicePaymentOrdersCTE(false) + `,
 shop_orders_calc AS (
 	SELECT
 		'shop:' || so.trade_no AS order_key,
@@ -169,7 +193,7 @@ scored AS (
 )
 `
 
-	args := []any{userID}
+	args := []any{userID, invoiceCurrencyPrecision}
 	where := make([]string, 0, 3)
 
 	switch params.Scope {
@@ -506,67 +530,19 @@ func lockInvoiceOrders(ctx context.Context, tx *sql.Tx, userID int64, items []se
 	locked := make(map[string]lockedInvoiceOrder, len(items))
 
 	if len(paymentIDs) > 0 {
-		rows, err := tx.QueryContext(ctx, `
-SELECT
-	id,
-	COALESCE(NULLIF(TRIM(out_trade_no), ''), '#' || id::text),
-	COALESCE(NULLIF(TRIM(order_source), ''), 'payment'),
-	status,
-	amount::text,
-	pay_amount::text,
-	fee_rate::text,
-	refund_amount::text,
-	affiliate_principal::text,
-	affiliate_fee::text,
-	UPPER(COALESCE(
-		NULLIF(TRIM(currency), ''),
-		NULLIF(TRIM(affiliate_currency), ''),
-		NULLIF(TRIM(provider_snapshot->>'currency'), ''),
-		'CNY'
-	))
-FROM payment_orders
-WHERE user_id = $1 AND id = ANY($2)
-ORDER BY id
-FOR UPDATE
-`, userID, pq.Array(paymentIDs))
+		rows, err := tx.QueryContext(ctx, invoicePaymentOrdersCTE(true)+`
+SELECT payment_order_id, order_no, currency, principal_amount FROM payment_orders_calc`, userID, invoiceCurrencyPrecision, pq.Array(paymentIDs))
 		if err != nil {
 			return nil, nil, fmt.Errorf("lock payment orders: %w", err)
 		}
 		for rows.Next() {
-			var (
-				id                                                             int64
-				orderNo, orderSource, status                                   string
-				amountStr, payAmountStr, feeRateStr, refundAmountStr, currency string
-				affPrincipalStr, affFeeStr                                     sql.NullString
-			)
-			if err := rows.Scan(
-				&id, &orderNo, &orderSource, &status,
-				&amountStr, &payAmountStr, &feeRateStr, &refundAmountStr,
-				&affPrincipalStr, &affFeeStr, &currency,
-			); err != nil {
+			var id int64
+			var orderNo, currency string
+			var principal decimal.Decimal
+			if err := rows.Scan(&id, &orderNo, &currency, &principal); err != nil {
 				_ = rows.Close()
 				return nil, nil, fmt.Errorf("scan locked payment order: %w", err)
 			}
-			amountDec, _ := decimal.NewFromString(amountStr)
-			payAmountDec, _ := decimal.NewFromString(payAmountStr)
-			feeRateDec, _ := decimal.NewFromString(feeRateStr)
-			refundAmountDec, _ := decimal.NewFromString(refundAmountStr)
-			var affPrincipalDec, affFeeDec *decimal.Decimal
-			if affPrincipalStr.Valid {
-				if d, err := decimal.NewFromString(affPrincipalStr.String); err == nil {
-					affPrincipalDec = &d
-				}
-			}
-			if affFeeStr.Valid {
-				if d, err := decimal.NewFromString(affFeeStr.String); err == nil {
-					affFeeDec = &d
-				}
-			}
-			principal := service.ComputePaymentOrderPrincipal(
-				orderSource, status,
-				amountDec, payAmountDec, feeRateDec, refundAmountDec,
-				affPrincipalDec, affFeeDec,
-			)
 			pid := id
 			locked[fmt.Sprintf("payment:%d", id)] = lockedInvoiceOrder{
 				orderKind:      service.InvoiceOrderKindPayment,

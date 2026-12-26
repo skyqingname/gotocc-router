@@ -6,7 +6,7 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-GoToCC `0.2.32+custom.003` (2026-12-26, branch `codex/release-0.2.32-custom.003-inspection`)
+GoToCC `0.2.32+custom.003` (2026-12-26, branch `codex/release-0.2.32-custom.003-invoice-review`)
 builds on owned main `4bc06d2037c23748dfccfd6d48b837e3bbd252ca` (PRs #105 and #106)
 and integrates `LuckyKuang/sub2api-plus v0.2.32+custom.003` at
 `6433da57813ed392954878cc17a9ecf5b1779983`. Group balance admission and fixed charges, the Codex
