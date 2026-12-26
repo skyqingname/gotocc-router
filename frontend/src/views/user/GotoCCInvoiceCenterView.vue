@@ -29,10 +29,16 @@
       </button>
     </div>
 
+    <div v-if="configFailed" class="flex items-center gap-3 py-2 text-sm" role="alert">
+      <span>{{ t('invoiceCenter.configFailed') }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" @click="loadConfig">{{ t('common.retry') }}</button>
+    </div>
+
     <!-- Active section -->
     <InvoiceOrdersTab
       v-if="activeTab === 'orders'"
       :min-amount="minAmount"
+      :max-orders="config?.max_orders_per_request ?? 0"
       :titles="titles"
       :default-email="userEmail"
       :refresh-tick="ordersRefreshTick"
@@ -80,6 +86,7 @@ const view = useUserView()
 const activeTab = ref<SectionTab>('orders')
 const noticeOpen = ref(false)
 const config = ref<InvoiceConfig | null>(null)
+const configFailed = ref(false)
 const titles = ref<InvoiceTitle[]>([])
 const titlesLoading = ref(false)
 const ordersRefreshTick = ref(0)
@@ -105,10 +112,11 @@ const resolvedNotice = computed(() => {
 })
 
 async function loadConfig() {
+  configFailed.value = false
   try {
     config.value = await invoiceAPI.getConfig()
   } catch {
-    // Defaults remain usable if config fetch fails momentarily.
+    configFailed.value = true
   }
 }
 

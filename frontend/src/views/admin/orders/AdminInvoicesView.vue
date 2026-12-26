@@ -57,8 +57,8 @@
 
       <!-- Filters -->
       <div class="card p-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="relative min-w-[240px] flex-1 sm:max-w-md">
+        <div class="filter-bar w-full">
+          <div class="filter-field filter-field--search relative">
             <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted" />
             <input
               v-model="keyword"
@@ -68,8 +68,8 @@
               @keydown.enter="handleSearch"
             />
           </div>
-          <div class="w-40">
-            <Select v-model="statusFilter" :options="statusOptions" @change="handleSearch" />
+          <div class="filter-field">
+            <Select :searchable="false" v-model="statusFilter" :options="statusOptions" @change="handleSearch" />
           </div>
           <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="fetchList">
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -91,7 +91,7 @@
         </div>
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+          <table class="record-table min-w-full text-sm">
             <thead>
               <tr class="text-left text-xs font-medium surface-muted">
                 <th class="whitespace-nowrap px-4 py-3">{{ t('invoiceCenter.admin.cols.requestInfo') }}</th>
@@ -103,8 +103,8 @@
                 <th class="whitespace-nowrap px-4 py-3 text-right">{{ t('invoiceCenter.admin.cols.actions') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--surface-edge)]">
-              <tr v-for="row in items" :key="row.id" class="transition-colors hover:surface-hover">
+            <tbody>
+              <tr v-for="row in items" :key="row.id">
                 <td class="whitespace-nowrap px-4 py-3.5 align-top">
                   <div class="font-mono text-sm font-medium text-gray-900 dark:text-white">{{ row.request_no }}</div>
                   <div class="mt-0.5 text-xs surface-muted">{{ formatInvoiceDateTime(row.created_at) }}</div>
@@ -169,55 +169,17 @@
                 </td>
                 <td class="whitespace-nowrap px-4 py-3.5 text-right align-top">
                   <div class="flex flex-wrap items-center justify-end gap-1.5">
-                    <template v-if="row.status === 'pending'">
-                      <button type="button" class="table-action text-primary-600 dark:text-primary-400" @click="openDeliveryDialog(row, 'issue')">
-                        <Icon name="checkCircle" size="sm" />
-                        <span>{{ t('invoiceCenter.admin.issueButton') }}</span>
-                      </button>
-                      <button type="button" class="table-action table-action-danger" @click="openRejectDialog(row)">
-                        <Icon name="x" size="sm" />
-                        <span>{{ t('invoiceCenter.admin.rejectButton') }}</span>
-                      </button>
-                    </template>
-                    <template v-else-if="row.status === 'issued'">
-                      <button
-                        v-if="row.has_file"
-                        type="button"
-                        class="table-action text-primary-600 dark:text-primary-400"
-                        :disabled="downloadingId === row.id"
-                        @click="handleDownload(row)"
-                      >
-                        <Icon name="download" size="sm" />
-                        <span>{{ t('invoiceCenter.records.downloadFile') }}</span>
-                      </button>
-                      <a
-                        v-if="row.download_url"
-                        :href="row.download_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="table-action text-primary-600 dark:text-primary-400"
-                      >
-                        <Icon name="externalLink" size="sm" />
-                        <span>{{ t('invoiceCenter.records.openLink') }}</span>
-                      </a>
-                      <button type="button" class="table-action" @click="openDeliveryDialog(row, 'update')">
-                        <Icon name="edit" size="sm" />
-                        <span>{{ t('invoiceCenter.admin.updateDeliveryButton') }}</span>
-                      </button>
-                      <button
-                        v-if="row.recipient_email"
-                        type="button"
-                        class="table-action"
-                        :disabled="resendingId === row.id"
-                        @click="handleResendEmail(row)"
-                      >
-                        <Icon name="mail" size="sm" />
-                        <span>{{ t('invoiceCenter.admin.resendEmailButton') }}</span>
-                      </button>
-                    </template>
+                    <button v-if="row.status === 'pending'" type="button" class="table-action" @click="openDeliveryDialog(row, 'issue')">
+                      <Icon name="checkCircle" size="sm" />{{ t('invoiceCenter.admin.issueButton') }}
+                    </button>
+                    <button v-else-if="row.status === 'issued'" type="button" class="table-action" @click="openDeliveryDialog(row, 'update')">
+                      <Icon name="edit" size="sm" />{{ t('invoiceCenter.admin.updateDeliveryButton') }}
+                    </button>
                     <button type="button" class="table-action" @click="detailTarget = row">
                       <span>{{ t('invoiceCenter.records.detail') }}</span>
                     </button>
+                    <ActionMenu v-if="row.status === 'pending' || (row.status === 'issued' && (row.has_file || row.download_url || row.recipient_email))"
+                      :items="invoiceActions(row)" @select="selectInvoiceAction(row, $event)" />
                   </div>
                 </td>
               </tr>
@@ -561,6 +523,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import Skeleton from '@/components/common/Skeleton.vue'
+import ActionMenu, { type ActionMenuItem } from '@/components/common/ActionMenu.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
   adminInvoiceAPI,
@@ -582,6 +545,22 @@ const keyword = ref('')
 const statusFilter = ref<InvoiceRequestStatus | ''>('')
 const items = ref<InvoiceRequest[]>([])
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+
+function invoiceActions(row: InvoiceRequest): ActionMenuItem[] {
+  if (row.status === 'pending') return [{ key: 'reject', label: t('invoiceCenter.admin.rejectButton'), icon: 'x', tone: 'danger', mutates: true }]
+  return [
+    { key: 'download', label: t('invoiceCenter.records.downloadFile'), icon: 'download', hidden: !row.has_file, disabled: downloadingId.value === row.id },
+    { key: 'link', label: t('invoiceCenter.records.openLink'), icon: 'externalLink', hidden: !row.download_url },
+    { key: 'resend', label: t('invoiceCenter.admin.resendEmailButton'), icon: 'mail', hidden: !row.recipient_email, disabled: resendingId.value === row.id, mutates: true },
+  ]
+}
+
+function selectInvoiceAction(row: InvoiceRequest, action: string) {
+  if (action === 'reject') openRejectDialog(row)
+  if (action === 'download') void handleDownload(row)
+  if (action === 'link' && row.download_url) window.open(row.download_url, '_blank', 'noopener,noreferrer')
+  if (action === 'resend') void handleResendEmail(row)
+}
 
 const stats = reactive<AdminInvoiceStats>({
   pending_count: 0,

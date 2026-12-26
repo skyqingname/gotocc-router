@@ -5,7 +5,7 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <label class="input-label mb-0">{{ t('invoiceCenter.apply.selectTitleLabel') }}</label>
-          <span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+          <span class="inline-flex items-center rounded-[var(--surface-radius-tag)] bg-primary-50 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
             {{ t('invoiceCenter.apply.invoiceTypeBadge') }}
           </span>
         </div>
@@ -219,6 +219,7 @@ const props = defineProps<{
   orders: InvoiceOrderItem[]
   titles: InvoiceTitle[]
   minAmount: number
+  maxOrders: number
   defaultEmail?: string
 }>()
 
@@ -326,7 +327,7 @@ const totalAmount = computed(() =>
 const belowMin = computed(() => totalAmount.value < roundMoney(props.minAmount))
 
 const canSubmit = computed(() => {
-  if (lineItems.value.length === 0) return false
+  if (lineItems.value.length === 0 || lineItems.value.length > props.maxOrders) return false
   if (lineItems.value.some(isLineInvalid)) return false
   if (belowMin.value) return false
   if (!form.title_name.trim()) return false

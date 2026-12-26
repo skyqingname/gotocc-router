@@ -2,6 +2,7 @@ export default {
   invoiceCenter: {
     title: '发票中心',
     subtitle: '查看订单与可开票本金、管理电子普通发票抬头并跟踪开票进度',
+    configFailed: '开票规则加载失败，暂时无法选择订单。',
     tabs: {
       orders: '可开票订单',
       records: '开票记录',
@@ -23,6 +24,7 @@ export default {
         failed: '已失败 / 已取消',
       },
       partialHint: '剩余金额可分次开票，赠送额度不计入。',
+      selectionLimit: '单次最多选择 {count} 笔订单',
       selectedCount: '已选 {count} 笔',
       clearSelection: '清空',
       minAmountTip: '每次开票最低 {amount} 可合并开票',

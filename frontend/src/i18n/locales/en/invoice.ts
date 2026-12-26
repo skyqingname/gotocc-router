@@ -2,6 +2,7 @@ export default {
   invoiceCenter: {
     title: 'Invoice Center',
     subtitle: 'View orders and invoiceable principal, manage e-invoice titles, and track issuance',
+    configFailed: 'Unable to load invoice rules. Order selection is temporarily unavailable.',
     tabs: {
       orders: 'Invoiceable Orders',
       records: 'Invoice Records',
@@ -23,6 +24,7 @@ export default {
         failed: 'Failed / Cancelled',
       },
       partialHint: 'Remaining balance supports partial invoicing; bonus credits are excluded.',
+      selectionLimit: 'Select up to {count} orders per application',
       selectedCount: '{count} selected',
       clearSelection: 'Clear',
       minAmountTip: 'Min {amount} per request · Combined invoicing supported',

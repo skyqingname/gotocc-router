@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-4">
     <!-- Filter bar -->
-    <div class="flex flex-wrap items-center gap-2.5">
-      <div class="relative min-w-[220px] flex-1 sm:max-w-xs">
+    <div class="filter-bar w-full">
+      <div class="filter-field filter-field--search relative">
         <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted" />
         <input
           v-model="keyword"
@@ -12,8 +12,8 @@
           @keydown.enter="handleSearch"
         />
       </div>
-      <div class="w-36">
-        <Select v-model="statusFilter" :options="statusOptions" @change="handleSearch" />
+      <div class="filter-field">
+        <Select :searchable="false" v-model="statusFilter" :options="statusOptions" @change="handleSearch" />
       </div>
       <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="fetchRecords">
         <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -37,7 +37,7 @@
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+        <table class="record-table min-w-full text-sm">
           <thead>
             <tr class="text-left text-xs font-medium surface-muted">
               <th class="whitespace-nowrap px-4 py-3">{{ t('invoiceCenter.records.cols.requestInfo') }}</th>
@@ -48,8 +48,8 @@
               <th class="whitespace-nowrap px-4 py-3 text-right">{{ t('invoiceCenter.records.cols.actions') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--surface-edge)]">
-            <tr v-for="row in records" :key="row.id" class="transition-colors hover:surface-hover">
+          <tbody>
+            <tr v-for="row in records" :key="row.id">
               <td class="whitespace-nowrap px-4 py-3.5 align-top">
                 <div class="font-mono text-sm font-medium text-gray-900 dark:text-white">{{ row.request_no }}</div>
                 <div class="mt-0.5 text-xs surface-muted">{{ formatInvoiceDateTime(row.created_at) }}</div>
@@ -109,7 +109,7 @@
                     <span>{{ t('invoiceCenter.records.downloadFile') }}</span>
                   </button>
                   <a
-                    v-if="row.status === 'issued' && row.download_url"
+                    v-if="row.status === 'issued' && row.download_url && !row.has_file"
                     :href="row.download_url"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -131,6 +131,9 @@
                   <button type="button" class="table-action" @click="detailTarget = row">
                     <span>{{ t('invoiceCenter.records.detail') }}</span>
                   </button>
+                  <ActionMenu v-if="row.status === 'issued' && row.has_file && row.download_url"
+                    :items="[{ key: 'link', label: t('invoiceCenter.records.openLink'), icon: 'externalLink' }]"
+                    @select="openInvoiceLink(row)" />
                 </div>
               </td>
             </tr>
@@ -272,6 +275,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import Skeleton from '@/components/common/Skeleton.vue'
+import ActionMenu from '@/components/common/ActionMenu.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import { invoiceAPI, type InvoiceRequest, type InvoiceRequestStatus } from '@/api/invoices'
@@ -373,6 +377,10 @@ async function confirmCancel() {
   } finally {
     cancelling.value = false
   }
+}
+
+function openInvoiceLink(row: InvoiceRequest) {
+  if (row.download_url) window.open(row.download_url, '_blank', 'noopener,noreferrer')
 }
 
 async function handleDownload(row: InvoiceRequest) {

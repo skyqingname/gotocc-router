@@ -2,8 +2,8 @@
   <div class="space-y-4">
     <!-- Filter row matching reference layout -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="relative w-full min-w-[200px] sm:w-64">
+      <div class="filter-bar w-full">
+        <div class="filter-field filter-field--search relative">
           <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted" />
           <input
             v-model="keyword"
@@ -13,8 +13,8 @@
             @keydown.enter="handleSearch"
           />
         </div>
-        <div class="w-40">
-          <Select v-model="scope" :options="scopeOptions" @change="handleSearch" />
+        <div class="filter-field">
+          <Select :searchable="false" v-model="scope" :options="scopeOptions" @change="handleSearch" />
         </div>
         <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="fetchOrders">
           <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -33,12 +33,13 @@
             class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:opacity-40 dark:border-dark-600"
             :checked="allPageSelectableChecked"
             :indeterminate="somePageSelectableChecked && !allPageSelectableChecked"
-            :disabled="selectableOnPage.length === 0"
+            :disabled="selectableOnPage.length === 0 || (atSelectionLimit && !somePageSelectableChecked)"
             @change="toggleSelectAllOnPage"
           />
           <div>
             <div class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
               <span>{{ t('invoiceCenter.orders.selectedCount', { count: selectedList.length }) }}</span>
+              <span v-if="maxOrders && atSelectionLimit" class="text-xs surface-muted" role="status">{{ t('invoiceCenter.orders.selectionLimit', { count: maxOrders }) }}</span>
               <button
                 v-if="selectedList.length > 0"
                 type="button"
@@ -101,7 +102,7 @@
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+        <table class="record-table min-w-full text-sm">
           <thead>
             <tr class="text-left text-xs font-medium surface-muted">
               <th class="w-11 px-4 py-3" />
@@ -113,14 +114,11 @@
               <th class="whitespace-nowrap px-4 py-3">{{ t('invoiceCenter.orders.cols.status') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--surface-edge)]">
+          <tbody>
             <tr
               v-for="row in orders"
               :key="row.order_key"
-              class="transition-colors"
-              :class="[
-                selectedMap.has(row.order_key) ? 'bg-primary-50/50 dark:bg-primary-900/15' : 'hover:surface-hover',
-              ]"
+              :aria-selected="selectedMap.has(row.order_key)"
             >
               <td class="px-4 py-4 align-middle">
                 <input
@@ -231,6 +229,7 @@
       :orders="selectedList"
       :titles="titles"
       :min-amount="minAmount"
+      :max-orders="maxOrders"
       :default-email="defaultEmail"
       @close="applyDialogOpen = false"
       @submitted="handleInvoiceSubmitted"
@@ -299,6 +298,7 @@ import { formatInvoiceDateTime, formatInvoiceMoney, roundMoney } from './invoice
 
 const props = defineProps<{
   minAmount: number
+  maxOrders: number
   titles: InvoiceTitle[]
   defaultEmail?: string
   refreshTick: number
@@ -339,7 +339,8 @@ const selectedCurrency = computed(() => selectedList.value[0]?.currency || order
 const selectedTotal = computed(() =>
   roundMoney(selectedList.value.reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0)),
 )
-const canOpenApply = computed(() => selectedList.value.length > 0 && selectedTotal.value >= roundMoney(props.minAmount))
+const atSelectionLimit = computed(() => selectedList.value.length >= props.maxOrders)
+const canOpenApply = computed(() => selectedList.value.length > 0 && selectedList.value.length <= props.maxOrders && selectedTotal.value >= roundMoney(props.minAmount))
 
 const selectableOnPage = computed(() =>
   orders.value.filter(row => row.invoiceable && (selectedList.value.length === 0 || row.currency === selectedCurrency.value)),
@@ -356,12 +357,14 @@ const somePageSelectableChecked = computed(() =>
 function isRowSelectable(row: InvoiceOrderItem): boolean {
   if (!row.invoiceable) return false
   if (selectedMap.value.has(row.order_key)) return true
+  if (atSelectionLimit.value) return false
   if (selectedList.value.length > 0 && row.currency !== selectedCurrency.value) return false
   return true
 }
 
 function rowDisabledTip(row: InvoiceOrderItem): string | undefined {
   if (!row.invoiceable) return rowStatusLabel(row)
+  if (props.maxOrders && atSelectionLimit.value && !selectedMap.value.has(row.order_key)) return t('invoiceCenter.orders.selectionLimit', { count: props.maxOrders })
   if (selectedList.value.length > 0 && row.currency !== selectedCurrency.value) {
     return t('invoiceCenter.orders.currencyMismatch')
   }
@@ -381,13 +384,14 @@ function toggleRow(row: InvoiceOrderItem) {
 
 function toggleSelectAllOnPage() {
   const next = new Map(selectedMap.value)
-  if (allPageSelectableChecked.value) {
+  if (allPageSelectableChecked.value || atSelectionLimit.value) {
     for (const row of selectableOnPage.value) {
       next.delete(row.order_key)
     }
   } else {
     const targetCurrency = selectedList.value[0]?.currency || selectableOnPage.value[0]?.currency
     for (const row of selectableOnPage.value) {
+      if (next.size >= props.maxOrders) break
       if (!targetCurrency || row.currency === targetCurrency) {
         next.set(row.order_key, row)
       }

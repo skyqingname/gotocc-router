@@ -1015,64 +1015,6 @@ func generateInvoiceRequestNo() string {
 	return fmt.Sprintf("INV%s%s", time.Now().Format("20060102150405"), strings.ToUpper(hex.EncodeToString(b)))
 }
 
-// ComputePaymentOrderPrincipal computes the exact invoiceable paid principal
-// (excluding fees, bonuses, and refunded portion) for a payment_orders row.
-func ComputePaymentOrderPrincipal(
-	orderSource, status string,
-	amount, payAmount, feeRate, refundAmount decimal.Decimal,
-	affiliatePrincipal, affiliateFee *decimal.Decimal,
-) decimal.Decimal {
-	src := strings.TrimSpace(orderSource)
-	if src == "" {
-		src = OrderSourcePayment
-	}
-	if src == OrderSourceRedeem {
-		return decimal.Zero
-	}
-	if status != OrderStatusCompleted && status != OrderStatusPartiallyRefunded {
-		return decimal.Zero
-	}
-	var gross decimal.Decimal
-	if affiliatePrincipal != nil {
-		gross = *affiliatePrincipal
-		paidPrincipal := payAmount
-		if affiliateFee != nil {
-			paidPrincipal = paidPrincipal.Sub(*affiliateFee)
-		}
-		if paidPrincipal.IsNegative() {
-			paidPrincipal = decimal.Zero
-		}
-		if paidPrincipal.LessThan(gross) {
-			gross = paidPrincipal
-		}
-		gross = gross.Round(2)
-	} else if feeRate.IsPositive() {
-		divisor := decimal.NewFromInt(1).Add(feeRate.Div(decimal.NewFromInt(100)))
-		gross = payAmount.Div(divisor).Round(2)
-	} else {
-		gross = payAmount.Round(2)
-	}
-	if !gross.IsPositive() {
-		return decimal.Zero
-	}
-	if refundAmount.IsPositive() && amount.IsPositive() {
-		ratio := refundAmount.Div(amount)
-		if ratio.GreaterThan(decimal.NewFromInt(1)) {
-			ratio = decimal.NewFromInt(1)
-		}
-		if ratio.IsNegative() {
-			ratio = decimal.Zero
-		}
-		refundedPrincipal := gross.Mul(ratio).Round(2)
-		net := gross.Sub(refundedPrincipal).Round(2)
-		if !net.IsPositive() {
-			return decimal.Zero
-		}
-		return net
-	}
-	return gross
-}
-
 // ComputeShopOrderPrincipal computes the exact invoiceable principal for a shop_orders row.
 func ComputeShopOrderPrincipal(status string, creditedAmount, bonusAmount decimal.Decimal) decimal.Decimal {
 	if strings.ToLower(strings.TrimSpace(status)) != "completed" {
