@@ -48,9 +48,14 @@
           </router-link>
         </div>
 
-        <div class="surface-subcard mt-3 flex items-start gap-2 px-3.5 py-2.5 text-xs surface-muted">
-          <Icon name="infoCircle" size="sm" class="mt-0.5 shrink-0 opacity-80" />
-          <p class="leading-relaxed">{{ copy.limitations }}</p>
+        <div v-if="plans.length" class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--surface-edge)] pt-4">
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="item in filters" :key="item.key" type="button" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors" :class="filter === item.key ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'surface-muted hover:bg-[var(--surface-soft)]'" :aria-pressed="filter === item.key" @click="filter = item.key">
+              <span v-if="item.key === 'attention' && item.count" class="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              {{ item.label }} <span class="text-xs tabular-nums opacity-80">{{ item.count }}</span>
+            </button>
+          </div>
+          <input v-model.trim="query" type="search" class="input w-full sm:max-w-xs" :placeholder="copy.searchPlans" :aria-label="copy.searchPlans" />
         </div>
       </header>
 
@@ -92,16 +97,17 @@
             </template>
           </EmptyState>
 
+          <EmptyState v-else-if="!filteredPlans.length" :title="copy.noMatches" />
           <template v-else>
             <div class="record-table-scroll overflow-x-auto">
               <table class="record-table w-full text-sm [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3">
                 <thead>
                   <tr>
                     <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.plan }}</th>
-                    <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.group }}</th>
+                    <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.account }}</th>
                     <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.model }}</th>
                     <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.status }}</th>
-                    <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.estimate }}</th>
+                    <th class="text-left text-xs font-medium uppercase tracking-wider">{{ copy.latest }}</th>
                     <th class="text-right text-xs font-medium uppercase tracking-wider">{{ copy.actions }}</th>
                   </tr>
                 </thead>
@@ -127,8 +133,8 @@
                           <PlatformIcon :platform="(plan.platform as GroupPlatform)" size="sm" />
                         </span>
                         <div class="min-w-0">
-                          <div class="truncate font-medium text-gray-900 dark:text-white">{{ plan.group_name }}</div>
-                          <div class="text-xs surface-muted">{{ plan.platform }}</div>
+                          <div class="truncate font-medium text-gray-900 dark:text-white">{{ accountLabel(plan) }}</div>
+                          <div class="text-xs surface-muted">{{ plan.account_id ? plan.platform : copy.bindAccount }}</div>
                         </div>
                       </div>
                     </td>
@@ -137,7 +143,7 @@
                         <code class="rounded border border-[var(--surface-edge)] bg-[var(--surface-soft)] px-1.5 py-0.5 font-mono text-xs text-gray-900 dark:text-white">
                           {{ plan.model }}
                         </code>
-                        <span class="badge badge-gray text-[11px]">{{ plan.effort }}</span>
+                        <span class="text-xs surface-muted">{{ t('admin.qualityInspection.roundCost', { count: plan.estimated_requests }) }}</span>
                       </div>
                     </td>
                     <td>
@@ -151,16 +157,16 @@
                       </div>
                     </td>
                     <td>
-                      <div class="font-medium tabular-nums text-gray-900 dark:text-white">
-                        {{ plan.estimated_requests }}
-                        <span class="ml-0.5 text-xs font-normal surface-muted">{{ copy.requests }}</span>
-                      </div>
-                      <div class="mt-0.5 text-xs tabular-nums surface-muted">
-                        {{ t('admin.qualityInspection.accountsUnit', { count: plan.max_accounts }) }}
-                      </div>
+                      <span v-if="!plan.account_id" class="badge badge-warning">{{ copy.bindAccount }}</span>
+                      <span v-else-if="plan.latest_status" :class="['badge', statusClass(plan.latest_status)]">{{ statusLabel(plan.latest_status) }}</span>
+                      <span v-else class="text-xs surface-muted">{{ copy.noRuns }}</span>
+                      <div v-if="plan.latest_at" class="mt-1 text-xs tabular-nums surface-muted">{{ formatTime(plan.latest_at) }}</div>
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1 whitespace-nowrap">
+                        <button v-support-readonly type="button" class="table-action text-primary-600 dark:text-primary-400" :disabled="!plan.enabled || !plan.account_id || busy || isRunning(plan.latest_status)" @click="onPlanAction(plan, 'run')">
+                          <Icon name="play" size="sm" />{{ copy.run }}
+                        </button>
                         <button v-support-readonly type="button" class="table-action" @click="startEdit(plan)">
                           <Icon name="edit" size="sm" />
                           <span>{{ copy.edit }}</span>
@@ -176,7 +182,7 @@
                         </button>
                         <ActionMenu
                           :items="[
-                            { key: 'run', label: copy.run, icon: 'play', mutates: true, disabled: !plan.enabled || busy },
+                            { key: 'duplicate', label: copy.duplicatePlan, icon: 'copy', mutates: true, disabled: busy },
                             { key: 'delete', label: copy.remove, icon: 'trash', mutates: true, tone: 'danger', disabled: busy },
                           ]"
                           @select="onPlanAction(plan, $event)"
@@ -191,7 +197,7 @@
               <Pagination
                 :page="planPage"
                 :page-size="10"
-                :total="plans.length"
+                :total="filteredPlans.length"
                 :disabled="loading"
                 :show-page-size-selector="false"
                 embedded
@@ -217,182 +223,104 @@
               <span>{{ error }}</span>
             </div>
 
-            <section class="surface-subcard space-y-4 p-4">
-              <h3 class="text-xs font-semibold uppercase tracking-wider surface-muted">
-                {{ copy.sectionTarget }}
-              </h3>
-              <div class="grid gap-4 md:grid-cols-2">
-                <label class="block">
-                  <span class="input-label">{{ copy.name }}</span>
-                  <input
-                    v-model="draft.name"
-                    name="plan-name"
-                    class="input"
-                    maxlength="120"
-                    :placeholder="copy.namePlaceholder"
-                  />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.group }}</span>
-                  <Select v-model="draft.group_id" :options="groupOptions" :disabled="Boolean(draft.id)" />
-                </label>
-              </div>
-              <div class="grid gap-4 md:grid-cols-3">
-                <label class="block">
-                  <span class="input-label">{{ copy.model }}</span>
-                  <input
-                    v-model="draft.model"
-                    name="plan-model"
-                    class="input font-mono text-sm"
-                    :placeholder="copy.modelPlaceholder"
-                  />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.effort }}</span>
-                  <Select v-model="draft.effort" :options="effortOptions" :searchable="false" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.endpoint }}</span>
-                  <Select v-model="draft.endpoint" :options="endpointOptions" :searchable="false" />
-                </label>
-              </div>
-              <p class="text-xs surface-muted">{{ copy.endpointHint }}</p>
-            </section>
-
-            <section class="surface-subcard space-y-4 p-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wider surface-muted">
-                  {{ copy.sectionSchedule }}
-                </h3>
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-900 dark:text-white">
-                    <Toggle v-model="draft.enabled" />
-                    <span>{{ copy.enabled }}</span>
-                  </label>
-                  <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-900 dark:text-white">
-                    <Toggle v-model="draft.schedule_enabled" />
-                    <span>{{ copy.schedule }}</span>
-                  </label>
-                  <label
-                    class="flex items-center gap-2 text-sm text-gray-900 dark:text-white"
-                    :class="settings?.quarantine_enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'"
-                  >
-                    <Toggle v-model="draft.quarantine_enabled" :disabled="!settings?.quarantine_enabled" />
-                    <span>{{ copy.quarantine }}</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label class="block">
-                  <span class="input-label">{{ copy.accounts }}</span>
-                  <input v-model.number="draft.max_accounts" type="number" min="1" max="5" class="input tabular-nums" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.maxRounds }}</span>
-                  <input v-model.number="draft.max_saved_rounds" type="number" min="1" max="200" class="input tabular-nums" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.interval }}</span>
-                  <input v-model.number="draft.interval_minutes" type="number" min="30" max="1440" class="input tabular-nums" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.pauseStart }}</span>
-                  <input v-model="draft.pause_start" type="time" class="input tabular-nums" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.pauseEnd }}</span>
-                  <input v-model="draft.pause_end" type="time" class="input tabular-nums" />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.timezone }}</span>
-                  <input v-model="draft.timezone" class="input" placeholder="Asia/Shanghai" />
-                </label>
-              </div>
-
-              <div
-                class="grid gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-2"
-                :class="{ 'opacity-60': !settings?.quarantine_enabled || !draft.quarantine_enabled }"
-              >
-                <label class="block">
-                  <span class="input-label">{{ copy.cooldown }}</span>
-                  <input
-                    v-model.number="draft.quarantine_cooldown_minutes"
-                    type="number"
-                    min="5"
-                    max="10080"
-                    class="input tabular-nums"
-                  />
-                </label>
-                <label class="block">
-                  <span class="input-label">{{ copy.failRounds }}</span>
-                  <input
-                    v-model.number="draft.quarantine_fail_rounds"
-                    type="number"
-                    min="1"
-                    max="5"
-                    class="input tabular-nums"
-                  />
-                </label>
-              </div>
-            </section>
-
             <section class="space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ copy.questions }}</h3>
-                <span class="badge badge-gray tabular-nums">
-                  {{ t('admin.qualityInspection.enabledCount', { active: enabledQuestionCount, total: draft.questions.length }) }}
-                </span>
-              </div>
-
-              <div class="space-y-3">
-                <div
-                  v-for="question in draft.questions"
-                  :key="question.id"
-                  class="surface-subcard p-3.5 transition-opacity"
-                  :class="{ 'opacity-60': !question.enabled }"
-                >
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <label class="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-gray-900 dark:text-white">
-                      <input
-                        v-model="question.enabled"
-                        type="checkbox"
-                        class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600"
-                      />
-                      <span>{{ question.title || question.id }}</span>
-                      <span :class="['badge text-[11px]', kindBadgeClass(question.kind)]">
-                        {{ kindLabel(question.kind) }}
-                      </span>
-                    </label>
-                    <label class="flex items-center gap-2 text-xs surface-muted">
-                      <span class="whitespace-nowrap">{{ copy.rounds }}</span>
-                      <input
-                        v-model.number="question.rounds"
-                        type="number"
-                        min="1"
-                        max="3"
-                        class="input w-20 tabular-nums"
-                      />
-                    </label>
-                  </div>
-
-                  <div class="mt-3 grid gap-3" :class="showExpectedField(question) ? 'md:grid-cols-[minmax(0,1fr)_220px]' : ''">
-                    <label class="block min-w-0">
-                      <span class="input-label text-xs">{{ copy.prompt }}</span>
-                      <textarea
-                        v-model="question.prompt"
-                        rows="2"
-                        class="input w-full resize-y text-sm"
-                        :placeholder="copy.prompt"
-                      />
-                    </label>
-                    <label v-if="showExpectedField(question)" class="block min-w-0">
-                      <span class="input-label text-xs">{{ copy.expected }}</span>
-                      <input v-model="question.expected" class="input font-mono text-sm" />
-                    </label>
-                  </div>
+              <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon name="shield" size="sm" />{{ copy.sectionTarget }}</h3>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                  <span class="input-label">{{ copy.account }}</span>
+                  <Select :model-value="draft.account_id || null" :options="accountOptions" searchable :placeholder="copy.chooseAccount" :aria-label="copy.account" @update:model-value="selectAccount(Number($event))" />
+                </div>
+                <div class="min-w-0">
+                  <span class="input-label">{{ copy.model }}</span>
+                  <Select v-model="draft.model" :options="modelOptions" :disabled="!draft.account_id" :loading="modelsLoading" searchable creatable :creatable-prefix="copy.useModel" :placeholder="copy.modelPlaceholder" :aria-label="copy.model" />
                 </div>
               </div>
+              <p v-if="draft.account_id && !accountMap.get(draft.account_id)?.available" class="text-xs text-amber-700 dark:text-amber-300">{{ copy.unavailableHint }}</p>
+              <p v-else class="text-xs surface-muted">{{ copy.accountHint }}</p>
+              <label class="block">
+                <span class="input-label">{{ copy.name }}</span>
+                <input v-model="draft.name" name="plan-name" class="input" maxlength="120" :placeholder="copy.namePlaceholder" />
+              </label>
+            </section>
+
+            <section class="space-y-3 border-t border-[var(--surface-edge)] pt-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-semibold">{{ copy.questions }}</h3>
+                  <p class="mt-1 text-xs surface-muted">{{ t('admin.qualityInspection.enabledCount', { active: enabledQuestionCount, total: draft.questions.length }) }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="w-44">
+                    <Select :model-value="null" :options="templateOptions" :searchable="false" :placeholder="copy.fromLibrary" :aria-label="copy.fromLibrary" :disabled="draft.questions.length >= 30" @update:model-value="addTemplate(String($event))" />
+                  </div>
+                  <button type="button" class="btn btn-secondary" :disabled="draft.questions.length >= 30" @click="addQuestion()"><Icon name="plus" size="sm" />{{ copy.addQuestion }}</button>
+                </div>
+              </div>
+              <div v-if="!draft.questions.length" class="rounded-xl border border-dashed border-[var(--surface-edge)] p-5 text-center text-sm surface-muted">{{ copy.noQuestions }}</div>
+              <article v-for="(q, index) in draft.questions" :key="q.id" class="surface-subcard p-3 sm:p-4" :class="{ 'ring-1 ring-primary-500/40': editingQuestion === q.id }">
+                <div class="flex items-center gap-3">
+                  <Toggle v-model="q.enabled" :aria-label="copy.enabled" />
+                  <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" :aria-expanded="editingQuestion === q.id" @click="editingQuestion = editingQuestion === q.id ? '' : q.id">
+                    <span class="text-xs tabular-nums surface-muted">{{ String(index + 1).padStart(2, '0') }}</span>
+                    <span class="truncate text-sm font-medium" :class="{ 'opacity-60': !q.enabled }">{{ q.title || copy.untitled }}</span>
+                    <span :class="['badge shrink-0 text-xs', kindBadgeClass(q.kind)]">{{ kindLabel(q.kind) }}</span>
+                    <span class="shrink-0 text-xs surface-muted">×{{ q.rounds }}</span>
+                    <Icon :name="editingQuestion === q.id ? 'chevronUp' : 'chevronDown'" size="xs" class="ml-auto" />
+                  </button>
+                  <button class="table-action" type="button" :title="copy.duplicate" :aria-label="copy.duplicate" :disabled="draft.questions.length >= 30" @click="addQuestion(q)"><Icon name="copy" size="sm" /></button>
+                  <button class="table-action text-red-500" type="button" :title="copy.removeQuestion" :aria-label="copy.removeQuestion" @click="draft.questions.splice(index, 1)"><Icon name="trash" size="sm" /></button>
+                </div>
+                <div v-if="editingQuestion === q.id" class="mt-4 space-y-3">
+                  <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(160px,0.75fr)_96px]">
+                    <label><span class="input-label">{{ copy.questionTitle }}</span><input v-model="q.title" class="input" maxlength="80" :placeholder="copy.titleExample" /></label>
+                    <div><span class="input-label">{{ copy.rule }}</span><Select :model-value="q.kind" :options="kindOptions" :searchable="false" :aria-label="copy.rule" @update:model-value="changeKind(q, $event as QualityQuestion['kind'])" /></div>
+                    <div><span class="input-label">{{ copy.rounds }}</span><Select v-model="q.rounds" :options="roundOptions" :searchable="false" :aria-label="copy.rounds" /></div>
+                  </div>
+                  <label class="block"><span class="input-label">{{ copy.prompt }}</span><textarea v-model="q.prompt" class="input min-h-24 resize-y text-sm" rows="3" :placeholder="copy.promptExample" /></label>
+                  <label v-if="q.kind === 'choice'" class="block"><span class="input-label">{{ copy.choices }}</span><input class="input" :value="q.choices.join(', ')" placeholder="A, B, C" @change="q.choices = ($event.target as HTMLInputElement).value.split(/[,，\s]+/).filter(Boolean)" /></label>
+                  <div v-if="showExpectedField(q)" class="flex flex-wrap items-start gap-3">
+                    <label class="min-w-0 flex-1"><span class="input-label">{{ copy.expected }}</span><textarea v-model="q.expected" class="input resize-y font-mono text-sm" :rows="q.kind === 'json' ? 3 : 1" /></label>
+                    <label v-if="q.kind === 'number'" class="w-28"><span class="input-label">{{ copy.unit }}</span><input v-model="q.unit" class="input" maxlength="16" /></label>
+                  </div>
+                  <p class="text-xs leading-5 surface-muted">{{ t(`admin.qualityInspection.rules.${q.kind}`) }}</p>
+                  <details :open="Boolean(q.instructions)">
+                    <summary class="cursor-pointer text-xs font-medium text-primary-600 dark:text-primary-400">{{ copy.instructions }}</summary>
+                    <textarea v-model="q.instructions" rows="2" class="input mt-2 resize-y text-sm" :aria-label="copy.instructions" />
+                  </details>
+                </div>
+              </article>
+            </section>
+
+            <section class="space-y-3 border-t border-[var(--surface-edge)] pt-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="text-sm font-semibold">{{ copy.sectionSchedule }}</h3>
+                <div class="flex flex-wrap gap-5 text-sm">
+                  <label class="flex items-center gap-2"><Toggle v-model="draft.enabled" />{{ copy.enabled }}</label>
+                  <label class="flex items-center gap-2"><Toggle v-model="draft.schedule_enabled" />{{ copy.schedule }}</label>
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-3">
+                <label><span class="input-label">{{ copy.maxRounds }}</span><input v-model.number="draft.max_saved_rounds" type="number" min="1" max="200" class="input" /></label>
+                <template v-if="draft.schedule_enabled">
+                  <label><span class="input-label">{{ copy.interval }}</span><input v-model.number="draft.interval_minutes" type="number" min="30" max="1440" class="input" /></label>
+                  <label><span class="input-label">{{ copy.timezone }}</span><input v-model="draft.timezone" class="input" placeholder="Asia/Shanghai" /></label>
+                  <label><span class="input-label">{{ copy.pauseStart }}</span><input v-model="draft.pause_start" type="time" class="input" /></label>
+                  <label><span class="input-label">{{ copy.pauseEnd }}</span><input v-model="draft.pause_end" type="time" class="input" /></label>
+                  <p class="self-end text-xs leading-5 text-amber-700 dark:text-amber-300">{{ copy.scheduleHint }}</p>
+                </template>
+              </div>
+              <details class="text-xs surface-muted">
+                <summary class="cursor-pointer">{{ copy.advanced }}</summary>
+                <p class="mt-2">{{ copy.limitations }}</p>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div><span class="input-label">{{ copy.effort }}</span><Select v-model="draft.effort" :options="effortOptions" :searchable="false" /></div>
+                  <label class="flex items-center gap-2"><Toggle v-model="draft.quarantine_enabled" :disabled="!settings?.quarantine_enabled && !draft.quarantine_enabled" />{{ copy.quarantine }}</label>
+                  <template v-if="draft.quarantine_enabled">
+                    <label>{{ copy.cooldown }}<input v-model.number="draft.quarantine_cooldown_minutes" type="number" min="5" max="10080" class="input" /></label>
+                    <label>{{ copy.failRounds }}<input v-model.number="draft.quarantine_fail_rounds" type="number" min="1" max="5" class="input" /></label>
+                  </template>
+                </div>
+              </details>
             </section>
           </div>
 
@@ -403,7 +331,8 @@
                 <span :class="['badge tabular-nums', exceedsMaxRequests ? 'badge-warning' : 'badge-primary']">
                   {{ estimated }} {{ copy.requests }}
                 </span>
-                <span v-if="exceedsMaxRequests" class="text-amber-600 dark:text-amber-400">
+                <span v-if="draftIssue" role="status" class="surface-muted">{{ draftIssue }}</span>
+                <span v-else-if="exceedsMaxRequests" class="text-amber-600 dark:text-amber-400">
                   {{ t('admin.qualityInspection.maxRequestsExceeded', { limit: settings?.max_requests_per_round }) }}
                 </span>
               </div>
@@ -415,7 +344,7 @@
                   v-support-readonly
                   type="button"
                   class="btn btn-primary"
-                  :disabled="saving || !draft?.group_id || !draft?.model || !draft?.questions.some(q => q.enabled)"
+                  :disabled="saving || draftIssue !== '' || exceedsMaxRequests"
                   @click="savePlan"
                 >
                   {{ saving ? copy.saving : copy.save }}
@@ -435,7 +364,7 @@
           @cancel="confirmation = null"
         />
 
-        <section v-if="activePlan" class="card min-w-0 space-y-4 p-5">
+        <section v-if="activePlan" ref="historySection" class="card min-w-0 space-y-4 p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex min-w-0 flex-wrap items-center gap-2.5">
               <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-soft)] surface-muted">
@@ -446,7 +375,7 @@
                   {{ copy.history }} · {{ activePlan.name }}
                 </h2>
                 <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs surface-muted">
-                  <span>{{ activePlan.group_name }}</span>
+                  <span>{{ accountLabel(activePlan) }}</span>
                   <span>·</span>
                   <code class="font-mono">{{ activePlan.model }}</code>
                 </div>
@@ -513,7 +442,7 @@
               <div class="surface-subcard flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                   <PlatformIcon :platform="((activeRun.resolved_platform || activePlan.platform) as GroupPlatform)" size="sm" />
-                  <span class="font-medium text-gray-900 dark:text-white">{{ activeRun.resolved_platform || '—' }}</span>
+                  <span class="font-medium text-gray-900 dark:text-white">{{ activeRun.resolved_platform || '—' }} <span v-if="activeRun.account_id">· #{{ activeRun.account_id }}</span></span>
                   <span class="surface-muted">/</span>
                   <code class="rounded border border-[var(--surface-edge)] bg-[var(--surface-soft)] px-1.5 py-0.5 font-mono text-gray-900 dark:text-white">
                     {{ activeRun.resolved_upstream_model || activeRun.model }}
@@ -536,7 +465,8 @@
                   <tbody>
                     <tr v-for="result in pagedResults" :key="result.id">
                       <td>
-                        <div class="font-medium text-gray-900 dark:text-white">{{ result.question_id }}</div>
+                        <div class="font-medium text-gray-900 dark:text-white">{{ result.question_title || result.question_id }}</div>
+                        <div class="mt-1 text-xs surface-muted">#{{ result.account_id }}</div>
                         <span :class="['badge mt-1 text-[11px]', kindBadgeClass(result.kind)]">
                           {{ kindLabel(result.kind) }}
                         </span>
@@ -545,10 +475,14 @@
                         <span :class="['badge', statusClass(result.status)]">{{ statusLabel(result.status) }}</span>
                       </td>
                       <td class="max-w-sm break-words text-xs">
-                        <span v-if="result.answer" class="font-medium text-gray-900 dark:text-white">{{ result.answer }}</span>
+                        <span v-if="result.answer" class="line-clamp-3 break-all font-medium text-gray-900 dark:text-white">{{ result.answer }}</span>
                         <span v-else-if="result.error_code" class="font-mono text-red-600 dark:text-red-400">{{ result.error_code }}</span>
                         <span v-else class="surface-muted">—</span>
-                        <div class="mt-1 surface-muted">{{ copy.expected }}: {{ result.expected || '—' }}</div>
+                        <div v-if="result.expected" class="mt-1 max-h-24 overflow-auto break-all surface-muted">{{ copy.expected }} · {{ result.expected }}</div>
+                        <details v-if="result.prompt" class="mt-2">
+                          <summary class="cursor-pointer font-medium text-primary-600 dark:text-primary-400">{{ copy.sentPrompt }}</summary>
+                          <pre class="surface-subcard mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words p-2.5 text-xs">{{ result.prompt }}</pre>
+                        </details>
                         <details v-if="result.response" class="mt-2">
                           <summary class="cursor-pointer font-medium text-primary-600 hover:underline dark:text-primary-400">
                             {{ copy.rawResponse }}
@@ -615,7 +549,7 @@
                 v-show="!focusedId || focusedId === item.id"
                 :key="item.id"
                 :result="item"
-                :title="activePlan.questions.find(q => q.id === item.question_id)?.title || item.question_id"
+                :title="item.question_title || item.question_id"
                 @close="closePreview"
               >
                 <template #metadata>
@@ -639,7 +573,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { getAvailableModels } from '@/api/admin/accounts'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import QualityArtifactPreview from '@/components/admin/QualityArtifactPreview.vue'
@@ -659,7 +594,7 @@ import {
   createQualityPlan,
   deleteQualityPlan,
   getQualityRun,
-  listQualityGroupOptions,
+  type QualityAccountOption,
   listQualityPlans,
   listQualityRuns,
   runQualityPlan,
@@ -689,7 +624,7 @@ const confirmationMessage = computed(() => {
   return action.kind === 'delete'
     ? t('admin.qualityInspection.deleteConfirm', { name: action.plan.name })
     : t('admin.qualityInspection.runConfirm', {
-        group: action.plan.group_name,
+        account: accountLabel(action.plan),
         model: action.plan.model,
         count: action.plan.estimated_requests,
       })
@@ -699,7 +634,7 @@ const saving = ref(false)
 const error = ref('')
 const plans = ref<QualityPlan[]>([])
 const settings = ref<QualitySettings | null>(null)
-const groups = ref<{ id: number; name: string; platform: string }[]>([])
+const accounts = ref<QualityAccountOption[]>([])
 const draft = ref<(QualityPlanPayload & { id?: number }) | null>(null)
 const activePlan = ref<QualityPlan | null>(null)
 const runs = ref<QualityRun[]>([])
@@ -710,26 +645,98 @@ const previewItems = ref<QualityResult[]>([])
 const focusedId = ref<number | null>(null)
 const fullscreen = ref(false)
 
-const groupOptions = computed(() =>
-  groups.value.map((group) => ({ value: group.id, label: `${group.name} · ${group.platform}` })),
-)
+const accountMap = computed(() => new Map(accounts.value.map(a => [a.id, a])))
+const accountOptions = computed(() => accounts.value.map(a => ({
+  value: a.id,
+  label: `${a.name} #${a.id} · ${a.platform} · ${a.type}${a.available ? '' : ` · ${copy.value.unavailable}`}`,
+})))
+function accountLabel(plan: QualityPlan) {
+  if (!plan.account_id) return plan.group_name || `#${plan.group_id}`
+  return `${accountMap.value.get(plan.account_id)?.name ?? copy.value.unavailable} #${plan.account_id}`
+}
+const modelOptions = ref<{ value: string; label: string }[]>([])
+const modelsLoading = ref(false)
+function selectAccount(id: number) {
+  if (!draft.value || draft.value.account_id === id) return
+  draft.value.account_id = id
+  draft.value.model = ''
+}
+watch(() => draft.value?.account_id, async (id, _, onCleanup) => {
+  modelOptions.value = []
+  modelsLoading.value = false
+  if (!id) return
+  let active = true
+  onCleanup(() => { active = false })
+  modelsLoading.value = true
+  try {
+    const models = await getAvailableModels(id)
+    if (active) modelOptions.value = models.map(m => ({ value: m.id, label: m.id }))
+  } catch {
+    if (active) error.value = copy.value.modelsFailed
+  } finally {
+    if (active) modelsLoading.value = false
+  }
+})
+const query = ref('')
+const filter = ref('all')
+const needsAttention = (status: string) => ['fail', 'error', 'quota', 'unknown', 'failed', 'completed_with_errors'].includes(status)
+const isRunning = (status: string) => status === 'queued' || status === 'running'
+const filters = computed(() => [
+  { key: 'all', label: copy.value.all, match: () => true },
+  { key: 'scheduled', label: copy.value.schedule, match: (p: QualityPlan) => p.enabled && p.schedule_enabled },
+  { key: 'attention', label: copy.value.attention, match: (p: QualityPlan) => !p.account_id || !accountMap.value.get(p.account_id)?.available || needsAttention(p.latest_status) },
+  { key: 'paused', label: copy.value.paused, match: (p: QualityPlan) => !p.enabled },
+].map(item => ({ ...item, count: plans.value.filter(item.match).length })))
+const filteredPlans = computed(() => {
+  const item = filters.value.find(f => f.key === filter.value)
+  const text = query.value.toLowerCase()
+  return plans.value.filter(p => item?.match(p) && `${p.name} ${accountLabel(p)} ${p.platform} ${p.model}`.toLowerCase().includes(text))
+})
+watch([query, filter], () => { planPage.value = 1 })
+watch(() => filteredPlans.value.length, n => { planPage.value = Math.min(planPage.value, Math.max(1, Math.ceil(n / 10))) })
+const editingQuestion = ref('')
+const templateOptions = computed(() => builtinQuestions.value.map(q => ({ value: q.id, label: q.title })))
+const kindOptions = computed(() => ['reference', 'exact', 'contains', 'number', 'choice', 'json', 'drawing'].map(value => ({ value, label: kindLabel(value) })))
+const roundOptions = [1, 2, 3].map(value => ({ value, label: String(value) }))
+function addTemplate(id: string) {
+  const template = builtinQuestions.value.find(q => q.id === id)
+  if (template) addQuestion(template)
+}
+function addQuestion(source?: QualityQuestion) {
+  const items = draft.value?.questions
+  if (!items || items.length >= 30) return
+  const id = `q-${crypto.randomUUID()}`
+  const q: QualityQuestion = source
+    ? { ...source, id, choices: [...(source.choices ?? [])], enabled: true }
+    : { id, title: '', kind: 'reference', instructions: '', prompt: '', expected: '', choices: [], unit: '', rounds: 1, enabled: true }
+  if (source && items.length === 1 && !items[0].title && !items[0].prompt && !items[0].instructions && !items[0].expected) items.pop()
+  items.push(q)
+  editingQuestion.value = id
+}
+function changeKind(q: QualityQuestion, kind: QualityQuestion['kind']) {
+  q.kind = kind
+  if (!showExpectedField(q)) q.expected = ''
+  if (kind !== 'number') q.unit = ''
+  if (kind !== 'choice') q.choices = []
+}
+const draftIssue = computed(() => {
+  const p = draft.value
+  if (!p || !p.account_id || !p.model.trim()) return copy.value.missingTarget
+  if (!p.questions.some(q => q.enabled)) return copy.value.missingQuestions
+  const index = p.questions.findIndex(q => !q.title.trim() || !q.prompt.trim() ||
+    (showExpectedField(q) && !q.expected.trim()) || (q.kind === 'choice' && !q.choices.length))
+  return index < 0 ? '' : t('admin.qualityInspection.incompleteQuestion', { n: index + 1 })
+})
 const effortOptions = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((value) => ({ value, label: value }))
-const endpointOptions = computed(() =>
-  ['any', 'messages', 'responses', 'chat_completions', 'gemini'].map((value) => ({
-    value,
-    label: value === 'any' ? copy.value.anyEndpoint : value,
-  })),
-)
-const pagedPlans = computed(() => plans.value.slice((planPage.value - 1) * 10, planPage.value * 10))
+const pagedPlans = computed(() => filteredPlans.value.slice((planPage.value - 1) * 10, planPage.value * 10))
 const pagedRuns = computed(() => runs.value.slice((runPage.value - 1) * 10, runPage.value * 10))
 const pagedResults = computed(() => results.value.slice((resultPage.value - 1) * 20, resultPage.value * 20))
 const enabledQuestionCount = computed(() => draft.value?.questions.filter((q) => q.enabled).length ?? 0)
 const estimated = computed(() => {
   const plan = draft.value
   if (!plan) return 0
-  const accounts = Math.max(1, Number(plan.max_accounts) || 1)
   const rounds = plan.questions.filter((q) => q.enabled).reduce((sum, q) => sum + Math.max(1, Number(q.rounds) || 1), 0)
-  return accounts * rounds
+  return rounds
 })
 const exceedsMaxRequests = computed(() => {
   const limit = settings.value?.max_requests_per_round ?? 0
@@ -737,7 +744,7 @@ const exceedsMaxRequests = computed(() => {
 })
 
 function showExpectedField(question: QualityQuestion): boolean {
-  return question.expected !== '' || ['number', 'choice', 'json'].includes(question.kind)
+  return !['reference', 'drawing'].includes(question.kind)
 }
 
 function kindLabel(kind: string): string {
@@ -755,12 +762,12 @@ async function reload() {
   loading.value = true
   error.value = ''
   try {
-    const [data, groupRows] = await Promise.all([listQualityPlans(), listQualityGroupOptions()])
+    const data = await listQualityPlans()
     plans.value = data.plans ?? []
     builtinQuestions.value = data.questions ?? []
     planPage.value = Math.min(planPage.value, Math.max(1, Math.ceil(plans.value.length / 10)))
     settings.value = data.settings
-    groups.value = groupRows
+    accounts.value = data.accounts ?? []
     if (activePlan.value) {
       const current = plans.value.find((plan) => plan.id === activePlan.value?.id)
       if (current) await loadRuns(current)
@@ -776,7 +783,7 @@ async function reload() {
 function startCreate() {
   error.value = ''
   draft.value = {
-    group_id: groups.value[0]?.id ?? 0,
+    account_id: 0,
     name: '',
     model: '',
     endpoint: 'any',
@@ -787,21 +794,18 @@ function startCreate() {
     pause_start: '22:00',
     pause_end: '09:00',
     timezone: 'Asia/Shanghai',
-    max_accounts: 1,
     max_saved_rounds: 20,
     quarantine_enabled: false,
     quarantine_cooldown_minutes: 60,
     quarantine_fail_rounds: 2,
     revision: 0,
-    questions: builtinQuestions.value.map((question) => ({
-      ...question,
-      choices: [...(question.choices ?? [])],
-      enabled: true,
-    })),
+    questions: [],
   }
+  addQuestion()
 }
 
 function startEdit(plan: QualityPlan) {
+  editingQuestion.value = plan.questions[0]?.id ?? ''
   error.value = ''
   draft.value = {
     ...plan,
@@ -811,12 +815,12 @@ function startEdit(plan: QualityPlan) {
 
 async function savePlan() {
   const plan = draft.value
-  if (!plan) return
+  if (!plan || draftIssue.value || exceedsMaxRequests.value) return
   saving.value = true
   error.value = ''
   try {
     const payload = {
-      group_id: Number(plan.group_id),
+      account_id: plan.account_id,
       name: plan.name ?? '',
       model: plan.model ?? '',
       endpoint: plan.endpoint ?? 'any',
@@ -827,7 +831,6 @@ async function savePlan() {
       pause_start: plan.pause_start ?? '22:00',
       pause_end: plan.pause_end ?? '09:00',
       timezone: plan.timezone ?? 'Asia/Shanghai',
-      max_accounts: Number(plan.max_accounts) || 1,
       max_saved_rounds: Number(plan.max_saved_rounds) || 20,
       quarantine_enabled: Boolean(plan.quarantine_enabled),
       quarantine_cooldown_minutes: Number(plan.quarantine_cooldown_minutes) || 60,
@@ -841,6 +844,9 @@ async function savePlan() {
       await createQualityPlan(payload)
     }
     draft.value = null
+    query.value = ''
+    filter.value = 'all'
+    planPage.value = 1
     await reload()
   } catch (err) {
     error.value = err instanceof Error ? err.message : copy.value.saveFailed
@@ -854,6 +860,11 @@ function closeDraft() {
 }
 
 function onPlanAction(plan: QualityPlan, key: string) {
+  if (key === 'duplicate') {
+    startEdit(plan)
+    Object.assign(draft.value!, { id: undefined, account_id: 0, revision: 0, name: '', schedule_enabled: false })
+    return
+  }
   if (key === 'run' || key === 'delete') confirmation.value = { kind: key, plan }
 }
 
@@ -868,7 +879,7 @@ async function confirmPlanAction() {
       if (activePlan.value?.id === action.plan.id) closeHistory()
       await reload()
     } else {
-      await runQualityPlan(action.plan.id, true)
+      await runQualityPlan(action.plan.id, true, action.plan.revision)
       await loadRuns(action.plan)
     }
     confirmation.value = null
@@ -885,6 +896,7 @@ let historyRequest = 0
 let resultRequest = 0
 let compareRequest = 0
 function closeHistory() {
+  clearTimeout(pollTimer)
   historyRequest++
   resultRequest++
   closePreview()
@@ -910,6 +922,9 @@ async function loadRuns(plan: QualityPlan) {
     const data = await listQualityRuns(plan.id)
     if (request !== historyRequest) return
     runs.value = data
+    await nextTick()
+    if (request !== historyRequest) return
+    historySection.value?.scrollIntoView({ block: 'start' })
     if (runs.value.length) await openRun(runs.value[0])
   } catch (err) {
     if (request === historyRequest) error.value = err instanceof Error ? err.message : copy.value.historyFailed
@@ -919,6 +934,7 @@ async function loadRuns(plan: QualityPlan) {
 }
 
 async function openRun(run: QualityRun) {
+  clearTimeout(pollTimer)
   const request = ++resultRequest
   closePreview()
   results.value = []
@@ -927,7 +943,8 @@ async function openRun(run: QualityRun) {
   activeRun.value = run
   try {
     const data = await getQualityRun(run.id)
-    if (request === resultRequest) results.value = data.results ?? []
+    if (request !== resultRequest) return
+    applyRun(data.run, data.results)
   } catch (err) {
     if (request === resultRequest) error.value = err instanceof Error ? err.message : copy.value.roundFailed
   } finally {
@@ -982,7 +999,7 @@ function statusLabel(status: string): string {
 function statusClass(status: string): string {
   if (status === 'pass' || status === 'completed') return 'badge-success'
   if (status === 'fail') return 'badge-danger'
-  if (status === 'quota' || status === 'error') return 'badge-warning'
+  if (needsAttention(status)) return 'badge-warning'
   return 'badge-gray'
 }
 
@@ -994,6 +1011,34 @@ function formatTime(value: string | null): string {
 function triggerLabel(trigger: string) {
   return ['manual', 'timer', 'recheck'].includes(trigger) ? copy.value[trigger] : trigger
 }
+
+const historySection = ref<HTMLElement | null>(null)
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+function applyRun(run: QualityRun, rows: QualityResult[]) {
+  activeRun.value = run
+  results.value = rows ?? []
+  const index = runs.value.findIndex(item => item.id === run.id)
+  if (index >= 0) runs.value[index] = run
+  if (index === 0 && activePlan.value && activePlan.value.account_id === run.account_id && activePlan.value.revision === run.plan_revision) {
+    activePlan.value.latest_status = String(run.stats?.verdict ?? run.status)
+    activePlan.value.latest_at = run.finished_at || run.started_at
+  }
+  clearTimeout(pollTimer)
+  if (!isRunning(run.status)) return
+  const request = resultRequest
+  pollTimer = setTimeout(async () => {
+    try {
+      const data = await getQualityRun(run.id)
+      if (request === resultRequest) applyRun(data.run, data.results)
+    } catch (err) {
+      if (request === resultRequest) error.value = err instanceof Error ? err.message : copy.value.roundFailed
+    }
+  }, 2000)
+}
+onUnmounted(() => {
+  clearTimeout(pollTimer)
+  closeHistory()
+})
 
 onMounted(reload)
 </script>

@@ -35,7 +35,7 @@ func TestQualityRunnerExecute_CurrentRuntimeConstraints(t *testing.T) {
 			f.repo.plans[p.ID].Enabled = false
 		}, QualityRunWithError, 0},
 		{"disabled drawing storage", func(f *runnerFixture, p *QualityPlan, _ *QualityRun) {
-			f.repo.questions[p.ID] = []QualityQuestion{{ID: "pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
+			f.repo.questions[p.ID] = []QualityQuestion{{ID: "pelican", Title: "Drawing", Prompt: "Draw an SVG pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1}}
 			f.artifacts.available = false
 		}, QualityRunWithError, 0},
 		{"standard answers without storage", func(f *runnerFixture, _ *QualityPlan, _ *QualityRun) {
@@ -75,7 +75,9 @@ func TestQualityRunnerRunManual_RejectsCurrentBudgetBeforeEnqueue(t *testing.T) 
 	f := newRunnerFixture(t, true)
 	q := numberQuestion()
 	q.Rounds = 2
-	p := f.seedPlan(t, []QualityQuestion{q}, func(p *QualityPlanParams) { p.MaxAccounts = 2 })
+	other := q
+	other.ID = "second"
+	p := f.seedPlan(t, []QualityQuestion{q, other}, nil)
 	f.settings.settings.QualityInspectionMaxRequestsPerRound = 3
 	f.repo.createRunErr = errors.New("must not enqueue an over-budget run")
 	_, err := f.runner.RunManual(context.Background(), p.ID)
@@ -121,13 +123,13 @@ func newRunnerFixture(t *testing.T, enabled bool) *runnerFixture {
 		1: {ID: 1, Name: "Plus", Platform: PlatformOpenAI},
 	}}
 	artifacts := &fakeArtifacts{available: true}
-	plans := NewQualityInspectionPlanService(repo, groups, artifacts, NewQualityCompositeResolver(nil))
 	prober := &fakeProber{}
 	accounts := &fakeAccountLister{accounts: []Account{{
 		ID: 11, Platform: PlatformOpenAI, Status: StatusActive, Schedulable: true,
 	}}}
 	settings := &fakeQualitySettings{settings: &SystemSettings{ModelQualityInspectionEnabled: enabled}}
-	runner := NewQualityInspectionRunner(repo, plans, accounts, prober, artifacts, NewQualityCompositeResolver(nil), settings)
+	plans := NewQualityInspectionPlanService(repo, groups, artifacts, accounts)
+	runner := NewQualityInspectionRunner(repo, plans, prober, artifacts, settings)
 	return &runnerFixture{repo: repo, plans: plans, runner: runner, prober: prober,
 		artifacts: artifacts, accounts: accounts, settings: settings}
 }
@@ -149,7 +151,7 @@ func (f *runnerFixture) seedPlan(t *testing.T, questions []QualityQuestion, muta
 func (f *runnerFixture) seedRun(t *testing.T, planID int64, trigger string) *QualityRun {
 	t.Helper()
 	run, err := f.repo.CreateRun(context.Background(), &QualityRun{
-		PlanID: planID, PlanRevision: 1, Trigger: trigger, Slot: time.Now().UnixNano(), Status: QualityRunQueued,
+		PlanID: planID, AccountID: 11, Model: "gpt-5.1-codex", PlanRevision: 1, Trigger: trigger, Slot: time.Now().UnixNano(), Status: QualityRunQueued,
 	})
 	if err != nil {
 		t.Fatalf("seed run: %v", err)
@@ -158,7 +160,7 @@ func (f *runnerFixture) seedRun(t *testing.T, planID int64, trigger string) *Qua
 }
 
 func numberQuestion() QualityQuestion {
-	return QualityQuestion{ID: "numeric", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1}
+	return QualityQuestion{ID: "numeric", Title: "Calculation", Prompt: "17 * 19", Kind: QualityKindNumber, Expected: "323", Enabled: true, Rounds: 1}
 }
 
 func TestQualityRunnerExecute_Pass(t *testing.T) {
@@ -227,8 +229,8 @@ func TestQualityRunnerExecute_QuotaIsNotFailure(t *testing.T) {
 
 func TestQualityRunnerExecute_NoCandidates(t *testing.T) {
 	fixture := newRunnerFixture(t, true)
-	fixture.accounts.accounts = nil
 	plan := fixture.seedPlan(t, []QualityQuestion{numberQuestion()}, nil)
+	fixture.accounts.accounts = nil
 	run := fixture.seedRun(t, plan.ID, QualityTriggerManual)
 
 	fixture.runner.execute(run.ID)
@@ -248,7 +250,7 @@ func TestQualityRunnerExecute_NoCandidates(t *testing.T) {
 func TestQualityRunnerExecute_DrawingSavesArtifact(t *testing.T) {
 	fixture := newRunnerFixture(t, true)
 	plan := fixture.seedPlan(t, []QualityQuestion{{
-		ID: "pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1,
+		ID: "pelican", Title: "Drawing", Prompt: "Draw an SVG pelican", Kind: QualityKindDrawing, Enabled: true, Rounds: 1,
 	}}, nil)
 	run := fixture.seedRun(t, plan.ID, QualityTriggerManual)
 	fixture.prober.outcomes = []QualityProbeOutcome{{Status: QualityStatusPass, Text: "<svg></svg>"}}
@@ -296,11 +298,11 @@ func TestQualityRunnerTick_RespectsMasterSwitch(t *testing.T) {
 
 func TestQualityRunnerTick_DeduplicatesSlot(t *testing.T) {
 	fixture := newRunnerFixture(t, true)
-	fixture.accounts.accounts = nil
 	fixture.seedPlan(t, []QualityQuestion{numberQuestion()}, func(p *QualityPlanParams) {
 		p.ScheduleEnabled = true
 		p.PauseStart, p.PauseEnd = "00:00", "00:00"
 	})
+	fixture.accounts.accounts = nil
 	fixture.runner.tick(context.Background())
 	fixture.runner.tick(context.Background())
 	if len(fixture.repo.runs) != 1 {

@@ -43,6 +43,13 @@ func QuestionVersion(q QualityQuestion) string {
 // reference 恒为 reference；drawing 只看 SVG 完整性。
 func GradeQualityQuestion(q QualityQuestion, response string) (string, string) {
 	switch q.Kind {
+	case QualityKindExact, QualityKindContains:
+		answer := strings.TrimSpace(response)
+		expected := strings.TrimSpace(q.Expected)
+		if answer == expected || (q.Kind == QualityKindContains && strings.Contains(answer, expected)) {
+			return QualityStatusPass, expected
+		}
+		return QualityStatusFail, truncateQualityText(answer, 12000)
 	case QualityKindReference:
 		return QualityStatusReference, ""
 	case QualityKindDrawing:
@@ -209,7 +216,7 @@ func AggregateQualityVerdict(statuses []string) string {
 		present[status] = true
 	}
 	for _, state := range []string{QualityStatusError, QualityStatusQuota, QualityStatusFail,
-		QualityStatusUnknown, QualityStatusReference} {
+		QualityStatusUnknown, QualityStatusPass, QualityStatusReference} {
 		if present[state] {
 			return state
 		}

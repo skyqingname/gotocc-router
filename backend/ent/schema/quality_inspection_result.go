@@ -28,6 +28,8 @@ func (QualityInspectionResult) Fields() []ent.Field {
 		field.Int64("plan_id"),
 		field.Int64("account_id"),
 		field.String("question_id").MaxLen(40).NotEmpty(),
+		field.String("question_title").MaxLen(80).Default(""),
+		field.String("prompt").SchemaType(map[string]string{dialect.Postgres: "text"}).Default(""),
 		field.String("kind").MaxLen(16).Default(""),
 		field.String("status").MaxLen(16).Default("unknown"),
 		field.String("answer").SchemaType(map[string]string{dialect.Postgres: "text"}).Default(""),

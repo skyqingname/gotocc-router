@@ -611,37 +611,18 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 	if isOpenAIRelayIncompatible400(account, statusCode, upstreamMsg, responseBody) {
 		return newOpenAIRelayIncompatibleFailoverError(account, responseHeaders, responseBody)
 	}
-	if account != nil && account.Platform == PlatformOpenAI && statusCode == http.StatusTooManyRequests && openAISharedRateLimit(classificationHeaders, responseBody) {
-		failure := newOpenAIUpstreamFailoverError(account, statusCode, responseHeaders, responseBody, upstreamMsg, false)
-		failure.Scope = GatewayFailureScopeProvider
-		failure.NextAccountAction = NextAccountStop
-		return failure
-	}
-	oauth429Retry := s.shouldRetryOpenAIOAuth429OnSameAccountWithResponse(account, statusCode, shouldDisable, classificationHeaders, responseBody)
-	if isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody) {
-		oauth429Retry = false
-	}
-	failoverErr := newOpenAIUpstreamFailoverError(
-		account,
-		statusCode,
-		responseHeaders,
-		responseBody,
-		upstreamMsg,
-		retryableOnSameAccount || oauth429Retry,
-	)
-	// A retry deadline takes precedence over a zero pool count in the handler.
-	// Resolve the account-switch policy before granting that deadline.
-	if account.PreferNextAccountOn429(failoverErr) {
-		failoverErr.RetryableOnSameAccount = false
-	} else if (failoverErr.NextAccountAction != NextAccountStop || failoverErr.Reason == openAICapacityShedReason) &&
-		s.codexAutoSwitch(account, statusCode, responseBody) {
-		// Owner selection and account health are independent. In particular,
-		// overload stays request-scoped even when another owner may be tried.
+	failoverErr := newOpenAIUpstreamFailoverError(account, statusCode, responseHeaders, responseBody, upstreamMsg, retryableOnSameAccount)
+	if statusCode == http.StatusTooManyRequests && openAIInputTerminalCode(statusCode, responseBody) == "" && !failoverErr.IsOpenAIProxyRetryBufferLimit() {
+		// Shared pressure does not count against credential health. A different
+		// eligible upstream in this group may still be able to serve the request.
+		if openAISharedRateLimit(classificationHeaders, responseBody) {
+			failoverErr.Scope = GatewayFailureScopeProvider
+		}
+		failoverErr.NextAccountAction = NextAccountRetry
+		failoverErr.RetryableOnSameAccount = !shouldDisable && account.Retry429Enabled()
+	} else if (failoverErr.NextAccountAction != NextAccountStop || failoverErr.Reason == openAICapacityShedReason) && s.codexAutoSwitch(account, statusCode, responseBody) {
 		failoverErr.NextAccountAction = NextAccountRetry
 		failoverErr.RetryableOnSameAccount = false
-	} else if oauth429Retry {
-		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
-		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
 	}
 	return failoverErr
 }

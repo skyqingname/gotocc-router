@@ -159,3 +159,10 @@ limits (including moved and ungrouped keys), and removed group exemptions before
 a new upstream write. Test presence
 does not establish a passing validation run; report the actual container checks
 and their results separately.
+
+## Upstream rate limits
+
+An upstream 429 after admission can move a replayable request to another
+eligible account in the same group. The gateway still enforces its own RPM,
+concurrency, billing, and account ownership rules. A local admission 429 does
+not trigger account rotation. See [Responses](protocols/OPENAI_RESPONSES.md).

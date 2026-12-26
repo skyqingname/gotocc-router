@@ -504,12 +504,12 @@ const adminNavItems = computed((): NavItem[] => {
       children: [
         { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: PriceTagIcon, tip: t('admin.channels.description') },
         monitor,
-        { path: '/admin/quality-inspection', label: t('nav.qualityInspection'), icon: ShieldIcon, tip: t('admin.qualityInspection.subtitle'), featureFlag: flagQualityInspection },
       ],
     },
     // 「仅充值」站点连管理端的「订阅管理」入口也一并收起（路由本身不拦截）。
     { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: CreditCardIcon, tip: t('admin.subscriptions.description'), hideInSimpleMode: true, featureFlag: flagSubscription },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon, tip: t('admin.accounts.description') },
+    { path: '/admin/quality-inspection', label: t('nav.qualityInspection'), icon: ShieldIcon, tip: t('admin.qualityInspection.subtitle'), featureFlag: flagQualityInspection },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, tip: t('admin.plugins.description'), featureFlag: flagPluginManagement },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon, tip: t('admin.announcements.description') },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon, tip: t('admin.proxies.description') },

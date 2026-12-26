@@ -103,22 +103,10 @@ func openAISessionRouteForwardError(ctx context.Context, account *Account, err e
 	}
 	var failover *UpstreamFailoverError
 	if account != nil && account.Platform == PlatformOpenAI && errors.As(err, &failover) && failover.StatusCode == http.StatusTooManyRequests && !failover.IsOpenAIUpstreamTemporarilyUnavailable() {
-		body, classificationHeaders := failover.ResponseBody, failover.ResponseHeaders
-		if frame := failover.StreamFailedFrame; frame != nil {
-			body, classificationHeaders = frame.Payload, nil
-		}
-		if openAISharedRateLimit(classificationHeaders, body) {
-			failover.Scope = GatewayFailureScopeProvider
+		// A long Retry-After applies to the rejected upstream, not its peers.
+		if ingress, ok := ctx.Value(openAIClientRestrictionKey{}).(openAIClientRestrictionRequest); ok && (!takeoverRequestReplayable(ingress.body) || !openAISessionRequestCanMove(ctx)) {
 			failover.NextAccountAction = NextAccountStop
 			failover.RetryableOnSameAccount = false
-		} else if ingress, ok := ctx.Value(openAIClientRestrictionKey{}).(openAIClientRestrictionRequest); ok && failover.StreamFailedFrame != nil && !takeoverRequestReplayable(ingress.body) {
-			failover.NextAccountAction = NextAccountStop
-			failover.RetryableOnSameAccount = false
-		} else if reset := parseRetryAfterResetTime(failover.ResponseHeaders, time.Now()); reset != nil && time.Until(*reset) > openAIOAuth429MaxRetryDelay {
-			if disposition, _ := classifyOpenAIOAuth429(classificationHeaders, body); disposition == openAIOAuth429Transient {
-				failover.NextAccountAction = NextAccountStop
-				failover.RetryableOnSameAccount = false
-			}
 		}
 	}
 	return err
@@ -754,6 +742,12 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 			}
 		}
 	}
+	if req.sessionRateLimited != nil && len(route.RateLimitedAccountIDs) > 0 {
+		for _, id := range route.RateLimitedAccountIDs {
+			req.sessionRateLimited[id] = struct{}{}
+		}
+		req.ExcludedIDs = excludeSession429(req.ExcludedIDs, route.RateLimitedAccountIDs)
+	}
 	if exists && openAISessionRouteLeaseActive(route, time.Now()) {
 		return nil, OpenAIAccountScheduleDecision{}, ErrOpenAISessionRouteLeaseLost
 	}
@@ -837,7 +831,8 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 					decision.StickySessionHit = true
 				}
 			} else {
-				recoveryAuthorized := sameOpenAISessionRouteGeneration(recovery.exhaustedOwner, route)
+				_, rateLimited := req.sessionRateLimited[route.OwnerAccountID]
+				recoveryAuthorized := rateLimited || sameOpenAISessionRouteGeneration(recovery.exhaustedOwner, route)
 				if owner != nil && owner.IsSchedulable() && !recoveryAuthorized {
 					return nil, decision, ErrNoAvailableAccounts
 				}

@@ -61,6 +61,9 @@ type qualityQuestionView struct {
 }
 
 type qualityPlanView struct {
+	AccountID                 int64                 `json:"account_id"`
+	LatestStatus              string                `json:"latest_status"`
+	LatestAt                  *time.Time            `json:"latest_at"`
 	ID                        int64                 `json:"id"`
 	GroupID                   int64                 `json:"group_id"`
 	GroupName                 string                `json:"group_name"`
@@ -87,7 +90,7 @@ type qualityPlanView struct {
 }
 
 type qualityPlanRequest struct {
-	GroupID                   int64                 `json:"group_id"`
+	AccountID                 int64                 `json:"account_id"`
 	Name                      string                `json:"name"`
 	Model                     string                `json:"model"`
 	Endpoint                  string                `json:"endpoint"`
@@ -117,10 +120,10 @@ func (r qualityPlanRequest) params() service.QualityPlanParams {
 		})
 	}
 	return service.QualityPlanParams{
-		GroupID: r.GroupID, Name: r.Name, Model: r.Model, Endpoint: r.Endpoint, Effort: r.Effort,
+		AccountID: r.AccountID, Name: r.Name, Model: r.Model, Endpoint: r.Endpoint, Effort: r.Effort,
 		Enabled: r.Enabled, ScheduleEnabled: r.ScheduleEnabled, IntervalMinutes: r.IntervalMinutes,
 		PauseStart: r.PauseStart, PauseEnd: r.PauseEnd, Timezone: r.Timezone,
-		MaxAccounts: r.MaxAccounts, MaxSavedRounds: r.MaxSavedRounds,
+		MaxSavedRounds:    r.MaxSavedRounds,
 		QuarantineEnabled: r.QuarantineEnabled, QuarantineCooldownMinutes: r.QuarantineCooldownMinutes,
 		QuarantineFailRounds: r.QuarantineFailRounds, Questions: questions,
 	}
@@ -140,7 +143,7 @@ func qualityQuestionsToView(items []service.QualityQuestion) []qualityQuestionVi
 
 func qualityPlanToView(plan *service.QualityPlan, estimated int) qualityPlanView {
 	return qualityPlanView{
-		ID: plan.ID, GroupID: plan.GroupID, GroupName: plan.GroupName, Name: plan.Name,
+		ID: plan.ID, AccountID: plan.AccountID, LatestStatus: plan.LatestStatus, LatestAt: plan.LatestAt, GroupID: plan.GroupID, GroupName: plan.GroupName, Name: plan.Name,
 		Platform: plan.Platform, Model: plan.Model, Endpoint: plan.Endpoint, Effort: plan.Effort,
 		Enabled: plan.Enabled, ScheduleEnabled: plan.ScheduleEnabled, IntervalMinutes: plan.IntervalMinutes,
 		PauseStart: plan.PauseStart, PauseEnd: plan.PauseEnd, Timezone: plan.Timezone,
@@ -152,6 +155,8 @@ func qualityPlanToView(plan *service.QualityPlan, estimated int) qualityPlanView
 }
 
 type qualityRunView struct {
+	PlanRevision          int64          `json:"plan_revision"`
+	AccountID             int64          `json:"account_id"`
 	ID                    int64          `json:"id"`
 	PlanID                int64          `json:"plan_id"`
 	Trigger               string         `json:"trigger"`
@@ -170,6 +175,8 @@ type qualityRunView struct {
 }
 
 type qualityResultView struct {
+	QuestionTitle     string    `json:"question_title"`
+	Prompt            string    `json:"prompt"`
 	ID                int64     `json:"id"`
 	RunID             int64     `json:"run_id"`
 	AccountID         int64     `json:"account_id"`
@@ -194,7 +201,7 @@ func qualityResultsToView(results []*service.QualityResult) []qualityResultView 
 	for _, result := range results {
 		out = append(out, qualityResultView{
 			ID: result.ID, RunID: result.RunID, AccountID: result.AccountID,
-			QuestionID: result.QuestionID, Kind: result.Kind, Status: result.Status,
+			QuestionID: result.QuestionID, QuestionTitle: result.QuestionTitle, Prompt: result.Prompt, Kind: result.Kind, Status: result.Status,
 			Answer: result.Answer, Expected: result.Expected, Response: result.Response,
 			HasArtifact: result.ArtifactKey != "", ArtifactTruncated: result.ArtifactTruncated,
 			FirstTokenMs: result.FirstTokenMs, DurationMs: result.DurationMs,
@@ -218,7 +225,12 @@ func (h *QualityInspectionHandler) List(c *gin.Context) {
 		views = append(views, qualityPlanToView(plan, h.plans.Estimate(plan)))
 	}
 	settings, _ := h.settings.GetAllSettings(c.Request.Context())
-	response.Success(c, gin.H{"plans": views, "settings": qualitySettingsView(settings), "questions": qualityQuestionsToView(service.BuiltinQualityQuestions())})
+	accounts, err := h.repo.AccountOptions(c.Request.Context())
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, gin.H{"accounts": accounts, "plans": views, "settings": qualitySettingsView(settings), "questions": qualityQuestionsToView(service.BuiltinQualityQuestions())})
 }
 
 func (h *QualityInspectionHandler) Create(c *gin.Context) {
@@ -273,21 +285,8 @@ func (h *QualityInspectionHandler) Estimate(c *gin.Context) {
 		return
 	}
 	params := req.params()
-	accounts := params.MaxAccounts
-	if accounts < 1 {
-		accounts = 1
-	}
-	total := 0
-	for _, question := range params.Questions {
-		if question.Enabled {
-			rounds := question.Rounds
-			if rounds < 1 {
-				rounds = 1
-			}
-			total += rounds
-		}
-	}
-	response.Success(c, gin.H{"estimated_requests": total * accounts, "accounts": accounts})
+	total := h.plans.Estimate(&service.QualityPlan{Questions: params.Questions})
+	response.Success(c, gin.H{"estimated_requests": total, "accounts": 1})
 }
 
 // ---------- 轮次 ----------
@@ -298,14 +297,15 @@ func (h *QualityInspectionHandler) Run(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Confirmed bool `json:"confirmed"`
+		Confirmed bool  `json:"confirmed"`
+		Revision  int64 `json:"revision"`
 	}
 	_ = c.ShouldBindJSON(&body)
 	if !body.Confirmed {
 		response.BadRequest(c, "请先确认本轮会产生的请求数")
 		return
 	}
-	run, err := h.runner.RunManual(c.Request.Context(), id)
+	run, err := h.runner.RunManual(c.Request.Context(), id, body.Revision)
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -471,7 +471,7 @@ func (h *QualityInspectionHandler) Compare(c *gin.Context) {
 }
 
 func (h *QualityInspectionHandler) Questions(c *gin.Context) {
-	response.Success(c, gin.H{"questions": service.BuiltinQualityQuestions()})
+	response.Success(c, gin.H{"questions": qualityQuestionsToView(service.BuiltinQualityQuestions())})
 }
 
 // ---------- 剔除 ----------
@@ -527,7 +527,7 @@ func qualitySettingsView(settings *service.SystemSettings) gin.H {
 
 func qualityRunToView(run *service.QualityRun) qualityRunView {
 	return qualityRunView{
-		ID: run.ID, PlanID: run.PlanID, Trigger: run.Trigger, Status: run.Status,
+		ID: run.ID, PlanRevision: run.PlanRevision, AccountID: run.AccountID, PlanID: run.PlanID, Trigger: run.Trigger, Status: run.Status,
 		Model: run.Model, Effort: run.Effort, RequestCount: run.RequestCount, Message: run.Message,
 		Stats: run.Stats, ResolvedPlatform: run.ResolvedPlatform,
 		ResolvedUpstreamModel: run.ResolvedUpstreamModel, ResolvedEndpoint: run.ResolvedEndpoint,
@@ -550,7 +550,7 @@ func (h *QualityInspectionHandler) fail(c *gin.Context, err error) {
 		errors.Is(err, service.ErrQualityResultNotFound):
 		response.Error(c, http.StatusNotFound, "记录不存在")
 	case errors.Is(err, service.ErrQualityPlanConflict):
-		response.Error(c, http.StatusConflict, "计划冲突：该分组已有相同模型的计划，或配置已被他人修改")
+		response.Error(c, http.StatusConflict, "计划冲突：该账号已有相同模型的计划，或配置已被他人修改")
 	case errors.Is(err, service.ErrQualityStorageUnavailable):
 		response.Error(c, http.StatusBadRequest, "对象存储不可用：请先在系统设置中配置异步生图对象存储")
 	case errors.Is(err, service.ErrQualityCompositeUnresolved):

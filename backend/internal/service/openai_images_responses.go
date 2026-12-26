@@ -1017,7 +1017,7 @@ func (s *OpenAIGatewayService) handleOpenAIImagesErrorResponse(
 		shouldDisable,
 		false,
 	)
-	shouldFailover := shouldDisable || (account.IsOpenAIOAuthLike() && resp.StatusCode == http.StatusTooManyRequests && failoverErr.RetryableOnSameAccount)
+	shouldFailover := shouldDisable || (resp.StatusCode == http.StatusTooManyRequests && failoverErr.ShouldRetryNextAccount())
 	kind := "http_error"
 	if shouldFailover {
 		kind = "failover"

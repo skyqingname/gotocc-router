@@ -528,6 +528,9 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 						continue
 					}
 				}
+				if failoverErr.StatusCode == http.StatusTooManyRequests {
+					h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
+				}
 				h.gatewayService.RecordOpenAIAccountSwitch()
 				failedAccountIDs[account.ID] = struct{}{}
 				lastFailoverErr = failoverErr

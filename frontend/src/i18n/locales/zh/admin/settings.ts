@@ -93,7 +93,7 @@ export default {
         },
       qualityInspection: {
         title: '模型质量巡检',
-        description: '按分组对单个模型做定时巡检。关闭时不发起任何请求、不产生费用；开启后仍需配置巡检计划才会调用模型。',
+        description: '指定单个账号和模型，手动或定时检测。开启后需配置计划才会发送请求。',
         configureLink: '前往 模型质量巡检 配置计划',
         enabled: '启用模型质量巡检',
         enabledHint: '关闭后调度器停止、管理接口统一拒绝；已有计划与历史保留。',
@@ -101,7 +101,7 @@ export default {
         quarantineHint: '当前版本仅保存配置，不会剔除账号、更改调度或自动恢复账号。',
         cooldown: '默认冷却时长（分钟）',
         maxRequests: '单轮请求上限',
-        maxRequestsHint: '账号数 × 启用题目请求次数不能超过该值，保存与运行两处都会校验。',
+        maxRequestsHint: '每轮只检查一个账号。启用题目的请求次数之和不得超过此值。',
         stabilityRounds: '稳定性统计轮数',
         stabilityHint: '当前版本仅保存该配置。结果页展示各轮明细，尚未计算滚动通过率。',
       },

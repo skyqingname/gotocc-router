@@ -1,7 +1,7 @@
 import { onScopeDispose, watch, watchEffect } from 'vue'
 import type { ConsoleAppearance } from '@/types/appearance'
 import { resolveConsoleBackgroundURL } from '@/utils/consoleAppearance'
-import { consoleAccentPalette, consolePrimaryColors } from '@/utils/consoleAccent'
+import { consoleAccentPalette, consolePrimaryColors, DEFAULT_CONSOLE_ACCENT, normalizeConsoleAccent } from '@/utils/consoleAccent'
 import { consoleCardAlpha } from '@/utils/consoleAppearanceState'
 
 export function useConsoleAppearance(source: () => ConsoleAppearance): void {
@@ -34,7 +34,10 @@ export function useConsoleAppearance(source: () => ConsoleAppearance): void {
     consoleCardAlpha.value = 1 - percent(appearance.card_transparency ?? 0, 0) / 100
     root.style.setProperty('--console-card-alpha', String(consoleCardAlpha.value))
     root.toggleAttribute('data-console-transparent-cards', consoleCardAlpha.value < 1)
-    for (const [shade, channels] of Object.entries(consoleAccentPalette(appearance.accent_color))) {
+    const accent = normalizeConsoleAccent(appearance.accent_color)
+    const palette = consoleAccentPalette(accent)
+    root.style.setProperty('--console-primary-start', palette[accent === DEFAULT_CONSOLE_ACCENT ? 600 : 500]!)
+    for (const [shade, channels] of Object.entries(palette)) {
       root.style.setProperty('--console-accent-' + shade, channels)
     }
     const primary = consolePrimaryColors(appearance.accent_color, { alpha: consoleCardAlpha.value })
@@ -50,7 +53,7 @@ export function useConsoleAppearance(source: () => ConsoleAppearance): void {
     root.removeAttribute('data-console-transparent-cards')
     clearBackground()
     for (const key of ['--console-light-mask-alpha', '--console-dark-mask-alpha', '--console-card-alpha',
-      '--console-primary-foreground', '--console-primary-end',
+      '--console-primary-start', '--console-primary-foreground', '--console-primary-end',
       '--console-primary-dark-foreground', '--console-primary-dark-end',
       ...Object.keys(consoleAccentPalette(null)).map(shade => '--console-accent-' + shade)]) root.style.removeProperty(key)
   })

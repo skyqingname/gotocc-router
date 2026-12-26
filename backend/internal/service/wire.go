@@ -1314,7 +1314,6 @@ func ProvideQualityInspection(
 	groups *GroupService,
 	accounts *AccountService,
 	tester *AccountTestService,
-	compositeResolver *CompositeRouteResolver,
 	settings *SettingService,
 	imageSettings *ImageStorageSettingService,
 ) *QualityInspectionBundle {
@@ -1323,9 +1322,8 @@ func ProvideQualityInspection(
 		resolver = imageSettings.Resolver()
 	}
 	artifacts := NewQualityArtifactStore(resolver)
-	composite := NewQualityCompositeResolver(compositeResolver)
-	plans := NewQualityInspectionPlanService(repo, groups, artifacts, composite)
-	runner := NewQualityInspectionRunner(repo, plans, accounts, NewQualityProbe(tester), artifacts, composite, settings)
+	plans := NewQualityInspectionPlanService(repo, groups, artifacts, accounts)
+	runner := NewQualityInspectionRunner(repo, plans, NewQualityProbe(tester), artifacts, settings)
 	runner.Start(context.Background())
-	return &QualityInspectionBundle{Repo: repo, Plans: plans, Runner: runner, Artifacts: artifacts, Composite: composite}
+	return &QualityInspectionBundle{Repo: repo, Plans: plans, Runner: runner, Artifacts: artifacts}
 }

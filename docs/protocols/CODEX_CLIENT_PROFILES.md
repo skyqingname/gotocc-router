@@ -170,14 +170,11 @@ ordinary affinity even when the durable store is configured or unavailable.
 Native remote compaction inside a Responses generation retains that
 generation's ownership lifecycle.
 
-Recoverable failures retain the selected owner during existing bounded retry
-budgets. OAuth keeps its credential-refresh and transient-429 window. Native
-API keys use the existing same-account count for short transient 429s before
-migration, without parking that credential before its retry. A provider
-`Retry-After` beyond the existing short retry delay bound returns a retryable
-response to the client instead of scanning other owners. Explicit quota,
-administrative, authorization and model restrictions retain their own gates.
-Request/provider failures do not scan the account pool.
+Credential refresh retains its existing limits. A replayable upstream 429
+before output immediately selects another eligible account in the same group.
+Only an enabled account pool explicitly listing 429 with retries remaining can
+retry that account first. Neither OAuth nor a long provider `Retry-After`
+grants a same-account retry. Quota, authorization and model gates still apply.
 
 When an already permitted pre-output recovery exhausts the canonical owner's
 budget, that exhaustion remains bound to its authorization domain, session and
@@ -207,7 +204,7 @@ During WS passthrough migration, classify upstream failures before testing
 candidate acceptance. A `cyber_policy` rejection retains its risk-control mark,
 usage evidence and client event, with no retryable routing error, credential
 penalty or owner commit. Ordinary credential failures retain their account
-health effects. For an account-local 429 before output, an eligible alternative takes precedence over the default same-account retry. Explicit pool retry settings still apply, and declared shared limits retain their backoff.
+health effects. An upstream 429 excludes that account for the active session after any explicitly configured retries. A new session starts with the normal group priorities.
 An unavailable shadow credential owner can make the shadow ineligible, but a
 failed parent query cannot establish unavailability. Query failures stop
 selection, including candidate filtering, post-acquisition rechecks and wait

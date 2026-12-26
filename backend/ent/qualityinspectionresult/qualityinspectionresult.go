@@ -21,6 +21,10 @@ const (
 	FieldAccountID = "account_id"
 	// FieldQuestionID holds the string denoting the question_id field in the database.
 	FieldQuestionID = "question_id"
+	// FieldQuestionTitle holds the string denoting the question_title field in the database.
+	FieldQuestionTitle = "question_title"
+	// FieldPrompt holds the string denoting the prompt field in the database.
+	FieldPrompt = "prompt"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -60,6 +64,8 @@ var Columns = []string{
 	FieldPlanID,
 	FieldAccountID,
 	FieldQuestionID,
+	FieldQuestionTitle,
+	FieldPrompt,
 	FieldKind,
 	FieldStatus,
 	FieldAnswer,
@@ -89,6 +95,12 @@ func ValidColumn(column string) bool {
 var (
 	// QuestionIDValidator is a validator for the "question_id" field. It is called by the builders before save.
 	QuestionIDValidator func(string) error
+	// DefaultQuestionTitle holds the default value on creation for the "question_title" field.
+	DefaultQuestionTitle string
+	// QuestionTitleValidator is a validator for the "question_title" field. It is called by the builders before save.
+	QuestionTitleValidator func(string) error
+	// DefaultPrompt holds the default value on creation for the "prompt" field.
+	DefaultPrompt string
 	// DefaultKind holds the default value on creation for the "kind" field.
 	DefaultKind string
 	// KindValidator is a validator for the "kind" field. It is called by the builders before save.
@@ -153,6 +165,16 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 // ByQuestionID orders the results by the question_id field.
 func ByQuestionID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuestionID, opts...).ToFunc()
+}
+
+// ByQuestionTitle orders the results by the question_title field.
+func ByQuestionTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuestionTitle, opts...).ToFunc()
+}
+
+// ByPrompt orders the results by the prompt field.
+func ByPrompt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPrompt, opts...).ToFunc()
 }
 
 // ByKind orders the results by the kind field.

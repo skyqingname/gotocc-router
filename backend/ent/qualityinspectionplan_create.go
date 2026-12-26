@@ -56,6 +56,28 @@ func (_c *QualityInspectionPlanCreate) SetGroupID(v int64) *QualityInspectionPla
 	return _c
 }
 
+// SetNillableGroupID sets the "group_id" field if the given value is not nil.
+func (_c *QualityInspectionPlanCreate) SetNillableGroupID(v *int64) *QualityInspectionPlanCreate {
+	if v != nil {
+		_c.SetGroupID(*v)
+	}
+	return _c
+}
+
+// SetAccountID sets the "account_id" field.
+func (_c *QualityInspectionPlanCreate) SetAccountID(v int64) *QualityInspectionPlanCreate {
+	_c.mutation.SetAccountID(v)
+	return _c
+}
+
+// SetNillableAccountID sets the "account_id" field if the given value is not nil.
+func (_c *QualityInspectionPlanCreate) SetNillableAccountID(v *int64) *QualityInspectionPlanCreate {
+	if v != nil {
+		_c.SetAccountID(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *QualityInspectionPlanCreate) SetName(v string) *QualityInspectionPlanCreate {
 	_c.mutation.SetName(v)
@@ -405,9 +427,6 @@ func (_c *QualityInspectionPlanCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "QualityInspectionPlan.updated_at"`)}
 	}
-	if _, ok := _c.mutation.GroupID(); !ok {
-		return &ValidationError{Name: "group_id", err: errors.New(`ent: missing required field "QualityInspectionPlan.group_id"`)}
-	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "QualityInspectionPlan.name"`)}
 	}
@@ -537,6 +556,10 @@ func (_c *QualityInspectionPlanCreate) createSpec() (*QualityInspectionPlan, *sq
 	if value, ok := _c.mutation.GroupID(); ok {
 		_spec.SetField(qualityinspectionplan.FieldGroupID, field.TypeInt64, value)
 		_node.GroupID = value
+	}
+	if value, ok := _c.mutation.AccountID(); ok {
+		_spec.SetField(qualityinspectionplan.FieldAccountID, field.TypeInt64, value)
+		_node.AccountID = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(qualityinspectionplan.FieldName, field.TypeString, value)
@@ -689,6 +712,36 @@ func (u *QualityInspectionPlanUpsert) UpdateGroupID() *QualityInspectionPlanUpse
 // AddGroupID adds v to the "group_id" field.
 func (u *QualityInspectionPlanUpsert) AddGroupID(v int64) *QualityInspectionPlanUpsert {
 	u.Add(qualityinspectionplan.FieldGroupID, v)
+	return u
+}
+
+// ClearGroupID clears the value of the "group_id" field.
+func (u *QualityInspectionPlanUpsert) ClearGroupID() *QualityInspectionPlanUpsert {
+	u.SetNull(qualityinspectionplan.FieldGroupID)
+	return u
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *QualityInspectionPlanUpsert) SetAccountID(v int64) *QualityInspectionPlanUpsert {
+	u.Set(qualityinspectionplan.FieldAccountID, v)
+	return u
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *QualityInspectionPlanUpsert) UpdateAccountID() *QualityInspectionPlanUpsert {
+	u.SetExcluded(qualityinspectionplan.FieldAccountID)
+	return u
+}
+
+// AddAccountID adds v to the "account_id" field.
+func (u *QualityInspectionPlanUpsert) AddAccountID(v int64) *QualityInspectionPlanUpsert {
+	u.Add(qualityinspectionplan.FieldAccountID, v)
+	return u
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (u *QualityInspectionPlanUpsert) ClearAccountID() *QualityInspectionPlanUpsert {
+	u.SetNull(qualityinspectionplan.FieldAccountID)
 	return u
 }
 
@@ -1033,6 +1086,41 @@ func (u *QualityInspectionPlanUpsertOne) AddGroupID(v int64) *QualityInspectionP
 func (u *QualityInspectionPlanUpsertOne) UpdateGroupID() *QualityInspectionPlanUpsertOne {
 	return u.Update(func(s *QualityInspectionPlanUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// ClearGroupID clears the value of the "group_id" field.
+func (u *QualityInspectionPlanUpsertOne) ClearGroupID() *QualityInspectionPlanUpsertOne {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.ClearGroupID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *QualityInspectionPlanUpsertOne) SetAccountID(v int64) *QualityInspectionPlanUpsertOne {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// AddAccountID adds v to the "account_id" field.
+func (u *QualityInspectionPlanUpsertOne) AddAccountID(v int64) *QualityInspectionPlanUpsertOne {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.AddAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *QualityInspectionPlanUpsertOne) UpdateAccountID() *QualityInspectionPlanUpsertOne {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (u *QualityInspectionPlanUpsertOne) ClearAccountID() *QualityInspectionPlanUpsertOne {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.ClearAccountID()
 	})
 }
 
@@ -1587,6 +1675,41 @@ func (u *QualityInspectionPlanUpsertBulk) AddGroupID(v int64) *QualityInspection
 func (u *QualityInspectionPlanUpsertBulk) UpdateGroupID() *QualityInspectionPlanUpsertBulk {
 	return u.Update(func(s *QualityInspectionPlanUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// ClearGroupID clears the value of the "group_id" field.
+func (u *QualityInspectionPlanUpsertBulk) ClearGroupID() *QualityInspectionPlanUpsertBulk {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.ClearGroupID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *QualityInspectionPlanUpsertBulk) SetAccountID(v int64) *QualityInspectionPlanUpsertBulk {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// AddAccountID adds v to the "account_id" field.
+func (u *QualityInspectionPlanUpsertBulk) AddAccountID(v int64) *QualityInspectionPlanUpsertBulk {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.AddAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *QualityInspectionPlanUpsertBulk) UpdateAccountID() *QualityInspectionPlanUpsertBulk {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// ClearAccountID clears the value of the "account_id" field.
+func (u *QualityInspectionPlanUpsertBulk) ClearAccountID() *QualityInspectionPlanUpsertBulk {
+	return u.Update(func(s *QualityInspectionPlanUpsert) {
+		s.ClearAccountID()
 	})
 }
 

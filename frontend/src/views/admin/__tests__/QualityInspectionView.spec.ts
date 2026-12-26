@@ -9,11 +9,12 @@ import * as api from '@/api/admin/qualityInspection'
 import type { QualityPlan, QualityRun } from '@/api/admin/qualityInspection'
 
 vi.mock('@/api/admin/qualityInspection')
+vi.mock('@/api/admin/accounts', () => ({ getAvailableModels: async () => [{ id: 'gpt-5.1-codex' }] }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<main><slot /></main>' } }))
 const dialog = { props: ['show', 'title'], template: '<section v-if="show" role="dialog"><h2>{{ title }}</h2><slot name="header-actions" /><button @click="$emit(\'close\')">Close modal</button><slot /><slot name="footer" /></section>' }
 const question = { id: 'numeric', title: 'Calculation', kind: 'number' as const, prompt: '17 * 19', instructions: '', expected: '323', choices: [], unit: '', rounds: 1, enabled: true }
-const plan = (id: number): QualityPlan => ({ id, name: `Plan ${id}`, group_id: 1, group_name: 'Group one', platform: 'openai', model: 'gpt-5.1-codex', endpoint: 'any', effort: 'medium', enabled: true, schedule_enabled: false, interval_minutes: 60, pause_start: '22:00', pause_end: '09:00', timezone: 'Asia/Shanghai', max_accounts: 1, max_saved_rounds: 20, quarantine_enabled: false, quarantine_cooldown_minutes: 60, quarantine_fail_rounds: 2, revision: 1, questions: [{ ...question }], estimated_requests: 1, updated_at: '' })
-const run = (id: number): QualityRun => ({ id, plan_id: 1, trigger: 'manual', status: 'completed', model: 'gpt-5.1-codex', effort: 'medium', request_count: 1, message: '', stats: { verdict: 'pass' }, resolved_platform: 'openai', resolved_upstream_model: '', resolved_endpoint: '', resolved_source: '', started_at: null, finished_at: null })
+const plan = (id: number): QualityPlan => ({ id, name: `Plan ${id}`, account_id: 1, group_id: 0, group_name: '', latest_status: '', latest_at: null, platform: 'openai', model: 'gpt-5.1-codex', endpoint: 'any', effort: 'medium', enabled: true, schedule_enabled: false, interval_minutes: 60, pause_start: '22:00', pause_end: '09:00', timezone: 'Asia/Shanghai', max_saved_rounds: 20, quarantine_enabled: false, quarantine_cooldown_minutes: 60, quarantine_fail_rounds: 2, revision: 1, questions: [{ ...question }], estimated_requests: 1, updated_at: '' })
+const run = (id: number): QualityRun => ({ id, plan_id: 1, account_id: 1, plan_revision: 1, trigger: 'manual', status: 'completed', model: 'gpt-5.1-codex', effort: 'medium', request_count: 1, message: '', stats: { verdict: 'pass' }, resolved_platform: 'openai', resolved_upstream_model: '', resolved_endpoint: '', resolved_source: '', started_at: null, finished_at: null })
 let wrapper: VueWrapper
 function render(locale = 'en') {
   wrapper = mount(QualityInspectionView, { attachTo: document.body, global: { plugins: [createPinia(), createI18n({ legacy: false, locale, messages: { en, zh }, warnHtmlMessage: false })], stubs: { BaseDialog: dialog, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
@@ -26,8 +27,7 @@ async function action(key: string) {
 }
 beforeEach(() => {
   vi.resetAllMocks()
-  vi.mocked(api.listQualityPlans).mockResolvedValue({ plans: [plan(1)], questions: [question], settings: { enabled: true, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 30, stability_rounds: 5 } })
-  vi.mocked(api.listQualityGroupOptions).mockResolvedValue([{ id: 1, name: 'Group one', platform: 'openai' }])
+  vi.mocked(api.listQualityPlans).mockResolvedValue({ plans: [plan(1)], accounts: [{ id: 1, name: 'Account one', type: 'apikey', platform: 'openai', available: true }], questions: [question], settings: { enabled: true, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 30, stability_rounds: 5 } })
   vi.mocked(api.listQualityRuns).mockResolvedValue([])
   vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results: [] })
 })
@@ -39,7 +39,7 @@ describe('quality inspection admin workflow', () => {
   it('localizes controls and explains the implemented feature limits', async () => {
     render(); await flushPromises()
     expect(wrapper.text()).toContain('Model quality inspection')
-    expect(wrapper.text()).toContain('does not change account scheduling')
+    expect(wrapper.text()).toContain('one upstream account and model')
     expect(wrapper.text()).not.toContain('新建计划')
     expect(wrapper.find('select').exists()).toBe(false)
   })
@@ -47,14 +47,19 @@ describe('quality inspection admin workflow', () => {
     render(); await flushPromises(); await button('New plan').trigger('click')
     const dialog = wrapper.find('[role="dialog"]')
     await dialog.find('input[name="plan-name"]').setValue('Weekday inspection')
-    await dialog.find('input[name="plan-model"]').setValue('gpt-5.1-codex')
+    const [account, model, template] = dialog.findAllComponents({ name: 'Select' })
+    account.vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    model.vm.$emit('update:modelValue', 'gpt-5.1-codex')
+    template.vm.$emit('update:modelValue', 'numeric')
+    await flushPromises()
     await button('Save').trigger('click'); await flushPromises()
-    expect(api.createQualityPlan).toHaveBeenCalledWith(expect.objectContaining({ name: 'Weekday inspection', model: 'gpt-5.1-codex', group_id: 1, questions: [question], schedule_enabled: false }))
+    expect(api.createQualityPlan).toHaveBeenCalledWith(expect.objectContaining({ name: 'Weekday inspection', model: 'gpt-5.1-codex', account_id: 1, questions: [{ ...question, id: expect.any(String) }], schedule_enabled: false }))
     expect(api.listQualityPlans).toHaveBeenCalledTimes(2) // initial + successful save, no duplicate bank load
   })
   it('does not issue a billable run when confirmation is cancelled', async () => {
     render(); await flushPromises(); await action('run')
-    expect(wrapper.find('[role="dialog"]').text()).toContain('billable requests')
+    expect(wrapper.find('[role="dialog"]').text()).toContain('Charges may apply')
     expect(api.runQualityPlan).not.toHaveBeenCalled()
     await button('Cancel').trigger('click'); await flushPromises()
     expect(api.runQualityPlan).not.toHaveBeenCalled()
@@ -63,7 +68,7 @@ describe('quality inspection admin workflow', () => {
   it('runs only after confirmation and reports its history', async () => {
     render(); await flushPromises(); await action('run')
     await button('Confirm').trigger('click'); await flushPromises()
-    expect(api.runQualityPlan).toHaveBeenCalledExactlyOnceWith(1, true)
+    expect(api.runQualityPlan).toHaveBeenCalledExactlyOnceWith(1, true, 1)
     expect(api.listQualityRuns).toHaveBeenCalledWith(1)
   })
   it('requires explicit confirmation before deleting a plan', async () => {

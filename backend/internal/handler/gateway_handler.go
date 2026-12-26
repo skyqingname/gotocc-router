@@ -545,7 +545,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						h.handleFailoverExhausted(c, failoverErr, service.PlatformGemini, true)
 						return
 					}
-					action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+					action := fs.handleAccountFailure(c.Request.Context(), h.gatewayService, apiKey.GroupID, sessionKey, account, failoverErr)
 					switch action {
 					case FailoverContinue:
 						if h.gatewayService.ShouldClearStickyAccount(account, reqModel) {
@@ -1325,7 +1325,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						h.handleFailoverExhausted(c, failoverErr, account.Platform, true)
 						return
 					}
-					action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+					action := fs.handleAccountFailure(c.Request.Context(), h.gatewayService, schedAPIKey.GroupID, sessionKey, account, failoverErr)
 					switch action {
 					case FailoverContinue:
 						if h.gatewayService.ShouldClearStickyAccount(account, schedReqModel) {

@@ -705,7 +705,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 				return nil, newOpenAIUpstreamFailoverError(account, resp.StatusCode, resp.Header, respBody, upstreamMsg, false)
 			}
 		} else if (canSwitch && s.codexAutoSwitch(account, resp.StatusCode, respBody)) ||
-			(shouldFailover && (turn == 1 || resp.StatusCode == http.StatusTooManyRequests || isOpenAIRelayIncompatible400(account, resp.StatusCode, upstreamMsg, respBody)) && !isOpenAIHTTPCapacityShed(resp.StatusCode, upstreamMsg, respBody)) {
+			(shouldFailover && (turn == 1 || resp.StatusCode == http.StatusTooManyRequests || isOpenAIRelayIncompatible400(account, resp.StatusCode, upstreamMsg, respBody)) && (resp.StatusCode == http.StatusTooManyRequests || !isOpenAIHTTPCapacityShed(resp.StatusCode, upstreamMsg, respBody))) {
 			return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, respBody)
 		}
 		if account.Platform != PlatformGrok && (shouldFailover || shouldCooldownOpenAITransientUpstreamError(resp.StatusCode, respBody)) {
@@ -994,7 +994,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 				}
 			}
 			if !wroteDownstream && ((canSwitch && s.codexAutoSwitch(account, 0, upstreamMessage)) ||
-				(shouldFailover && (turn == 1 || statusCode == http.StatusTooManyRequests) && !requestScopedCapacity)) {
+				(shouldFailover && (statusCode == http.StatusTooManyRequests || (turn == 1 && !requestScopedCapacity)))) {
 				if account.Platform == PlatformGrok {
 					return nil, newOpenAIUpstreamFailoverError(account, statusCode, resp.Header, upstreamMessage, errMessage, false)
 				}

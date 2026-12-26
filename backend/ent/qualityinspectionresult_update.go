@@ -104,6 +104,34 @@ func (_u *QualityInspectionResultUpdate) SetNillableQuestionID(v *string) *Quali
 	return _u
 }
 
+// SetQuestionTitle sets the "question_title" field.
+func (_u *QualityInspectionResultUpdate) SetQuestionTitle(v string) *QualityInspectionResultUpdate {
+	_u.mutation.SetQuestionTitle(v)
+	return _u
+}
+
+// SetNillableQuestionTitle sets the "question_title" field if the given value is not nil.
+func (_u *QualityInspectionResultUpdate) SetNillableQuestionTitle(v *string) *QualityInspectionResultUpdate {
+	if v != nil {
+		_u.SetQuestionTitle(*v)
+	}
+	return _u
+}
+
+// SetPrompt sets the "prompt" field.
+func (_u *QualityInspectionResultUpdate) SetPrompt(v string) *QualityInspectionResultUpdate {
+	_u.mutation.SetPrompt(v)
+	return _u
+}
+
+// SetNillablePrompt sets the "prompt" field if the given value is not nil.
+func (_u *QualityInspectionResultUpdate) SetNillablePrompt(v *string) *QualityInspectionResultUpdate {
+	if v != nil {
+		_u.SetPrompt(*v)
+	}
+	return _u
+}
+
 // SetKind sets the "kind" field.
 func (_u *QualityInspectionResultUpdate) SetKind(v string) *QualityInspectionResultUpdate {
 	_u.mutation.SetKind(v)
@@ -358,6 +386,11 @@ func (_u *QualityInspectionResultUpdate) check() error {
 			return &ValidationError{Name: "question_id", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.QuestionTitle(); ok {
+		if err := qualityinspectionresult.QuestionTitleValidator(v); err != nil {
+			return &ValidationError{Name: "question_title", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_title": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Kind(); ok {
 		if err := qualityinspectionresult.KindValidator(v); err != nil {
 			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.kind": %w`, err)}
@@ -423,6 +456,12 @@ func (_u *QualityInspectionResultUpdate) sqlSave(ctx context.Context) (_node int
 	}
 	if value, ok := _u.mutation.QuestionID(); ok {
 		_spec.SetField(qualityinspectionresult.FieldQuestionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionTitle(); ok {
+		_spec.SetField(qualityinspectionresult.FieldQuestionTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Prompt(); ok {
+		_spec.SetField(qualityinspectionresult.FieldPrompt, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(qualityinspectionresult.FieldKind, field.TypeString, value)
@@ -571,6 +610,34 @@ func (_u *QualityInspectionResultUpdateOne) SetQuestionID(v string) *QualityInsp
 func (_u *QualityInspectionResultUpdateOne) SetNillableQuestionID(v *string) *QualityInspectionResultUpdateOne {
 	if v != nil {
 		_u.SetQuestionID(*v)
+	}
+	return _u
+}
+
+// SetQuestionTitle sets the "question_title" field.
+func (_u *QualityInspectionResultUpdateOne) SetQuestionTitle(v string) *QualityInspectionResultUpdateOne {
+	_u.mutation.SetQuestionTitle(v)
+	return _u
+}
+
+// SetNillableQuestionTitle sets the "question_title" field if the given value is not nil.
+func (_u *QualityInspectionResultUpdateOne) SetNillableQuestionTitle(v *string) *QualityInspectionResultUpdateOne {
+	if v != nil {
+		_u.SetQuestionTitle(*v)
+	}
+	return _u
+}
+
+// SetPrompt sets the "prompt" field.
+func (_u *QualityInspectionResultUpdateOne) SetPrompt(v string) *QualityInspectionResultUpdateOne {
+	_u.mutation.SetPrompt(v)
+	return _u
+}
+
+// SetNillablePrompt sets the "prompt" field if the given value is not nil.
+func (_u *QualityInspectionResultUpdateOne) SetNillablePrompt(v *string) *QualityInspectionResultUpdateOne {
+	if v != nil {
+		_u.SetPrompt(*v)
 	}
 	return _u
 }
@@ -842,6 +909,11 @@ func (_u *QualityInspectionResultUpdateOne) check() error {
 			return &ValidationError{Name: "question_id", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.QuestionTitle(); ok {
+		if err := qualityinspectionresult.QuestionTitleValidator(v); err != nil {
+			return &ValidationError{Name: "question_title", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_title": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Kind(); ok {
 		if err := qualityinspectionresult.KindValidator(v); err != nil {
 			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.kind": %w`, err)}
@@ -924,6 +996,12 @@ func (_u *QualityInspectionResultUpdateOne) sqlSave(ctx context.Context) (_node 
 	}
 	if value, ok := _u.mutation.QuestionID(); ok {
 		_spec.SetField(qualityinspectionresult.FieldQuestionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionTitle(); ok {
+		_spec.SetField(qualityinspectionresult.FieldQuestionTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Prompt(); ok {
+		_spec.SetField(qualityinspectionresult.FieldPrompt, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(qualityinspectionresult.FieldKind, field.TypeString, value)

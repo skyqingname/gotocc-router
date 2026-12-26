@@ -46,6 +46,34 @@ func (_c *QualityInspectionResultCreate) SetQuestionID(v string) *QualityInspect
 	return _c
 }
 
+// SetQuestionTitle sets the "question_title" field.
+func (_c *QualityInspectionResultCreate) SetQuestionTitle(v string) *QualityInspectionResultCreate {
+	_c.mutation.SetQuestionTitle(v)
+	return _c
+}
+
+// SetNillableQuestionTitle sets the "question_title" field if the given value is not nil.
+func (_c *QualityInspectionResultCreate) SetNillableQuestionTitle(v *string) *QualityInspectionResultCreate {
+	if v != nil {
+		_c.SetQuestionTitle(*v)
+	}
+	return _c
+}
+
+// SetPrompt sets the "prompt" field.
+func (_c *QualityInspectionResultCreate) SetPrompt(v string) *QualityInspectionResultCreate {
+	_c.mutation.SetPrompt(v)
+	return _c
+}
+
+// SetNillablePrompt sets the "prompt" field if the given value is not nil.
+func (_c *QualityInspectionResultCreate) SetNillablePrompt(v *string) *QualityInspectionResultCreate {
+	if v != nil {
+		_c.SetPrompt(*v)
+	}
+	return _c
+}
+
 // SetKind sets the "kind" field.
 func (_c *QualityInspectionResultCreate) SetKind(v string) *QualityInspectionResultCreate {
 	_c.mutation.SetKind(v)
@@ -277,6 +305,14 @@ func (_c *QualityInspectionResultCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *QualityInspectionResultCreate) defaults() {
+	if _, ok := _c.mutation.QuestionTitle(); !ok {
+		v := qualityinspectionresult.DefaultQuestionTitle
+		_c.mutation.SetQuestionTitle(v)
+	}
+	if _, ok := _c.mutation.Prompt(); !ok {
+		v := qualityinspectionresult.DefaultPrompt
+		_c.mutation.SetPrompt(v)
+	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		v := qualityinspectionresult.DefaultKind
 		_c.mutation.SetKind(v)
@@ -345,6 +381,17 @@ func (_c *QualityInspectionResultCreate) check() error {
 		if err := qualityinspectionresult.QuestionIDValidator(v); err != nil {
 			return &ValidationError{Name: "question_id", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_id": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.QuestionTitle(); !ok {
+		return &ValidationError{Name: "question_title", err: errors.New(`ent: missing required field "QualityInspectionResult.question_title"`)}
+	}
+	if v, ok := _c.mutation.QuestionTitle(); ok {
+		if err := qualityinspectionresult.QuestionTitleValidator(v); err != nil {
+			return &ValidationError{Name: "question_title", err: fmt.Errorf(`ent: validator failed for field "QualityInspectionResult.question_title": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Prompt(); !ok {
+		return &ValidationError{Name: "prompt", err: errors.New(`ent: missing required field "QualityInspectionResult.prompt"`)}
 	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "QualityInspectionResult.kind"`)}
@@ -454,6 +501,14 @@ func (_c *QualityInspectionResultCreate) createSpec() (*QualityInspectionResult,
 	if value, ok := _c.mutation.QuestionID(); ok {
 		_spec.SetField(qualityinspectionresult.FieldQuestionID, field.TypeString, value)
 		_node.QuestionID = value
+	}
+	if value, ok := _c.mutation.QuestionTitle(); ok {
+		_spec.SetField(qualityinspectionresult.FieldQuestionTitle, field.TypeString, value)
+		_node.QuestionTitle = value
+	}
+	if value, ok := _c.mutation.Prompt(); ok {
+		_spec.SetField(qualityinspectionresult.FieldPrompt, field.TypeString, value)
+		_node.Prompt = value
 	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(qualityinspectionresult.FieldKind, field.TypeString, value)
@@ -626,6 +681,30 @@ func (u *QualityInspectionResultUpsert) SetQuestionID(v string) *QualityInspecti
 // UpdateQuestionID sets the "question_id" field to the value that was provided on create.
 func (u *QualityInspectionResultUpsert) UpdateQuestionID() *QualityInspectionResultUpsert {
 	u.SetExcluded(qualityinspectionresult.FieldQuestionID)
+	return u
+}
+
+// SetQuestionTitle sets the "question_title" field.
+func (u *QualityInspectionResultUpsert) SetQuestionTitle(v string) *QualityInspectionResultUpsert {
+	u.Set(qualityinspectionresult.FieldQuestionTitle, v)
+	return u
+}
+
+// UpdateQuestionTitle sets the "question_title" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsert) UpdateQuestionTitle() *QualityInspectionResultUpsert {
+	u.SetExcluded(qualityinspectionresult.FieldQuestionTitle)
+	return u
+}
+
+// SetPrompt sets the "prompt" field.
+func (u *QualityInspectionResultUpsert) SetPrompt(v string) *QualityInspectionResultUpsert {
+	u.Set(qualityinspectionresult.FieldPrompt, v)
+	return u
+}
+
+// UpdatePrompt sets the "prompt" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsert) UpdatePrompt() *QualityInspectionResultUpsert {
+	u.SetExcluded(qualityinspectionresult.FieldPrompt)
 	return u
 }
 
@@ -934,6 +1013,34 @@ func (u *QualityInspectionResultUpsertOne) SetQuestionID(v string) *QualityInspe
 func (u *QualityInspectionResultUpsertOne) UpdateQuestionID() *QualityInspectionResultUpsertOne {
 	return u.Update(func(s *QualityInspectionResultUpsert) {
 		s.UpdateQuestionID()
+	})
+}
+
+// SetQuestionTitle sets the "question_title" field.
+func (u *QualityInspectionResultUpsertOne) SetQuestionTitle(v string) *QualityInspectionResultUpsertOne {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.SetQuestionTitle(v)
+	})
+}
+
+// UpdateQuestionTitle sets the "question_title" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsertOne) UpdateQuestionTitle() *QualityInspectionResultUpsertOne {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.UpdateQuestionTitle()
+	})
+}
+
+// SetPrompt sets the "prompt" field.
+func (u *QualityInspectionResultUpsertOne) SetPrompt(v string) *QualityInspectionResultUpsertOne {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.SetPrompt(v)
+	})
+}
+
+// UpdatePrompt sets the "prompt" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsertOne) UpdatePrompt() *QualityInspectionResultUpsertOne {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.UpdatePrompt()
 	})
 }
 
@@ -1439,6 +1546,34 @@ func (u *QualityInspectionResultUpsertBulk) SetQuestionID(v string) *QualityInsp
 func (u *QualityInspectionResultUpsertBulk) UpdateQuestionID() *QualityInspectionResultUpsertBulk {
 	return u.Update(func(s *QualityInspectionResultUpsert) {
 		s.UpdateQuestionID()
+	})
+}
+
+// SetQuestionTitle sets the "question_title" field.
+func (u *QualityInspectionResultUpsertBulk) SetQuestionTitle(v string) *QualityInspectionResultUpsertBulk {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.SetQuestionTitle(v)
+	})
+}
+
+// UpdateQuestionTitle sets the "question_title" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsertBulk) UpdateQuestionTitle() *QualityInspectionResultUpsertBulk {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.UpdateQuestionTitle()
+	})
+}
+
+// SetPrompt sets the "prompt" field.
+func (u *QualityInspectionResultUpsertBulk) SetPrompt(v string) *QualityInspectionResultUpsertBulk {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.SetPrompt(v)
+	})
+}
+
+// UpdatePrompt sets the "prompt" field to the value that was provided on create.
+func (u *QualityInspectionResultUpsertBulk) UpdatePrompt() *QualityInspectionResultUpsertBulk {
+	return u.Update(func(s *QualityInspectionResultUpsert) {
+		s.UpdatePrompt()
 	})
 }
 

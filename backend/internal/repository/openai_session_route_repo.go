@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
+	"github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -31,7 +32,7 @@ type OpenAISessionRouteRepository struct {
 const openAISessionRouteCachePrefix = "openai_session_route:"
 
 const openAISessionRouteColumns = `authz_domain, session_digest, owner_account_id, generation,
-	route_status, migration_reason, COALESCE(candidate_account_id, 0), lease_id, lease_expires_at`
+	route_status, migration_reason, COALESCE(candidate_account_id, 0), lease_id, lease_expires_at, rate_limited_account_ids`
 
 // NewOpenAISessionRouteRepository keeps the existing wiring signature; the
 // former cache TTL is unused because authoritative reads go directly to SQL.
@@ -75,6 +76,7 @@ func scanOpenAISessionRoute(scanner openAIRouteScanner) (service.OpenAISessionRo
 		&candidate,
 		&route.LeaseID,
 		&leaseExp,
+		pq.Array(&route.RateLimitedAccountIDs),
 	); err != nil {
 		return service.OpenAISessionRoute{}, err
 	}

@@ -286,6 +286,9 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 				continue
 			}
 		}
+		if failoverErr.StatusCode == http.StatusTooManyRequests {
+			h.gatewayService.RememberSession429(c.Request.Context(), apiKey.GroupID, sessionHash, account.ID)
+		}
 		h.gatewayService.RecordOpenAIAccountSwitch()
 		failedAccountIDs[account.ID] = struct{}{}
 		lastFailoverErr = failoverErr
