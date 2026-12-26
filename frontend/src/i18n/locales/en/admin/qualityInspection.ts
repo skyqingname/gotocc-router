@@ -52,6 +52,7 @@ export default {
     "questions": "Questions",
     "rounds": "Requests",
     "expected": "Expected answer",
+    "expectedPlaceholder": "Select expected answer",
     "prompt": "Prompt",
     "estimateHint": "Estimated requests per round",
     "cancel": "Cancel",

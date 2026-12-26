@@ -344,12 +344,22 @@ WHERE id = $1 AND user_id = $2
 	return t, nil
 }
 
+// A user may have no titles yet. Serialize title limits and default selection
+// on the owner row, including titles saved from an invoice application.
+func lockInvoiceTitleOwner(ctx context.Context, tx *sql.Tx, userID int64) error {
+	var id int64
+	return tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID).Scan(&id)
+}
+
 func (r *invoiceRepository) CreateTitle(ctx context.Context, userID int64, input service.InvoiceTitleInput, maxTitles int) (*service.InvoiceTitle, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := lockInvoiceTitleOwner(ctx, tx, userID); err != nil {
+		return nil, err
+	}
 
 	var count int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoice_titles WHERE user_id = $1`, userID).Scan(&count); err != nil {
@@ -386,6 +396,9 @@ func (r *invoiceRepository) UpdateTitle(ctx context.Context, userID, id int64, i
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := lockInvoiceTitleOwner(ctx, tx, userID); err != nil {
+		return nil, err
+	}
 
 	var existingID int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM invoice_titles WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&existingID); err != nil {
@@ -437,6 +450,9 @@ func (r *invoiceRepository) SetDefaultTitle(ctx context.Context, userID, id int6
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := lockInvoiceTitleOwner(ctx, tx, userID); err != nil {
+		return nil, err
+	}
 
 	var exists int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM invoice_titles WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&exists); err != nil {
@@ -732,21 +748,31 @@ func (r *invoiceRepository) CreateRequest(
 	var titleID sql.NullInt64
 	if input.TitleID != nil && *input.TitleID > 0 {
 		var owned int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM invoice_titles WHERE id = $1 AND user_id = $2`, *input.TitleID, user.ID).Scan(&owned)
-		if err == nil {
-			titleID = sql.NullInt64{Int64: owned, Valid: true}
+		err := tx.QueryRowContext(ctx, `SELECT id FROM invoice_titles WHERE id = $1 AND user_id = $2 FOR KEY SHARE`, *input.TitleID, user.ID).Scan(&owned)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrInvoiceTitleNotFound
 		}
+		if err != nil {
+			return nil, err
+		}
+		titleID = sql.NullInt64{Int64: owned, Valid: true}
 	} else if input.SaveTitle {
+		if err := lockInvoiceTitleOwner(ctx, tx, user.ID); err != nil {
+			return nil, err
+		}
 		var count int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoice_titles WHERE user_id = $1`, user.ID).Scan(&count); err == nil && count < maxTitles {
-			var newTitleID int64
-			if err := tx.QueryRowContext(ctx, `
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoice_titles WHERE user_id = $1`, user.ID).Scan(&count); err != nil {
+			return nil, err
+		}
+		if count >= maxTitles {
+			return nil, service.ErrInvoiceTitleLimit
+		}
+		if err := tx.QueryRowContext(ctx, `
 INSERT INTO invoice_titles (user_id, title_type, title_name, tax_id, email, is_default)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
-`, user.ID, input.TitleType, input.TitleName, input.TaxID, input.RecipientEmail, count == 0).Scan(&newTitleID); err == nil {
-				titleID = sql.NullInt64{Int64: newTitleID, Valid: true}
-			}
+`, user.ID, input.TitleType, input.TitleName, input.TaxID, input.RecipientEmail, count == 0).Scan(&titleID); err != nil {
+			return nil, err
 		}
 	}
 

@@ -40,6 +40,7 @@ func registerAdminSupportRoutes(admin *gin.RouterGroup, h *handler.Handlers, set
 	support.GET("/announcements", h.Announcement.List)
 	support.GET("/redeem/history", h.Redeem.GetHistory)
 	support.GET("/redeem/activity", h.CanvasCard.Activity)
+	support.GET("/redeem/group-balances", h.Redeem.GetGroupBalances)
 	support.GET("/subscriptions", h.Subscription.List)
 	support.GET("/subscriptions/active", h.Subscription.GetActive)
 	support.GET("/subscriptions/progress", h.Subscription.GetProgress)

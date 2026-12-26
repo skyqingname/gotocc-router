@@ -1160,6 +1160,7 @@ const {
 })
 
 const selectingAllResults = ref(false)
+const bulkMutationPending = ref(false)
 const selectedAllResultIDs = ref<Set<number> | null>(null)
 const selectionRequestVersion = ref(0)
 const allResultsSelected = computed(() => {
@@ -1780,8 +1781,10 @@ const toggleSelectAllVisible = (event: Event) => {
   toggleVisible(target.checked)
 }
 const handleBulkDelete = async () => {
+  if (bulkMutationPending.value) return
   const accountIds = [...selIds.value]
   if (!confirm(t('admin.accounts.bulkActions.confirmDelete', { count: accountIds.length }))) return
+  bulkMutationPending.value = true
   try {
     const result = await adminAPI.accounts.batchDelete(accountIds)
     if (result.failed > 0) {
@@ -1798,10 +1801,14 @@ const handleBulkDelete = async () => {
   } catch (error) {
     console.error('Failed to bulk delete accounts:', error)
     appStore.showError(String(error))
+  } finally {
+    bulkMutationPending.value = false
   }
 }
 const handleBulkResetStatus = async () => {
+  if (bulkMutationPending.value) return
   if (!confirm(t('common.confirm'))) return
+  bulkMutationPending.value = true
   try {
     const result = await adminAPI.accounts.batchClearError(selIds.value)
     if (result.failed > 0) {
@@ -1814,11 +1821,15 @@ const handleBulkResetStatus = async () => {
   } catch (error) {
     console.error('Failed to bulk reset status:', error)
     appStore.showError(String(error))
+  } finally {
+    bulkMutationPending.value = false
   }
 }
 const handleBulkRefreshToken = async () => {
+  if (bulkMutationPending.value) return
   if (!confirm(t('common.confirm'))) return
   const accountIds = [...selIds.value]
+  bulkMutationPending.value = true
   try {
     const result = await adminAPI.accounts.batchRefresh(accountIds)
     if (result.failed > 0) {
@@ -1833,6 +1844,8 @@ const handleBulkRefreshToken = async () => {
   } catch (error) {
     console.error('Failed to bulk refresh token:', error)
     appStore.showError(String(error))
+  } finally {
+    bulkMutationPending.value = false
   }
 }
 const updateSchedulableInList = (accountIds: number[], schedulable: boolean) => {

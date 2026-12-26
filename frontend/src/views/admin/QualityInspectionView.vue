@@ -277,9 +277,9 @@
                     <div><span class="input-label">{{ copy.rounds }}</span><Select v-model="q.rounds" :options="roundOptions" :searchable="false" :aria-label="copy.rounds" /></div>
                   </div>
                   <label class="block"><span class="input-label">{{ copy.prompt }}</span><textarea v-model="q.prompt" class="input min-h-24 resize-y text-sm" rows="3" :placeholder="copy.promptExample" /></label>
-                  <label v-if="q.kind === 'choice'" class="block"><span class="input-label">{{ copy.choices }}</span><input class="input" :value="q.choices.join(', ')" placeholder="A, B, C" @change="q.choices = ($event.target as HTMLInputElement).value.split(/[,，\s]+/).filter(Boolean)" /></label>
+                  <label v-if="q.kind === 'choice'" class="block"><span class="input-label">{{ copy.choices }}</span><input class="input" :value="q.choices.join(', ')" placeholder="A, B, C" @change="setChoices(q, ($event.target as HTMLInputElement).value)" /></label>
                   <div v-if="showExpectedField(q)" class="flex flex-wrap items-start gap-3">
-                    <label class="min-w-0 flex-1"><span class="input-label">{{ copy.expected }}</span><textarea v-model="q.expected" class="input resize-y font-mono text-sm" :rows="q.kind === 'json' ? 3 : 1" /></label>
+                    <label class="min-w-0 flex-1"><span class="input-label">{{ copy.expected }}</span><Select v-if="q.kind === 'choice'" v-model="q.expected" :options="q.choices.map(value => ({ value, label: value }))" :placeholder="copy.expectedPlaceholder" :searchable="false" :aria-label="copy.expected" /><textarea v-else v-model="q.expected" class="input resize-y font-mono text-sm" :rows="q.kind === 'json' ? 3 : 1" /></label>
                     <label v-if="q.kind === 'number'" class="w-28"><span class="input-label">{{ copy.unit }}</span><input v-model="q.unit" class="input" maxlength="16" /></label>
                   </div>
                   <p class="text-xs leading-5 surface-muted">{{ t(`admin.qualityInspection.rules.${q.kind}`) }}</p>
@@ -713,6 +713,11 @@ function addQuestion(source?: QualityQuestion) {
   items.push(q)
   editingQuestion.value = id
 }
+function setChoices(question: QualityQuestion, input: string) {
+  question.choices = [...new Set(input.split(/[,，\s]+/).filter(Boolean))]
+  if (!question.choices.includes(question.expected)) question.expected = ''
+}
+
 function changeKind(q: QualityQuestion, kind: QualityQuestion['kind']) {
   q.kind = kind
   if (!showExpectedField(q)) q.expected = ''
@@ -724,7 +729,7 @@ const draftIssue = computed(() => {
   if (!p || !p.account_id || !p.model.trim()) return copy.value.missingTarget
   if (!p.questions.some(q => q.enabled)) return copy.value.missingQuestions
   const index = p.questions.findIndex(q => !q.title.trim() || !q.prompt.trim() ||
-    (showExpectedField(q) && !q.expected.trim()) || (q.kind === 'choice' && !q.choices.length))
+    (showExpectedField(q) && !q.expected.trim()) || (q.kind === 'choice' && !q.choices.includes(q.expected)))
   return index < 0 ? '' : t('admin.qualityInspection.incompleteQuestion', { n: index + 1 })
 })
 const effortOptions = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((value) => ({ value, label: value }))

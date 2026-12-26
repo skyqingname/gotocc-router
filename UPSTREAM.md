@@ -6,6 +6,16 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.32+custom.003` (2026-12-26, branch `codex/release-0.2.32-custom.003-inspection`)
+builds on owned main `4bc06d2037c23748dfccfd6d48b837e3bbd252ca` (PRs #105 and #106)
+and integrates `LuckyKuang/sub2api-plus v0.2.32+custom.003` at
+`6433da57813ed392954878cc17a9ecf5b1779983`. Group balance admission and fixed charges, the Codex
+0.180.0 baseline and per-turn WebSocket metadata are integrated. GoToCC retains
+its Vue console and release tooling. The alternative React console, flavor switch,
+frontend migration inventory and upstream validation workflows are excluded.
+Migrations 364–366 add invoices, session rate-limit exclusions and single-account
+inspection. Legacy inspection plans are paused until an account is selected.
+
 GoToCC `0.2.32+custom.002` (2026-12-25, branch `codex/release-0.2.32-custom.002-welfare`)
 builds on owned main `9b1633d6e280786d90648ae322fa30a81404f9de` (`v0.2.32+custom.001`)
 and retains `LuckyKuang/sub2api-plus v0.2.32+custom.001` at

@@ -839,7 +839,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			firstClientMessage = aliasedBody
 		}
 	}
-	accountScopedFirst, accountScoped, scopeErr := mapCodexOutboundMetadata(ctx, c, account, firstClientMessage)
+	accountScopedFirst, accountScoped, scopeErr := s.mapCodexOutboundMetadata(ctx, c, account, firstClientMessage)
 	if scopeErr != nil {
 		return NewOpenAIWSClientCloseError(coderws.StatusInternalError, "websocket identity preparation failed", scopeErr)
 	}
@@ -963,6 +963,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if buildHdrErr != nil {
 		return fmt.Errorf("build ws headers: %w", buildHdrErr)
 	}
+	firstClientMessage = sanitizeOpenAIWSSessionAttributionBytes(firstClientMessage, openAIWSSessionAttributionAllowed(openAIWSFrameIsTurn(firstClientMessage), wsURL, headers))
 	proxyURL, err := requestCredentialOwnerProxyURL(ctx, account)
 	if err != nil {
 		return err
@@ -1195,7 +1196,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				}
 			}
 			if isResponseCreate || eventType == "session.update" {
-				accountScopedPayload, accountScoped, scopeErr := mapCodexOutboundMetadata(ctx, c, account, payload)
+				accountScopedPayload, accountScoped, scopeErr := s.mapCodexOutboundMetadata(ctx, c, account, payload)
 				if scopeErr != nil {
 					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusInternalError, "websocket identity preparation failed", scopeErr)
 				}
@@ -1330,6 +1331,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				responseCreateAtCopy := responseCreateAt
 				acceptedTurnStartedAt.Store(&responseCreateAtCopy)
 				acceptedTurn = true
+			}
+			if policyErr == nil && blocked == nil {
+				out = sanitizeOpenAIWSSessionAttributionBytes(out, openAIWSSessionAttributionAllowed(openAIWSFrameIsTurn(out), wsURL, headers))
 			}
 			return out, blocked, policyErr
 		},

@@ -7,6 +7,7 @@
       <div class="dash-rise-item" :style="{ '--rise-i': 0 }">
         <DashboardFocus ref="focusRef" />
       </div>
+      <GroupBalanceList v-if="groupBalances.length" class="card p-4" :balances="groupBalances" />
       <!-- 区间：随右侧时间范围和筛选变化 -->
       <div class="dash-rise-item flex flex-wrap items-center justify-between gap-3 pt-2" :style="{ '--rise-i': 1 }">
         <div class="min-w-0">
@@ -42,6 +43,9 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DashboardAnnouncements from '@/components/gotocc/dashboard/DashboardAnnouncements.vue'
 import DashboardContact from '@/components/gotocc/dashboard/DashboardContact.vue'
+import GroupBalanceList from '@/components/user/GroupBalanceList.vue'
+import { redeemAPI, type GroupBalanceSummary } from '@/api/redeem'
+import { supportRequestGeneration } from '@/utils/adminSupportContext'
 import DashboardFocus from '@/components/gotocc/dashboard/DashboardFocus.vue'
 import DashboardHeatmap from '@/components/gotocc/dashboard/DashboardHeatmap.vue'
 import DashboardPlatformUsage from '@/components/gotocc/dashboard/DashboardPlatformUsage.vue'
@@ -63,6 +67,19 @@ const view = useUserView()
 const announcementStore = useAnnouncementStore()
 const usageState = provideUsageState()
 
+const groupBalances = ref<GroupBalanceSummary[]>([])
+let balanceRequest = 0
+async function loadGroupBalances() {
+  const scope = supportRequestGeneration()
+  const request = ++balanceRequest
+  try {
+    const balances = await redeemAPI.getGroupBalances()
+    if (scope === supportRequestGeneration() && request === balanceRequest) groupBalances.value = balances
+  } catch (error) {
+    console.error('Failed to load group balances:', error)
+  }
+}
+
 const focusRef = ref<InstanceType<typeof DashboardFocus> | null>(null)
 const usageChartRef = ref<InstanceType<typeof DashboardUsageChart> | null>(null)
 const heatmapRef = ref<InstanceType<typeof DashboardHeatmap> | null>(null)
@@ -77,6 +94,7 @@ const refreshAll = async () => {
   refreshing.value = true
   await Promise.all([
     view.refreshUser(),
+    loadGroupBalances(),
     usageState.load(),
     focusRef.value!.reload(),
     heatmapRef.value!.reload(),
@@ -100,6 +118,7 @@ const onRiseEnd = (event: AnimationEvent) => {
 
 onMounted(() => {
   void view.refreshUser()
+  void loadGroupBalances()
   void usageState.load()
   void usageState.loadFilterOptions()
   void announcementStore.fetchAnnouncements()

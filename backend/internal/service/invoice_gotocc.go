@@ -454,7 +454,12 @@ func (s *InvoiceService) ListUserRequests(ctx context.Context, userID int64, par
 	if params.Status != "" && !isValidInvoiceStatus(params.Status) {
 		return nil, 0, InvoiceErrWithMessage(ErrInvoiceInvalidInput, "invalid invoice status")
 	}
-	return s.repo.ListRequests(ctx, params)
+	items, total, err := s.repo.ListRequests(ctx, params)
+	for _, item := range items {
+		// SMTP diagnostics belong to the administrator only.
+		item.EmailError = ""
+	}
+	return items, total, err
 }
 
 func (s *InvoiceService) CreateRequest(ctx context.Context, userID int64, input InvoiceCreateRequestInput) (*InvoiceRequest, error) {
