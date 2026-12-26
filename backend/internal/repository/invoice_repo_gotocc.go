@@ -472,23 +472,12 @@ type lockedInvoiceOrder struct {
 	principal      decimal.Decimal
 }
 
-func (r *invoiceRepository) CreateRequest(
-	ctx context.Context,
-	user *service.User,
-	requestNo string,
-	input service.InvoiceCreateRequestInput,
-	minAmount decimal.Decimal,
-	maxTitles int,
-) (*service.InvoiceRequest, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
+// Lock source orders in a stable order and read reservations after acquiring the locks.
+// Both application and issuance must see the latest refund state.
+func lockInvoiceOrders(ctx context.Context, tx *sql.Tx, userID int64, items []service.InvoiceRequestOrderInput) (map[string]lockedInvoiceOrder, map[string]decimal.Decimal, error) {
 	var paymentIDs []int64
 	var shopTradeNos []string
-	for _, it := range input.Items {
+	for _, it := range items {
 		if it.OrderKind == service.InvoiceOrderKindPayment {
 			paymentIDs = append(paymentIDs, it.PaymentOrderID)
 		} else {
@@ -498,7 +487,7 @@ func (r *invoiceRepository) CreateRequest(
 	sort.Slice(paymentIDs, func(i, j int) bool { return paymentIDs[i] < paymentIDs[j] })
 	sort.Strings(shopTradeNos)
 
-	locked := make(map[string]lockedInvoiceOrder, len(input.Items))
+	locked := make(map[string]lockedInvoiceOrder, len(items))
 
 	if len(paymentIDs) > 0 {
 		rows, err := tx.QueryContext(ctx, `
@@ -523,16 +512,16 @@ FROM payment_orders
 WHERE user_id = $1 AND id = ANY($2)
 ORDER BY id
 FOR UPDATE
-`, user.ID, pq.Array(paymentIDs))
+`, userID, pq.Array(paymentIDs))
 		if err != nil {
-			return nil, fmt.Errorf("lock payment orders: %w", err)
+			return nil, nil, fmt.Errorf("lock payment orders: %w", err)
 		}
 		for rows.Next() {
 			var (
-				id                                                              int64
-				orderNo, orderSource, status                                    string
-				amountStr, payAmountStr, feeRateStr, refundAmountStr, currency  string
-				affPrincipalStr, affFeeStr                                      sql.NullString
+				id                                                             int64
+				orderNo, orderSource, status                                   string
+				amountStr, payAmountStr, feeRateStr, refundAmountStr, currency string
+				affPrincipalStr, affFeeStr                                     sql.NullString
 			)
 			if err := rows.Scan(
 				&id, &orderNo, &orderSource, &status,
@@ -540,7 +529,7 @@ FOR UPDATE
 				&affPrincipalStr, &affFeeStr, &currency,
 			); err != nil {
 				_ = rows.Close()
-				return nil, fmt.Errorf("scan locked payment order: %w", err)
+				return nil, nil, fmt.Errorf("scan locked payment order: %w", err)
 			}
 			amountDec, _ := decimal.NewFromString(amountStr)
 			payAmountDec, _ := decimal.NewFromString(payAmountStr)
@@ -571,8 +560,11 @@ FOR UPDATE
 				principal:      principal,
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 		if err := rows.Close(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
@@ -583,15 +575,15 @@ FROM shop_orders
 WHERE user_id = $1 AND trade_no = ANY($2)
 ORDER BY trade_no
 FOR UPDATE
-`, user.ID, pq.Array(shopTradeNos))
+`, userID, pq.Array(shopTradeNos))
 		if err != nil {
-			return nil, fmt.Errorf("lock shop orders: %w", err)
+			return nil, nil, fmt.Errorf("lock shop orders: %w", err)
 		}
 		for rows.Next() {
 			var tradeNo, status, creditedStr, bonusStr string
 			if err := rows.Scan(&tradeNo, &status, &creditedStr, &bonusStr); err != nil {
 				_ = rows.Close()
-				return nil, fmt.Errorf("scan locked shop order: %w", err)
+				return nil, nil, fmt.Errorf("scan locked shop order: %w", err)
 			}
 			creditedDec, _ := decimal.NewFromString(creditedStr)
 			bonusDec, _ := decimal.NewFromString(bonusStr)
@@ -604,12 +596,15 @@ FOR UPDATE
 				principal:   principal,
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 		if err := rows.Close(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
-	usedByKey := make(map[string]decimal.Decimal, len(input.Items))
+	usedByKey := make(map[string]decimal.Decimal, len(items))
 	if len(paymentIDs) > 0 {
 		rows, err := tx.QueryContext(ctx, `
 SELECT iri.payment_order_id, COALESCE(SUM(iri.amount), 0)::text
@@ -621,20 +616,23 @@ WHERE iri.order_kind = 'payment'
 GROUP BY iri.payment_order_id
 `, pq.Array(paymentIDs))
 		if err != nil {
-			return nil, fmt.Errorf("sum payment invoiced amounts: %w", err)
+			return nil, nil, fmt.Errorf("sum payment invoiced amounts: %w", err)
 		}
 		for rows.Next() {
 			var pid int64
 			var sumStr string
 			if err := rows.Scan(&pid, &sumStr); err != nil {
 				_ = rows.Close()
-				return nil, err
+				return nil, nil, err
 			}
 			sumDec, _ := decimal.NewFromString(sumStr)
 			usedByKey[fmt.Sprintf("payment:%d", pid)] = sumDec.Round(2)
 		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 		if err := rows.Close(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if len(shopTradeNos) > 0 {
@@ -648,20 +646,45 @@ WHERE iri.order_kind = 'shop'
 GROUP BY iri.shop_trade_no
 `, pq.Array(shopTradeNos))
 		if err != nil {
-			return nil, fmt.Errorf("sum shop invoiced amounts: %w", err)
+			return nil, nil, fmt.Errorf("sum shop invoiced amounts: %w", err)
 		}
 		for rows.Next() {
 			var tradeNo, sumStr string
 			if err := rows.Scan(&tradeNo, &sumStr); err != nil {
 				_ = rows.Close()
-				return nil, err
+				return nil, nil, err
 			}
 			sumDec, _ := decimal.NewFromString(sumStr)
 			usedByKey["shop:"+tradeNo] = sumDec.Round(2)
 		}
-		if err := rows.Close(); err != nil {
-			return nil, err
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
 		}
+		if err := rows.Close(); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return locked, usedByKey, nil
+}
+
+func (r *invoiceRepository) CreateRequest(
+	ctx context.Context,
+	user *service.User,
+	requestNo string,
+	input service.InvoiceCreateRequestInput,
+	minAmount decimal.Decimal,
+	maxTitles int,
+) (*service.InvoiceRequest, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	locked, usedByKey, err := lockInvoiceOrders(ctx, tx, user.ID, input.Items)
+	if err != nil {
+		return nil, err
 	}
 
 	type resolvedItem struct {
@@ -692,7 +715,7 @@ GROUP BY iri.shop_trade_no
 		remaining := ord.principal.Sub(used).Round(2)
 		reqAmt := decimal.NewFromFloat(it.Amount).Round(2)
 		if !remaining.IsPositive() || reqAmt.GreaterThan(remaining) {
-			return nil, service.InvoiceErrWithMessage(service.ErrInvoiceAmountExceeded, 
+			return nil, service.InvoiceErrWithMessage(service.ErrInvoiceAmountExceeded,
 				fmt.Sprintf("订单 %s 剩余可开票金额不足（剩余 %s）", ord.orderNo, remaining.StringFixed(2)),
 			)
 		}
@@ -701,7 +724,7 @@ GROUP BY iri.shop_trade_no
 	}
 
 	if total.LessThan(minAmount) {
-		return nil, service.InvoiceErrWithMessage(service.ErrInvoiceBelowMinAmount, 
+		return nil, service.InvoiceErrWithMessage(service.ErrInvoiceBelowMinAmount,
 			fmt.Sprintf("单次开票金额不能低于 %s", minAmount.StringFixed(2)),
 		)
 	}
@@ -888,7 +911,7 @@ LIMIT $%d OFFSET $%d
 		return nil, 0, err
 	}
 
-	if err := r.loadRequestItems(ctx, ids, byID); err != nil {
+	if err := loadInvoiceItems(ctx, r.db, ids, byID); err != nil {
 		return nil, 0, err
 	}
 	return results, total, nil
@@ -914,7 +937,7 @@ WHERE id = $1
 		return nil, err
 	}
 	req.Items = []service.InvoiceRequestItem{}
-	if err := r.loadRequestItems(ctx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
+	if err := loadInvoiceItems(ctx, r.db, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
 		return nil, err
 	}
 	return req, nil
@@ -949,7 +972,7 @@ RETURNING
 		return nil, err
 	}
 	req.Items = []service.InvoiceRequestItem{}
-	if err := r.loadRequestItems(ctx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
+	if err := loadInvoiceItems(ctx, r.db, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
 		return nil, err
 	}
 	return req, nil
@@ -991,7 +1014,45 @@ func (r *invoiceRepository) AdminIssue(
 		contentType = file.ContentType
 		fileSize = file.FileSize
 	}
-	row := r.db.QueryRowContext(ctx, `
+	// Request items are immutable. The conditional UPDATE below arbitrates a
+	// concurrent cancellation, rejection or second issuance.
+	pending, err := r.GetRequest(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if pending.Status != service.InvoiceStatusPending {
+		return nil, service.ErrInvoiceStatusConflict
+	}
+	items := make([]service.InvoiceRequestOrderInput, 0, len(pending.Items))
+	for _, item := range pending.Items {
+		input := service.InvoiceRequestOrderInput{OrderKind: item.OrderKind, ShopTradeNo: item.ShopTradeNo}
+		if item.PaymentOrderID != nil {
+			input.PaymentOrderID = *item.PaymentOrderID
+		}
+		items = append(items, input)
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	locked, reserved, err := lockInvoiceOrders(ctx, tx, pending.UserID, items)
+	if err != nil {
+		return nil, err
+	}
+	if len(locked) == 0 || len(locked) != len(items) {
+		return nil, service.ErrInvoiceOrderUnavailable
+	}
+	for key, order := range locked {
+		if order.currency != pending.Currency {
+			return nil, service.ErrInvoiceCurrencyMismatch
+		}
+		// The reservation already includes this pending request.
+		if !order.principal.IsPositive() || reserved[key].GreaterThan(order.principal) {
+			return nil, service.InvoiceErrWithMessage(service.ErrInvoiceAmountExceeded, "订单状态或可开票金额已变化，请重新核对并驳回超额申请")
+		}
+	}
+	row := tx.QueryRowContext(ctx, `
 UPDATE invoice_requests
 SET
 	status = 'issued',
@@ -1017,23 +1078,15 @@ RETURNING
 `, id, adminID, invoiceNo, filePath, fileName, contentType, fileSize, downloadURL, adminRemark)
 	req, err := scanInvoiceRequestRow(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		var status string
-		checkErr := r.db.QueryRowContext(ctx, `SELECT status FROM invoice_requests WHERE id = $1`, id).Scan(&status)
-		if errors.Is(checkErr, sql.ErrNoRows) {
-			return nil, service.ErrInvoiceNotFound
-		}
-		if checkErr != nil {
-			return nil, checkErr
-		}
-		return nil, service.InvoiceErrWithMessage(service.ErrInvoiceStatusConflict, "该申请已被处理，请刷新列表")
+		return nil, service.ErrInvoiceStatusConflict
 	}
 	if err != nil {
 		return nil, err
 	}
-	req.Items = []service.InvoiceRequestItem{}
-	if err := r.loadRequestItems(ctx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	req.Items = pending.Items
 	return req, nil
 }
 
@@ -1082,6 +1135,9 @@ FOR UPDATE
 		nextFileSize = file.FileSize
 	}
 
+	if nextFilePath == "" && invoiceNo == "" && downloadURL == "" {
+		return nil, "", service.ErrInvoiceDeliveryRequired
+	}
 	row := tx.QueryRowContext(ctx, `
 UPDATE invoice_requests
 SET
@@ -1107,11 +1163,11 @@ RETURNING
 	if err != nil {
 		return nil, "", err
 	}
-	if err := tx.Commit(); err != nil {
+	req.Items = []service.InvoiceRequestItem{}
+	if err := loadInvoiceItems(ctx, tx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
 		return nil, "", err
 	}
-	req.Items = []service.InvoiceRequestItem{}
-	if err := r.loadRequestItems(ctx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
+	if err := tx.Commit(); err != nil {
 		return nil, "", err
 	}
 	return req, oldFilePath, nil
@@ -1151,7 +1207,7 @@ RETURNING
 		return nil, err
 	}
 	req.Items = []service.InvoiceRequestItem{}
-	if err := r.loadRequestItems(ctx, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
+	if err := loadInvoiceItems(ctx, r.db, []int64{req.ID}, map[int64]*service.InvoiceRequest{req.ID: req}); err != nil {
 		return nil, err
 	}
 	return req, nil
@@ -1166,11 +1222,13 @@ WHERE id = $1
 	return err
 }
 
-func (r *invoiceRepository) loadRequestItems(ctx context.Context, ids []int64, byID map[int64]*service.InvoiceRequest) error {
+func loadInvoiceItems(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, ids []int64, byID map[int64]*service.InvoiceRequest) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := q.QueryContext(ctx, `
 SELECT id, request_id, order_kind, payment_order_id, shop_trade_no, order_no, currency, amount, created_at
 FROM invoice_request_items
 WHERE request_id = ANY($1)

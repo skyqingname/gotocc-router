@@ -292,7 +292,6 @@ func NewInvoiceService(
 	}
 }
 
-
 func InvoiceErrWithMessage(base *infraerrors.ApplicationError, msg string) *infraerrors.ApplicationError {
 	return infraerrors.New(infraerrors.Code(base), infraerrors.Reason(base), msg)
 }
@@ -1031,14 +1030,15 @@ func ComputePaymentOrderPrincipal(
 	var gross decimal.Decimal
 	if affiliatePrincipal != nil {
 		gross = *affiliatePrincipal
+		paidPrincipal := payAmount
 		if affiliateFee != nil {
-			paidPrincipal := payAmount.Sub(*affiliateFee)
-			if paidPrincipal.IsNegative() {
-				paidPrincipal = decimal.Zero
-			}
-			if paidPrincipal.LessThan(gross) {
-				gross = paidPrincipal
-			}
+			paidPrincipal = paidPrincipal.Sub(*affiliateFee)
+		}
+		if paidPrincipal.IsNegative() {
+			paidPrincipal = decimal.Zero
+		}
+		if paidPrincipal.LessThan(gross) {
+			gross = paidPrincipal
 		}
 		gross = gross.Round(2)
 	} else if feeRate.IsPositive() {
