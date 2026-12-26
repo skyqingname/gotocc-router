@@ -202,12 +202,12 @@ type InvoiceRequestListParams struct {
 }
 
 type AdminInvoiceStats struct {
-	PendingCount   int64   `json:"pending_count"`
-	PendingAmount  float64 `json:"pending_amount"`
-	IssuedCount    int64   `json:"issued_count"`
-	IssuedAmount   float64 `json:"issued_amount"`
-	RejectedCount  int64   `json:"rejected_count"`
-	CancelledCount int64   `json:"cancelled_count"`
+	PendingCount      int64              `json:"pending_count"`
+	PendingByCurrency map[string]float64 `json:"pending_by_currency"`
+	IssuedCount       int64              `json:"issued_count"`
+	IssuedByCurrency  map[string]float64 `json:"issued_by_currency"`
+	RejectedCount     int64              `json:"rejected_count"`
+	CancelledCount    int64              `json:"cancelled_count"`
 }
 
 type AdminInvoiceListResponse struct {
@@ -454,7 +454,12 @@ func (s *InvoiceService) ListUserRequests(ctx context.Context, userID int64, par
 	if params.Status != "" && !isValidInvoiceStatus(params.Status) {
 		return nil, 0, InvoiceErrWithMessage(ErrInvoiceInvalidInput, "invalid invoice status")
 	}
-	return s.repo.ListRequests(ctx, params)
+	items, total, err := s.repo.ListRequests(ctx, params)
+	for _, item := range items {
+		// SMTP diagnostics belong to the administrator only.
+		item.EmailError = ""
+	}
+	return items, total, err
 }
 
 func (s *InvoiceService) CreateRequest(ctx context.Context, userID int64, input InvoiceCreateRequestInput) (*InvoiceRequest, error) {

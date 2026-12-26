@@ -528,3 +528,10 @@ Apply it before saving Ollama Cloud monitors. No account rewrite is required.
 ### Invoice center (364)
 
 `364_invoice_center.sql` adds `invoice_titles`, `invoice_requests`, and `invoice_request_items` to support user electronic ordinary invoice titles, partial and merged invoicing across `payment_orders` and `shop_orders`, and administrator review and delivery records.
+
+### Session 429 exclusions and account inspection (365–366)
+
+Migration 365 adds the rejected account IDs to each existing OpenAI session route.
+Migration 366 preserves earlier plan history and pauses old group-based plans.
+Select an account and review the questions before re-enabling a plan. Back up the
+entire database and invoice attachments before upgrading.

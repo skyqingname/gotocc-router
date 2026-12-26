@@ -464,7 +464,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 				activeTurnMetadata = ""
 			}
 		} else if activeTurnMetadata != "" {
-			next, setErr := applyPayloadMutation(normalized, "client_metadata."+openAIWSTurnMetadataHeader, activeTurnMetadata)
+			next, setErr := applyPayloadMutation(normalized, "client_metadata."+openAIWSTurnMetadataHeader, openAIWSInheritableTurnMetadata(activeTurnMetadata))
 			if setErr != nil {
 				return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "invalid websocket request payload", setErr)
 			}
@@ -477,7 +477,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 			normalized = next
 		}
 		accountIdentitySourceRaw := append([]byte(nil), normalized...)
-		accountScopedPayload, accountScoped, scopeErr := mapCodexOutboundMetadata(ctx, c, account, normalized)
+		accountIdentitySourceRaw = sanitizeOpenAIWSSessionAttributionBytes(accountIdentitySourceRaw, false)
+		accountScopedPayload, accountScoped, scopeErr := s.mapCodexOutboundMetadata(ctx, c, account, normalized)
 		if scopeErr != nil {
 			return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusInternalError, "websocket identity preparation failed", scopeErr)
 		}
@@ -902,8 +903,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 					bridgeAccountFailoverInput, _ = stripOpenAIInvalidEncryptedContentFromReplayItems(bridgeAccountFailoverInput, invalidDigests)
 				}
 			}
-			bridgePayloadRaw := currentBridgePayload.payloadRaw
-			bridgePayloadBytes := currentBridgePayload.payloadBytes
+			bridgePayloadRaw := sanitizeOpenAIWSSessionAttributionBytes(currentBridgePayload.payloadRaw, false)
+			bridgePayloadBytes := len(bridgePayloadRaw)
 			toolOutputCoverage := AnalyzeToolCallOutputContextCoverageBytes(currentBridgePayload.payloadRaw)
 			needsBridgeReplay := currentBridgePayload.previousResponseID != "" ||
 				(toolOutputCoverage.HasFunctionCallOutput && !toolOutputCoverage.ContextCoversAllCallIDs)
@@ -1380,6 +1381,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketFromClient(
 				upstreamPayload = listPayload
 			}
 		}
+		upstreamPayload = sanitizeOpenAIWSSessionAttributionBytes(upstreamPayload, openAIWSSessionAttributionAllowed(openAIWSFrameIsTurn(upstreamPayload), wsURL, baseAcquireReq.Headers))
 		payloadBytes := len(upstreamPayload)
 		// Upstream may cap a single websocket message. Sending an oversized
 		// payload wastes the socket and ends in a retry that cannot succeed, so

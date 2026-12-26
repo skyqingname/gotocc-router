@@ -48,7 +48,7 @@ const personalReads = [
   /^\/channels\/available$/,
   /^\/usage(?:\/(live|stats|errors(?:\/\d+)?|\d+|dashboard\/(stats|trend|models|snapshot-v2|api-keys-usage)))?$/,
   /^\/subscriptions(?:\/(active|progress|summary))?$/,
-  /^\/redeem\/(history|activity)$/,
+  /^\/redeem\/(history|activity|group-balances)$/,
   /^\/announcements$/,
   /^\/service-status(?:\/groups\/\d+\/models)?$/,
   /^\/reseller(?:\/(customers(?:\/\d+(?:\/(credit-entries|keys|usage))?)?|prices|earnings|announcements|main-announcements))?$/,

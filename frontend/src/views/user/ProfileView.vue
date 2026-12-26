@@ -6,6 +6,7 @@
     >
       <ProfileInfoCard
         :user="user"
+        :group-balances="groupBalances"
         :linuxdo-enabled="linuxdoOAuthEnabled"
         :dingtalk-enabled="dingtalkOAuthEnabled"
         :oidc-enabled="oidcOAuthEnabled"
@@ -52,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@/components/icons'
@@ -63,6 +64,8 @@ import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.v
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard.vue'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
+import { redeemAPI, type GroupBalanceSummary } from '@/api/redeem'
+import { supportRequestGeneration } from '@/utils/adminSupportContext'
 import { useAppStore } from '@/stores/app'
 import { useUserView as useAuthStore } from '@/composables/useUserView'
 
@@ -73,6 +76,7 @@ const authStore = useAuthStore()
 const user = computed(() => authStore.user)
 
 const contactInfo = ref('')
+const groupBalances = ref<GroupBalanceSummary[]>([])
 const balanceLowNotifyEnabled = ref(false)
 const systemDefaultThreshold = ref(0)
 const linuxdoOAuthEnabled = ref(false)
@@ -93,11 +97,23 @@ function scrollToBalanceNotify() {
   }
 }
 watch(() => route.hash, scrollToBalanceNotify)
+let disposed = false
+const scope = supportRequestGeneration()
+const current = () => !disposed && scope === supportRequestGeneration()
+const loadGroupBalances = async () => {
+  try {
+    const balances = await redeemAPI.getGroupBalances()
+    if (current()) groupBalances.value = balances
+  } catch (error) {
+    console.error('Failed to load group balances:', error)
+  }
+}
 
 onMounted(async () => {
   const profileRefresh = authStore.refreshUser().catch((error) => {
     console.error('Failed to refresh profile:', error)
   })
+  const groupBalancesLoad = loadGroupBalances()
 
   const settingsLoad = appStore.fetchPublicSettings()
     .then((settings) => {
@@ -125,6 +141,7 @@ onMounted(async () => {
       console.error('Failed to load settings:', error)
     })
 
-  await Promise.all([profileRefresh, settingsLoad])
+  await Promise.all([profileRefresh, settingsLoad, groupBalancesLoad])
 })
+onBeforeUnmount(() => { disposed = true })
 </script>

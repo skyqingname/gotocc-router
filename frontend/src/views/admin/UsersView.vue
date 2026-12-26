@@ -1312,6 +1312,7 @@ const showBulkEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const bulkDeleteIds = ref<number[]>([])
 const bulkDeleting = ref(false)
+const userMutationPending = ref(false)
 const showApiKeysModal = ref(false)
 const showAttributesModal = ref(false)
 const showPlatformQuotaModal = ref(false)
@@ -1711,7 +1712,9 @@ const closeEditModal = () => {
 }
 
 const handleToggleStatus = async (user: AdminUser) => {
+  if (userMutationPending.value) return
   const newStatus = user.status === 'active' ? 'disabled' : 'active'
+  userMutationPending.value = true
   try {
     await adminAPI.users.toggleStatus(user.id, newStatus)
     appStore.showSuccess(
@@ -1721,6 +1724,8 @@ const handleToggleStatus = async (user: AdminUser) => {
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.users.failedToToggle'))
     console.error('Error toggling user status:', error)
+  } finally {
+    userMutationPending.value = false
   }
 }
 
@@ -1763,7 +1768,8 @@ const handleDelete = (user: AdminUser) => {
 }
 
 const confirmDelete = async () => {
-  if (!deletingUser.value) return
+  if (!deletingUser.value || userMutationPending.value) return
+  userMutationPending.value = true
   try {
     await adminAPI.users.delete(deletingUser.value.id)
     appStore.showSuccess(t('common.success'))
@@ -1773,6 +1779,8 @@ const confirmDelete = async () => {
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.users.failedToDelete'))
     console.error('Error deleting user:', error)
+  } finally {
+    userMutationPending.value = false
   }
 }
 

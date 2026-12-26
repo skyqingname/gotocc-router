@@ -1458,8 +1458,8 @@ function blurScrollingNumber({ target }: WheelEvent) {
 }
 
 const handleSubmit = async () => {
-  if (nativeAccessFields.value && !nativeAccessFields.value.validate()) return
   if (submitting.value) return
+  if (nativeAccessFields.value && !nativeAccessFields.value.validate()) return
   if (formData.value.routing_mode === 'auto' && routingPriorityPanel.value?.validate?.() === false) return
   // Fixed routing keeps the existing group requirement. Auto routing uses the
   // explicit null/group contract and lets the server resolve a group per request.

@@ -30,34 +30,7 @@
                 </div>
               </dl>
             </RedeemCelebration>
-            <!-- 分组余额：按分组汇总的可用金额与各批次期限 -->
-            <div v-if="groupBalances.length > 0" class="redeem-group-balances space-y-2 text-left">
-              <p class="text-sm font-medium surface-muted">{{ t('redeem.groupBalances') }}</p>
-              <div
-                v-for="summary in groupBalances"
-                :key="summary.group_id"
-                class="rounded-lg surface-inset p-3"
-              >
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-medium">{{ summary.group_name }}</span>
-                  <span class="text-sm font-semibold tabular-nums"
-                    >{{ withCreditUnit(summary.available_balance.toFixed(2)) }}</span
-                  >
-                </div>
-                <p
-                  v-for="(batch, index) in summary.grants"
-                  :key="index"
-                  class="mt-1 text-xs tabular-nums surface-muted"
-                >
-                  {{ withCreditUnit(batch.available_balance.toFixed(2)) }} ·
-                  {{
-                    batch.expires_at
-                      ? formatDateTime(batch.expires_at)
-                      : t('redeem.permanentBalance')
-                  }}
-                </p>
-              </div>
-            </div>
+            <GroupBalanceList v-if="groupBalances.length" class="redeem-group-balances text-left" :balances="groupBalances" compact />
 
             <!-- 中等宽度下输入框与按钮同排，宽屏左栏较窄时恢复纵向排列。 -->
             <form
@@ -260,6 +233,7 @@ import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem, type GroupBalanceSummary } from '@/api'
 import Icon from '@/components/icons/Icon.vue'
+import GroupBalanceList from '@/components/user/GroupBalanceList.vue'
 import RedeemCelebration from '@/components/user/RedeemCelebration.vue'
 import CanvasCardExchange from '@/components/gotocc/canvas-cards/CanvasCardExchange.vue'
 import { adminSupportContext } from '@/utils/adminSupportContext'

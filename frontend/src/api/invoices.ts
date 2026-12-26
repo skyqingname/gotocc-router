@@ -133,9 +133,9 @@ export interface InvoiceRequest {
 
 export interface AdminInvoiceStats {
   pending_count: number
-  pending_amount: number
+  pending_by_currency: Record<string, number>
   issued_count: number
-  issued_amount: number
+  issued_by_currency: Record<string, number>
   rejected_count: number
   cancelled_count: number
 }
