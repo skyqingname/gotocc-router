@@ -16,7 +16,7 @@ import { usePortalArea } from '@/composables/usePortalArea'
 import { useTheme } from '@/composables/useTheme'
 import { availableLocales, setLocale } from '@/i18n'
 import { resolveRouteMetaKeys } from '@/router/title'
-import { rechargePath } from '@/router/walletRedirect'
+import { rechargePath, shopRechargeEnabled } from '@/router/walletRedirect'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import { parseAdminSupportTargetId, supportPathForPersonalPath } from '@/utils/adminSupport'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -142,6 +142,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
       },
       { path: '/admin/subscriptions', icon: CreditCardIcon, hideInSimpleMode: true, when: flag(FeatureFlags.subscription) },
       { path: '/admin/accounts', icon: GlobeIcon },
+      { path: '/admin/quality-inspection', icon: ShieldIcon, when: flag(FeatureFlags.qualityInspection) },
       { path: '/admin/plugins', icon: PluginIcon, when: flag(FeatureFlags.pluginManagement) },
       { path: '/admin/announcements', icon: BellIcon },
       { path: '/admin/proxies', icon: ServerIcon },
@@ -168,6 +169,7 @@ export function useSearchCatalog(plazaGroups: Ref<ModelPlazaGroup[]>) {
         when: () => adminSettingsStore.paymentEnabled,
         children: [{ path: '/admin/orders/dashboard', icon: ChartIcon }, { path: '/admin/orders', icon: OrderIcon }, { path: '/admin/orders/plans', icon: CreditCardIcon }, { path: '/admin/orders/invoices', icon: InvoiceIcon }],
       },
+      { path: '/admin/orders/invoices', icon: InvoiceIcon, hideInSimpleMode: true, when: () => !adminSettingsStore.paymentEnabled && shopRechargeEnabled(appStore.cachedPublicSettings) },
       { path: '/admin/usage', icon: ChartIcon },
       { path: '/admin/audit-logs', icon: ShieldIcon, hideInSimpleMode: true },
     ]

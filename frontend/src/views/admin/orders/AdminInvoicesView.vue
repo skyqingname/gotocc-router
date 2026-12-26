@@ -25,7 +25,8 @@
           <div class="text-xs surface-muted">{{ t('invoiceCenter.admin.stats.pending') }}</div>
           <div class="mt-1.5 flex items-baseline justify-between gap-2">
             <span class="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-              {{ formatInvoiceMoney(stats.pending_amount) }}
+              <span v-for="(amount, currency) in stats.pending_by_currency" :key="currency" class="block break-all">{{ currency }} {{ amount.toFixed(2) }}</span>
+              <span v-if="!Object.keys(stats.pending_by_currency).length">0.00</span>
             </span>
             <span class="text-xs surface-muted">{{ t('invoiceCenter.admin.stats.countSuffix', { count: stats.pending_count }) }}</span>
           </div>
@@ -34,7 +35,8 @@
           <div class="text-xs surface-muted">{{ t('invoiceCenter.admin.stats.issued') }}</div>
           <div class="mt-1.5 flex items-baseline justify-between gap-2">
             <span class="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {{ formatInvoiceMoney(stats.issued_amount) }}
+              <span v-for="(amount, currency) in stats.issued_by_currency" :key="currency" class="block break-all">{{ currency }} {{ amount.toFixed(2) }}</span>
+              <span v-if="!Object.keys(stats.issued_by_currency).length">0.00</span>
             </span>
             <span class="text-xs surface-muted">{{ t('invoiceCenter.admin.stats.countSuffix', { count: stats.issued_count }) }}</span>
           </div>
@@ -48,7 +50,7 @@
         <button type="button" class="card p-4 text-left transition-colors hover:surface-hover" @click="openSettings">
           <div class="text-xs surface-muted">{{ t('invoiceCenter.admin.stats.minAmount') }}</div>
           <div class="mt-1.5 text-xl font-bold tabular-nums text-primary-600 dark:text-primary-400">
-            {{ formatInvoiceMoney(settings.min_amount) }}
+            {{ settings.min_amount.toFixed(2) }}
           </div>
         </button>
       </div>
@@ -583,9 +585,9 @@ const pagination = reactive({ page: 1, page_size: 20, total: 0 })
 
 const stats = reactive<AdminInvoiceStats>({
   pending_count: 0,
-  pending_amount: 0,
+  pending_by_currency: {},
   issued_count: 0,
-  issued_amount: 0,
+  issued_by_currency: {},
   rejected_count: 0,
   cancelled_count: 0,
 })

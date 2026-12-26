@@ -315,6 +315,7 @@ import {
   FolderIcon, GiftIcon, GlobeIcon, InvoiceIcon, MoonIcon, OrderIcon, PluginIcon, PriceTagIcon, ServerIcon, ShieldIcon, SignalIcon,
   SunIcon, TicketIcon, UserCheckIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
+import { shopRechargeEnabled } from '@/router/walletRedirect'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import AdminSupportUserSelector from '@/components/layout/AdminSupportUserSelector.vue'
@@ -489,6 +490,7 @@ const adminNavItems = computed((): NavItem[] => {
   const monitor: NavItem = {
     path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: SignalIcon, tip: t('admin.channelMonitor.description'), featureFlag: flagChannelMonitor
   }
+  const invoice: NavItem = { path: '/admin/orders/invoices', label: t('nav.invoiceManagement'), icon: InvoiceIcon, tip: t('consoleTips.nav.invoiceManagement') }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, tip: t('admin.dashboard.description') },
     { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, tip: t('admin.ops.description'), featureFlag: flagOpsMonitoring },
@@ -552,9 +554,10 @@ const adminNavItems = computed((): NavItem[] => {
         { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: ChartIcon, tip: t('consoleTips.nav.paymentDashboard') },
         { path: '/admin/orders', label: t('nav.orderManagement'), icon: OrderIcon, tip: t('consoleTips.nav.orderManagement') },
         { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: CreditCardIcon, tip: t('consoleTips.nav.paymentPlans') },
-        { path: '/admin/orders/invoices', label: t('nav.invoiceManagement'), icon: InvoiceIcon, tip: t('consoleTips.nav.invoiceManagement') },
+        invoice,
       ],
     },
+    ...(!flagAdminPayment() && shopRechargeEnabled(appStore.cachedPublicSettings) ? [{ ...invoice, hideInSimpleMode: true }] : []),
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon, tip: t('admin.usage.description') },
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: ShieldIcon, tip: t('admin.audit.description'), hideInSimpleMode: true }
   ]

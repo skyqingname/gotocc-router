@@ -49,7 +49,7 @@
               </button>
             </div>
             <div class="mt-0.5 text-xs surface-muted">
-              {{ t('invoiceCenter.orders.minAmountTip', { amount: formatInvoiceMoney(minAmount, selectedCurrency) }) }}
+              {{ t('invoiceCenter.orders.minAmountTip', { amount: selectedList.length ? formatInvoiceMoney(minAmount, selectedCurrency) : minAmount.toFixed(2) }) }}
             </div>
           </div>
         </div>
@@ -58,7 +58,7 @@
           <div class="text-right">
             <div class="text-xs surface-muted">{{ t('invoiceCenter.orders.selectedTotal') }}</div>
             <div class="text-xl font-bold tabular-nums text-gray-900 dark:text-white">
-              {{ formatInvoiceMoney(selectedTotal, selectedCurrency) }}
+              {{ selectedList.length ? formatInvoiceMoney(selectedTotal, selectedCurrency) : '0.00' }}
             </div>
             <div
               v-if="selectedList.length > 0 && selectedTotal < minAmount"

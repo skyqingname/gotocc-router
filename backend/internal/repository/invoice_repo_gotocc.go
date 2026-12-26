@@ -1005,25 +1005,34 @@ RETURNING
 }
 
 func (r *invoiceRepository) AdminStats(ctx context.Context) (service.AdminInvoiceStats, error) {
-	var stats service.AdminInvoiceStats
-	err := r.db.QueryRowContext(ctx, `
-SELECT
-	COUNT(*) FILTER (WHERE status = 'pending'),
-	COALESCE(SUM(total_amount) FILTER (WHERE status = 'pending'), 0),
-	COUNT(*) FILTER (WHERE status = 'issued'),
-	COALESCE(SUM(total_amount) FILTER (WHERE status = 'issued'), 0),
-	COUNT(*) FILTER (WHERE status = 'rejected'),
-	COUNT(*) FILTER (WHERE status = 'cancelled')
-FROM invoice_requests
-`).Scan(
-		&stats.PendingCount,
-		&stats.PendingAmount,
-		&stats.IssuedCount,
-		&stats.IssuedAmount,
-		&stats.RejectedCount,
-		&stats.CancelledCount,
-	)
-	return stats, err
+	stats := service.AdminInvoiceStats{PendingByCurrency: map[string]float64{}, IssuedByCurrency: map[string]float64{}}
+	rows, err := r.db.QueryContext(ctx, `SELECT status, currency, COUNT(*), SUM(total_amount)
+FROM invoice_requests GROUP BY status, currency`)
+	if err != nil {
+		return stats, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var status, currency string
+		var count int64
+		var amount float64
+		if err := rows.Scan(&status, &currency, &count, &amount); err != nil {
+			return stats, err
+		}
+		switch status {
+		case service.InvoiceStatusPending:
+			stats.PendingCount += count
+			stats.PendingByCurrency[currency] = amount
+		case service.InvoiceStatusIssued:
+			stats.IssuedCount += count
+			stats.IssuedByCurrency[currency] = amount
+		case service.InvoiceStatusRejected:
+			stats.RejectedCount += count
+		case service.InvoiceStatusCancelled:
+			stats.CancelledCount += count
+		}
+	}
+	return stats, rows.Err()
 }
 
 func (r *invoiceRepository) AdminIssue(
