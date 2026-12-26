@@ -255,7 +255,21 @@ func (r *qualityInspectionRepository) UpdateRun(ctx context.Context, run *servic
 	if run.FinishedAt != nil {
 		update.SetFinishedAt(*run.FinishedAt)
 	}
-	return update.Exec(ctx)
+	// A late probe must never reopen or complete a run the administrator stopped.
+	if run.Status == service.QualityRunRunning {
+		return update.Where(qualityinspectionrun.StatusEQ(service.QualityRunQueued)).Exec(ctx)
+	}
+	err := update.Where(qualityinspectionrun.StatusIn(service.QualityRunQueued, service.QualityRunRunning)).Exec(ctx)
+	if !dbent.IsNotFound(err) {
+		return err
+	}
+	if run.RequestCount == 0 {
+		return nil
+	}
+	// Count the already-sent request even if cancellation won the race.
+	return client.QualityInspectionRun.Update().Where(qualityinspectionrun.IDEQ(run.ID),
+		qualityinspectionrun.StatusEQ(service.QualityRunCancelled), qualityinspectionrun.RequestCountLT(run.RequestCount)).
+		SetRequestCount(run.RequestCount).Exec(ctx)
 }
 
 func (r *qualityInspectionRepository) GetRun(ctx context.Context, id int64) (*service.QualityRun, error) {

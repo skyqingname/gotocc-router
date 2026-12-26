@@ -196,6 +196,7 @@ func (r *QualityInspectionRunner) StopRun(ctx context.Context, runID int64) (*Qu
 		if err := r.repo.UpdateRun(ctx, run); err != nil {
 			return nil, err
 		}
+		return r.repo.GetRun(ctx, runID)
 	}
 	return run, nil
 }
@@ -236,14 +237,16 @@ func (r *QualityInspectionRunner) execute(runID int64) {
 		return
 	}
 
-	if plan.Revision != run.PlanRevision || plan.AccountID != run.AccountID {
+	if plan.Revision != run.PlanRevision || plan.AccountID != run.AccountID || (run.Trigger == QualityTriggerTimer && !plan.ScheduleEnabled) {
 		r.finish(ctx, run, QualityRunCancelled, "计划已更改，请重新确认后运行", nil)
 		return
 	}
 	started := time.Now()
 	run.Status = QualityRunRunning
 	run.StartedAt = &started
-	_ = r.repo.UpdateRun(ctx, run)
+	if err := r.repo.UpdateRun(ctx, run); err != nil {
+		return
+	}
 
 	account, err := r.plans.accounts.GetByID(ctx, run.AccountID)
 	if err != nil || account == nil || account.ID != run.AccountID || !qualityAccountAvailable(account, plan.Platform, time.Now()) || !account.IsModelSupported(run.Model) {
@@ -266,7 +269,13 @@ questions:
 			continue
 		}
 		for round := 0; round < qualityMaxInt(question.Rounds, 1); round++ {
-			if current, getErr := r.repo.GetRun(ctx, run.ID); getErr == nil && current.Status == QualityRunCancelled {
+			current, getErr := r.repo.GetRun(ctx, run.ID)
+			if getErr != nil {
+				run.RequestCount = requestCount
+				r.finish(ctx, run, QualityRunWithError, "无法读取运行状态，本轮已停止", nil)
+				return
+			}
+			if current.Status == QualityRunCancelled {
 				run.Status = QualityRunCancelled
 				run.RequestCount = requestCount
 				r.finish(ctx, run, QualityRunCancelled, "已取消", nil)
@@ -346,6 +355,11 @@ func (r *QualityInspectionRunner) saveArtifact(ctx context.Context, plan *Qualit
 }
 
 func (r *QualityInspectionRunner) finish(ctx context.Context, run *QualityRun, status, message string, stats map[string]any) {
+	if ctx.Err() != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+	}
 	finished := time.Now()
 	run.Status = status
 	run.FinishedAt = &finished
