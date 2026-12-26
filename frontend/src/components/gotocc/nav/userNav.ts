@@ -1,7 +1,7 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, GiftIcon, KeyIcon, MCPIcon, ModelPlazaIcon, OrderIcon,
+  CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, GiftIcon, InvoiceIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
   RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
 import { useResellerAccess } from '@/composables/useResellerAccess'
@@ -98,7 +98,7 @@ export function useUserNav() {
             children: [
               page({ key: 'wallet-recharge', path: '/wallet?tab=recharge', titleKey: 'nav.recharge', icon: CreditCardIcon, tip: t('walletCenter.tips.recharge'), hideInSimpleMode: true, when: walletTab('recharge') }),
               page({ key: 'wallet-subscription', path: '/wallet?tab=subscription', titleKey: 'nav.mySubscriptions', icon: TicketIcon, tip: t('walletCenter.tips.subscription'), hideInSimpleMode: true, when: walletTab('subscription') }),
-              page({ key: 'wallet-orders', path: '/wallet?tab=orders', titleKey: 'nav.myOrders', icon: OrderIcon, tip: t('walletCenter.tips.orders'), hideInSimpleMode: true, when: walletTab('orders') }),
+              page({ key: 'wallet-invoices', path: '/wallet?tab=invoices', titleKey: 'nav.invoiceCenter', icon: InvoiceIcon, tip: t('walletCenter.tips.invoices'), hideInSimpleMode: true, when: walletTab('invoices') }),
               page({ key: 'wallet-redeem', path: '/wallet?tab=redeem', titleKey: 'nav.redeem', icon: GiftIcon, tip: t('walletCenter.tips.redeem'), hideInSimpleMode: true }),
             ],
           }),

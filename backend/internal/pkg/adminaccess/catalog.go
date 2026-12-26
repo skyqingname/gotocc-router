@@ -60,6 +60,8 @@ var definitions = []permissionDefinition{
 	{Permission{"payment.cancel", "取消支付订单", "财务", "global"}, []string{"POST /payment/orders/:id/cancel"}},
 	{Permission{"payment.fulfill", "重新履约支付订单", "财务", "global"}, []string{"POST /payment/orders/:id/retry"}},
 	{Permission{"payment.refund", "发起退款及确认退款结果", "财务", "global"}, []string{"POST /payment/orders/:id/refund", "POST /payment/orders/:id/refund/query"}},
+	{Permission{"invoices.read", "读取全站开票申请、附件与开票设置", "财务", "global"}, []string{"GET /invoices", "GET /invoices/:id", "GET /invoices/:id/file", "GET /invoices/settings"}},
+	{Permission{"invoices.manage", "审核开具、驳回发票及修改开票设置", "财务", "global"}, []string{"POST /invoices/:id/issue", "PUT /invoices/:id/delivery", "POST /invoices/:id/reject", "POST /invoices/:id/resend-email", "PUT /invoices/settings"}},
 	{Permission{"payment.plans.read", "读取全部支付套餐", "财务", "global"}, []string{"GET /payment/plans"}},
 	{Permission{"payment.plans.write", "创建、修改和删除支付套餐", "财务", "global"}, []string{"POST /payment/plans", "PUT /payment/plans/:id", "DELETE /payment/plans/:id"}},
 	{Permission{"subscriptions.read", "读取全站订阅记录", "订阅", "global"}, []string{"GET /subscriptions", "GET /subscriptions/:id", "GET /subscriptions/:id/progress", "GET /groups/:id/subscriptions", "GET /users/:id/subscriptions"}},

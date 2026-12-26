@@ -292,3 +292,11 @@ export const RocketIcon = icon('rocket', [
     ['path', { d: 'M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5' }],
   ]],
 ])
+
+// 发票中心：Lucide receipt-text，悬停时三行票面内容依次描出。
+export const InvoiceIcon = icon('invoice', [
+  ['path', { d: 'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z' }],
+  drawn('path', { d: 'M14 8H8' }, 0),
+  drawn('path', { d: 'M16 12H8' }, 1),
+  drawn('path', { d: 'M13 16H8' }, 2),
+])

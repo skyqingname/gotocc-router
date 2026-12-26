@@ -321,7 +321,8 @@ const routes: RouteRecordRaw[] = [
   // 原充值/订阅、我的订阅、我的订单、兑换页并入 /wallet，查询参数原样带上（支付回跳、续费分组等）。
   { path: '/purchase', redirect: to => walletRedirect(to, 'purchase') },
   { path: '/subscriptions', redirect: to => walletRedirect(to, 'subscription') },
-  { path: '/orders', redirect: to => walletRedirect(to, 'orders') },
+  { path: '/orders', redirect: to => walletRedirect(to, 'invoices') },
+  { path: '/invoices', redirect: to => walletRedirect(to, 'invoices') },
   { path: '/redeem', redirect: to => walletRedirect(to, 'redeem') },
   {
     path: '/credits', name: 'CustomerCredits', component: () => import('@/views/user/GotoCCCustomerCreditsView.vue'),
@@ -866,6 +867,17 @@ const routes: RouteRecordRaw[] = [
       title: 'Subscription Plans',
       titleKey: 'nav.paymentPlans',
       requiresPayment: true
+    }
+  },
+  {
+    path: '/admin/orders/invoices',
+    name: 'AdminInvoices',
+    component: () => import('@/views/admin/orders/AdminInvoicesView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Invoice Management',
+      titleKey: 'nav.invoiceManagement'
     }
   },
 

@@ -133,6 +133,7 @@ var ProviderSet = wire.NewSet(
 	NewDailyCheckinRepository,
 	NewEasterEggRepository,
 	NewWelfareRepository,
+	NewInvoiceRepository,
 	NewAdminTeamUsageRepository,
 	NewServiceStatusRepository,
 	NewChannelMonitorRequestTemplateRepository,

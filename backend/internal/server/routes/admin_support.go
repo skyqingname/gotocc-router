@@ -61,6 +61,13 @@ func registerAdminSupportRoutes(admin *gin.RouterGroup, h *handler.Handlers, set
 	support.GET("/payment/orders/my", h.Payment.GetMyOrders)
 	support.GET("/payment/orders/refund-eligible-providers", h.Payment.GetRefundEligibleProviders)
 	support.GET("/payment/orders/:id", h.Payment.GetOrder)
+	if h.Invoice != nil {
+		support.GET("/invoices/config", h.Invoice.GetConfig)
+		support.GET("/invoices/orders", h.Invoice.ListOrders)
+		support.GET("/invoices/titles", h.Invoice.ListTitles)
+		support.GET("/invoices/requests", h.Invoice.ListRequests)
+		support.GET("/invoices/requests/:id/file", h.Invoice.DownloadFile)
+	}
 
 	// Ordinary history belongs to the validated assistance target, even when
 	// that user's original API key has been deleted. Assistance remains GET-only.

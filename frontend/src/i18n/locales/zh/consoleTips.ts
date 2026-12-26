@@ -17,6 +17,7 @@ export default {
       paymentDashboard: '充值和订阅收入的统计',
       orderManagement: '查看和处理全站订单',
       paymentPlans: '设置可购买的订阅套餐',
+      invoiceManagement: '审核用户开票申请、上传电子发票并设置开票规则',
       userPortal: '切到用户端，用你自己的账户调用和查看用量',
       backToAdmin: '回到管理后台',
       lightMode: '切换成浅色界面',

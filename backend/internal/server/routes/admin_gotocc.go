@@ -71,3 +71,21 @@ func registerCanvasBridgeRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		bridge.POST("/verify", h.Admin.CanvasBridge.Verify)
 	}
 }
+
+func registerAdminInvoiceRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	if h.Invoice == nil {
+		return
+	}
+	invoices := admin.Group("/invoices")
+	{
+		invoices.GET("", h.Invoice.AdminListRequests)
+		invoices.GET("/settings", h.Invoice.AdminGetSettings)
+		invoices.PUT("/settings", h.Invoice.AdminUpdateSettings)
+		invoices.GET("/:id", h.Invoice.AdminGetRequest)
+		invoices.POST("/:id/issue", h.Invoice.AdminIssue)
+		invoices.PUT("/:id/delivery", h.Invoice.AdminUpdateDelivery)
+		invoices.POST("/:id/reject", h.Invoice.AdminReject)
+		invoices.POST("/:id/resend-email", h.Invoice.AdminResendEmail)
+		invoices.GET("/:id/file", h.Invoice.AdminDownloadFile)
+	}
+}

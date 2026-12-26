@@ -314,6 +314,7 @@ func ProvideHandlers(
 	imageTaskUserHandler *ImageTaskUserHandler,
 	videoTaskUserHandler *VideoTaskUserHandler,
 	checkinHandler *CheckinHandler,
+	invoiceHandler *InvoiceHandler,
 	serviceStatusHandler *ServiceStatusHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
@@ -355,6 +356,7 @@ func ProvideHandlers(
 		ImageTasks:       imageTaskUserHandler,
 		VideoTasks:       videoTaskUserHandler,
 		Checkin:          checkinHandler,
+		Invoice:          invoiceHandler,
 		ServiceStatus:    serviceStatusHandler,
 	}
 }
@@ -371,6 +373,7 @@ var ProviderSet = wire.NewSet(
 	NewUsageHandler,
 	NewRedeemHandler,
 	NewCardShopHandler,
+	NewInvoiceHandler,
 	NewCanvasCardHandler,
 	NewSubscriptionHandler,
 	NewAnnouncementHandler,
