@@ -67,6 +67,8 @@ const (
 	FieldAllowanceReserved = "allowance_reserved"
 	// FieldBillingRateSnapshot holds the string denoting the billing_rate_snapshot field in the database.
 	FieldBillingRateSnapshot = "billing_rate_snapshot"
+	// FieldOutboundMetadata holds the string denoting the outbound_metadata field in the database.
+	FieldOutboundMetadata = "outbound_metadata"
 	// FieldInboundDomain holds the string denoting the inbound_domain field in the database.
 	FieldInboundDomain = "inbound_domain"
 	// FieldCurrency holds the string denoting the currency field in the database.
@@ -143,6 +145,7 @@ var Columns = []string{
 	FieldActualCost,
 	FieldAllowanceReserved,
 	FieldBillingRateSnapshot,
+	FieldOutboundMetadata,
 	FieldInboundDomain,
 	FieldCurrency,
 	FieldHoldID,

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -73,6 +74,8 @@ type BatchImageJob struct {
 	AllowanceReserved bool `json:"allowance_reserved,omitempty"`
 	// BillingRateSnapshot holds the value of the "billing_rate_snapshot" field.
 	BillingRateSnapshot map[string]interface{} `json:"billing_rate_snapshot,omitempty"`
+	// OutboundMetadata holds the value of the "outbound_metadata" field.
+	OutboundMetadata jsontext.Value `json:"outbound_metadata,omitempty"`
 	// InboundDomain holds the value of the "inbound_domain" field.
 	InboundDomain *string `json:"inbound_domain,omitempty"`
 	// Currency holds the value of the "currency" field.
@@ -123,7 +126,7 @@ func (*BatchImageJob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case batchimagejob.FieldResellerSnapshot, batchimagejob.FieldBillingRateSnapshot:
+		case batchimagejob.FieldResellerSnapshot, batchimagejob.FieldBillingRateSnapshot, batchimagejob.FieldOutboundMetadata:
 			values[i] = new([]byte)
 		case batchimagejob.FieldTeamWallet, batchimagejob.FieldAllowanceReserved:
 			values[i] = new(sql.NullBool)
@@ -331,6 +334,14 @@ func (_m *BatchImageJob) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.BillingRateSnapshot); err != nil {
 					return fmt.Errorf("unmarshal field billing_rate_snapshot: %w", err)
+				}
+			}
+		case batchimagejob.FieldOutboundMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field outbound_metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.OutboundMetadata); err != nil {
+					return fmt.Errorf("unmarshal field outbound_metadata: %w", err)
 				}
 			}
 		case batchimagejob.FieldInboundDomain:
@@ -613,6 +624,9 @@ func (_m *BatchImageJob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("billing_rate_snapshot=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BillingRateSnapshot))
+	builder.WriteString(", ")
+	builder.WriteString("outbound_metadata=")
+	builder.WriteString(fmt.Sprintf("%v", _m.OutboundMetadata))
 	builder.WriteString(", ")
 	if v := _m.InboundDomain; v != nil {
 		builder.WriteString("inbound_domain=")

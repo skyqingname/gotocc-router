@@ -85,6 +85,7 @@ func (h *BatchImageHandler) Submit(c *gin.Context) {
 		}
 		owner, _ = batchImageOwnerFromContext(c)
 	}
+	beginGatewayOutboundObservation(c)
 
 	userRelease, admitted := acquireGatewayUserRequest(c, h.openAI.concurrencyHelper, imageTaskJSONError)
 	if !admitted {

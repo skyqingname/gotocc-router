@@ -332,9 +332,17 @@ func doUpstreamRequest(client *http.Client, req *http.Request, drainTimeouts ...
 		drainTimeout = drainTimeouts[0]
 	}
 	ctx, cancel := pkghttputil.NewUpstreamAttemptContext(req.Context(), drainTimeout)
+	observedClient := client
+	if client != nil {
+		if _, gzipWrapped := client.Transport.(*upstreamRequestGzipTransport); !gzipWrapped {
+			clone := *client
+			clone.Transport = service.WrapOutboundDispatchRoundTripper(client.Transport)
+			observedClient = &clone
+		}
+	}
 	endHeaderWait := service.BeginUpstreamHeaderWait(req.Context())
 	observe := service.ObserveOpenAITakeoverHTTP(req)
-	resp, err := servertiming.Do(brandidentity.WrapClient(client), req.WithContext(ctx))
+	resp, err := servertiming.Do(brandidentity.WrapClient(observedClient), req.WithContext(ctx))
 	if observe != nil {
 		observe(resp)
 	}

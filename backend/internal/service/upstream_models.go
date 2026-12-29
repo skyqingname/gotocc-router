@@ -1015,7 +1015,7 @@ func (s *AccountTestService) fetchVertexGeminiUpstreamModels(ctx context.Context
 		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Authorization", "Bearer "+accessToken)
-		req = prepareAccountOutboundRequest(req, account)
+		req = prepareIsolatedOutboundRequest(req, account)
 
 		body, err := s.readUpstreamModelsResponse(req, account)
 		if err != nil {
@@ -1131,7 +1131,7 @@ func (s *AccountTestService) buildUpstreamModelsRequest(ctx context.Context, acc
 	ctx = WithAccountOutboundIdentity(ctx, account)
 	defer func() {
 		if err == nil {
-			prepareAccountOutboundRequest(request, account)
+			prepareIsolatedOutboundRequest(request, account)
 		}
 	}()
 	switch {
@@ -1676,7 +1676,7 @@ func (s *AccountTestService) doUpstreamModelsRequestPrepared(req *http.Request, 
 			return nil, err
 		}
 	}
-	req = prepareAccountOutboundRequest(req, credentialAccount)
+	req = prepareIsolatedOutboundRequest(req, credentialAccount)
 	if err := OutboundPreparationError(req.Context()); err != nil {
 		return nil, err
 	}
@@ -2015,7 +2015,14 @@ func normalizeCodexInputModalities(modalities []string) []string {
 	normalized := make([]string, 0, len(modalities))
 	for _, modality := range modalities {
 		modality = strings.ToLower(strings.TrimSpace(modality))
-		if modality != "text" && modality != "image" && modality != "audio" {
+		switch {
+		case modality == "text" || strings.HasPrefix(modality, "text/"):
+			modality = "text"
+		case modality == "image" || strings.HasPrefix(modality, "image/"):
+			modality = "image"
+		case modality == "audio" || strings.HasPrefix(modality, "audio/"):
+			modality = "audio"
+		default:
 			continue
 		}
 		if _, exists := seen[modality]; exists {

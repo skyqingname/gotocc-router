@@ -29,6 +29,7 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 	account *Account,
 	body []byte,
 ) (forwardResult *ForwardResult, firstByteResultErr error) {
+	ctx = WithOutboundObservation(ctx, c)
 	if err := CheckCompositeNativeForward(ctx, c, account, APIProtocolChatCompletions, gjson.GetBytes(body, "model").String()); err != nil {
 		return nil, err
 	}
@@ -53,16 +54,16 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 	includeUsage := ccReq.StreamOptions != nil && ccReq.StreamOptions.IncludeUsage
 
 	// 历史推理内容不回传给 Gemini：Gemini 的思考连续性由 thoughtSignature 承载。
-	for i := range ccReq.Messages {
-		ccReq.Messages[i].ReasoningContent = ""
-		ccReq.Messages[i].Reasoning = ""
-		if ccReq.Messages[i].Role == "assistant" {
-			ccReq.Messages[i].Content = dropChatReasoningContentParts(ccReq.Messages[i].Content)
-		}
-	}
+	dropChatHistoryReasoning(ccReq.Messages)
 
-	responsesReq, err := chatCompletionsToResponses(s.cfg, &ccReq)
+	responsesReq, err := apicompat.ChatCompletionsToResponsesForGeminiWithMinOutputTokens(
+		&ccReq,
+		configuredMinOutputTokens(s.cfg),
+	)
 	if err != nil {
+		if writeChatInputAudioValidationError(c, err) {
+			return nil, err
+		}
 		return nil, s.writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 	}
 

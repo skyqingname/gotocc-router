@@ -139,20 +139,9 @@
         </template>
 
         <template #cell-outbound="{ row }">
-          <div data-testid="outbound-cell" class="max-w-[320px] space-y-0.5 text-xs">
-            <div class="font-medium">{{ t('admin.usage.inboundEvidence') }}</div>
-            <div class="truncate surface-muted" :title="row.user_agent || undefined">UA: {{ row.user_agent || '—' }}</div>
-            <div v-if="row.inbound_endpoint" class="break-all surface-muted">{{ row.inbound_endpoint }}</div>
-            <div class="pt-1 font-medium">{{ t('admin.usage.outboundEvidence') }}</div>
-            <div class="font-medium text-gray-900 dark:text-white">{{ t(`admin.usage.outboundTransport.${row.outbound_transport || 'unknown'}`) }}</div>
-            <template v-if="row.outbound_metadata">
-              <div class="surface-muted">{{ t(row.outbound_metadata.evidence === 'cli_process' ? 'admin.usage.outboundProcess' : 'admin.usage.outboundDispatch') }}</div>
-              <div v-if="row.outbound_metadata.cli_version">CLI {{ row.outbound_metadata.cli_version }}</div>
-              <div v-if="row.outbound_metadata.user_agent" class="truncate surface-muted" :title="row.outbound_metadata.user_agent">UA: {{ row.outbound_metadata.user_agent }}</div>
-              <div v-if="row.outbound_metadata.originator" class="surface-muted">Originator: {{ row.outbound_metadata.originator }}</div>
-              <div v-if="row.outbound_metadata.client_version" class="surface-muted">Version: {{ row.outbound_metadata.client_version }}</div>
-              <div v-if="row.outbound_metadata.tier_known" class="surface-muted">{{ t('admin.usage.outboundTier') }} {{ formatRequestedServiceTier(row.outbound_metadata.service_tier || '', t) }}</div>
-            </template>
+          <div data-testid="outbound-cell" class="max-w-[320px] space-y-0.5 break-all text-xs surface-muted">
+            <div>{{ t('admin.usage.inboundEvidence') }}: {{ row.user_agent || '—' }}</div>
+            <div v-for="(line, index) in outboundEvidenceLines(row)" :key="index">{{ line }}</div>
           </div>
         </template>
 
@@ -489,7 +478,7 @@
             <div v-if="tokenTooltipData && tokenTooltipData.cache_ttl_overridden" class="flex items-center justify-between gap-4">
               <span class="flex items-center gap-1.5 surface-muted">
                 {{ t('usage.cacheTtlOverriddenLabel') }}
-                <span class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/30">R-{{ tokenTooltipData.cache_creation_1h_tokens > 0 ? '5m' : '1H' }}</span>
+                <span class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/30">R-{{ tokenTooltipData.cache_creation_1h_tokens > 0 ? '1H' : '5m' }}</span>
               </span>
               <span class="font-medium text-rose-400">{{ tokenTooltipData.cache_creation_1h_tokens > 0 ? t('usage.cacheTtlOverridden1h') : t('usage.cacheTtlOverridden5m') }}</span>
             </div>
@@ -822,6 +811,35 @@ const emit = defineEmits<{
   ipGeoBatchFailed: []
 }>()
 const { t } = useI18n()
+const outboundEvidenceLines = (row: AdminUsageLog): string[] => {
+  const meta = row.outbound_metadata
+  const transport = row.outbound_transport ?? meta?.transport
+  if (!meta || !transport || transport === 'unknown') {
+    return [t('admin.usage.outboundNotRecorded')]
+  }
+  if (transport === 'codex_cli_task') {
+    if (meta.evidence !== 'cli_process') return [t('admin.usage.outboundNotRecorded')]
+    const lines = [t('admin.usage.outboundCLITaskEvidence')]
+    if (meta.cli_version?.trim()) lines.push(`${t('admin.usage.outboundCliVersion')}: ${meta.cli_version.trim()}`)
+    return lines
+  }
+  if (meta.evidence !== 'gateway_send' || (transport !== 'native' && transport !== 'codex_cli_bridge')) {
+    return [t('admin.usage.outboundNotRecorded')]
+  }
+  const label = transport === 'native'
+    ? t('admin.usage.outboundNativeEvidence')
+    : t('admin.usage.outboundBridgeEvidence')
+  const userAgent = meta.user_agent?.trim()
+  const lines = [`${label}: ${userAgent || t('admin.usage.outboundUserAgentMissing')}`]
+  if (meta.originator?.trim()) lines.push(`${t('admin.usage.outboundOriginator')}: ${meta.originator.trim()}`)
+  if (meta.client_version?.trim()) lines.push(`${t('admin.usage.outboundClientVersion')}: ${meta.client_version.trim()}`)
+  if (meta.cli_version?.trim()) lines.push(`${t('admin.usage.outboundCliVersion')}: ${meta.cli_version.trim()}`)
+  const tier = !meta.tier_known
+    ? t('admin.usage.outboundTierUnknown')
+    : (meta.service_tier?.trim() || t('admin.usage.outboundTierUndeclared'))
+  lines.push(`${t('admin.usage.outboundTier')}: ${tier}`)
+  return lines
+}
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const copiedUserAgent = ref<string | null>(null)

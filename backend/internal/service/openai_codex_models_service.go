@@ -826,6 +826,10 @@ func deepSeekCodexDisplayName(modelID string) string {
 	}
 }
 
+// deepSeekDefaultReasoningEffort is the default level of DeepSeek's
+// low/high/max reasoning scale.
+const deepSeekDefaultReasoningEffort = "high"
+
 func isDeepSeekCodexModel(modelID string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(modelID)), "deepseek-")
 }
@@ -2188,7 +2192,7 @@ func (s *OpenAIGatewayService) fetchOpenAIModelsUpstream(ctx context.Context, re
 					if err = oauth.prepareRequest(req, request.credentialAccount); err != nil {
 						return nil, err
 					}
-					prepareAccountOutboundRequest(req, cnControlRequestOwner(req.Context(), request.credentialAccount))
+					prepareIsolatedOutboundRequest(req, cnControlRequestOwner(req.Context(), request.credentialAccount))
 				}
 				resp, err = s.httpUpstream.Do(req, request.proxyURL, request.accountID, request.accountConcurrency)
 			}

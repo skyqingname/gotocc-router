@@ -138,19 +138,20 @@
             <p v-if="row.affiliate_principal" class="mb-1 text-xs surface-muted">{{ t('admin.redeem.affiliatePrincipal') }} · {{ row.affiliate_principal }} {{ row.affiliate_currency }}</p>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               <template v-if="row.type === 'balance_cashback'">{{ withCreditUnit(formatCashbackAmount(value, locale)) }}</template>
-              <template v-else-if="row.type === 'balance' || row.type === 'welfare_balance' || row.type === 'shop_recharge_bonus'">{{ withCreditUnit(value.toFixed(2)) }}</template>
+              <template v-else-if="row.type === 'balance' || row.type === 'welfare_balance' || row.type === 'shop_recharge_bonus' || row.type === 'team_transfer'">{{ withCreditUnit(value.toFixed(2)) }}</template>
               <template v-else-if="row.type === 'group_balance'">
                 {{ withCreditUnit(value.toFixed(2)) }}
                 <span v-if="row.group" class="ml-1 text-xs surface-muted"
                   >({{ row.group.name }})</span
                 >
                 <span class="ml-1 block text-xs surface-muted">
-                  {{ t('admin.redeem.balanceExpiresAt') }}:
-                  {{
-                    row.balance_expires_at
-                      ? formatDateTime(row.balance_expires_at)
-                      : t('admin.redeem.neverExpires')
-                  }}
+                  <template v-if="row.balance_expires_at">
+                    {{ t('admin.redeem.balanceExpiresAt') }}: {{ formatDateTime(row.balance_expires_at) }}
+                  </template>
+                  <template v-else-if="row.validity_days > 0">
+                    {{ t('admin.redeem.groupBalanceValidAfterRedeem', { days: row.validity_days }) }}
+                  </template>
+                  <template v-else>{{ t('admin.redeem.neverExpires') }}</template>
                 </span>
               </template>
               <template v-else-if="row.type === 'subscription'">

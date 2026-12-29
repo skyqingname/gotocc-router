@@ -355,6 +355,7 @@ docker compose down -v
 | `TOTP_ENCRYPTION_KEY` | **Required when using encrypted secrets** | *(auto-generated)* | Fixed encryption key for persistent 2FA, backup secrets, and Prompt Audit endpoint tokens. |
 | `SKIP_SETUP` | No | `false` | Recovery-only bypass for first-run admin setup. Do not enable for a new or normal deployment. |
 | `SERVER_PORT` | No | `8080` | Server port |
+| `SERVER_FRONTEND_URL_ALLOWLIST` | No | *(unset)* | Comma-separated password-reset frontend base URLs. Unset preserves the YAML list; explicitly empty clears the deployment fallback. A saved System Settings list (including `[]`) takes precedence. See [authentication](../docs/AUTHENTICATION.md#multiple-frontend-origins). |
 | `ADMIN_EMAIL` | No | *(auto-generated)* | Admin email (login username) |
 | `ADMIN_PASSWORD` | No | *(auto-generated)* | Admin password (8-72 bytes) |
 | `TZ` | No | `Asia/Shanghai` | Timezone |
@@ -376,6 +377,16 @@ docker compose down -v
 | `GEMINI_QUOTA_POLICY` | No | *(empty)* | JSON overrides for Gemini local quota simulation (Code Assist only). |
 
 See `.env.example` for all available options.
+
+The v0.2.33 gateway knobs also accept optional Compose pass-through variables:
+`GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES` (default 1, range 1–3),
+`GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER` (default 3; 0 disables),
+`GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS` (default 15; positive when enabled),
+and `GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS` (default disabled, comma-separated
+trusted relay hosts). Leave their commented examples unset to preserve mounted
+`config.yaml` values. The host list is a security-sensitive opt-in, not a way
+to retry moderation refusals; review the
+[Responses routing contract](../docs/protocols/OPENAI_RESPONSES.md) before enabling it.
 
 After changing a WebAuthn variable, recreate the application container. Once
 the configuration is valid, explicitly enable Passkey in administrator System

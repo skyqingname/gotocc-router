@@ -1604,6 +1604,16 @@ func AllowanceReservedNEQ(v bool) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldNEQ(FieldAllowanceReserved, v))
 }
 
+// OutboundMetadataIsNil applies the IsNil predicate on the "outbound_metadata" field.
+func OutboundMetadataIsNil() predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldIsNull(FieldOutboundMetadata))
+}
+
+// OutboundMetadataNotNil applies the NotNil predicate on the "outbound_metadata" field.
+func OutboundMetadataNotNil() predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldNotNull(FieldOutboundMetadata))
+}
+
 // InboundDomainEQ applies the EQ predicate on the "inbound_domain" field.
 func InboundDomainEQ(v string) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldEQ(FieldInboundDomain, v))

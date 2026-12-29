@@ -614,20 +614,6 @@ func releaseStickyForCommittedNoContentExhausted(
 	}
 }
 
-func inboundIsChatCompletions(c *gin.Context) bool {
-	if c == nil {
-		return false
-	}
-	p := strings.TrimRight(c.FullPath(), "/")
-	if p == "" && c.Request != nil && c.Request.URL != nil {
-		p = strings.TrimRight(c.Request.URL.Path, "/")
-	}
-	if p == "" {
-		return false
-	}
-	return strings.HasSuffix(p, "/chat/completions")
-}
-
 func writeChatCompletionsFailedSSE(c *gin.Context, errType, code, message string) bool {
 	if c == nil || c.Writer == nil {
 		return false

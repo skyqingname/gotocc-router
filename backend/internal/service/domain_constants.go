@@ -254,6 +254,7 @@ const (
 	SettingKeyAffiliateEnabled                         = "affiliate_enabled"       // 邀请返利功能总开关
 	SettingKeyAffiliateRebateRateL2                    = "affiliate_rebate_rate_l2"
 	SettingKeyAffiliateRebateRateL3                    = "affiliate_rebate_rate_l3"
+	SettingKeyFrontendURLAllowlist                     = "frontend_url_allowlist"           // 允许生成密码重置链接的前端基础URL白名单（JSON 数组）
 	SettingKeyAffiliateRebateRate                      = "affiliate_rebate_rate"            // 邀请返利比例（百分比，0-100）
 	SettingKeyAffiliateRebateFreezeHours               = "affiliate_rebate_freeze_hours"    // 返利冻结期（小时，0=不冻结）
 	SettingKeyAffiliateRebateDurationDays              = "affiliate_rebate_duration_days"   // 返利有效期（天，0=永久）

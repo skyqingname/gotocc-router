@@ -937,7 +937,7 @@ func (s *OpenAIGatewayService) selectAccountWithCanonicalRoute(ctx context.Conte
 		}
 	}
 	decision.SelectedAccountID, decision.SelectedAccountType = selection.Account.ID, selection.Account.Type
-	selection.PreserveStickyBinding = selection.PreserveStickyBinding || preserveOwner
+	selection.preserveStickyBinding = selection.preserveStickyBinding || preserveOwner
 	a := &openAISessionRouteAttempt{store: store, route: route, accountID: selection.Account.ID, preserveOwner: preserveOwner, reason: reason, logCtx: ctx, takeoverUntil: recovery.takeoverUntil}
 	selection.routeAttempt = a
 	release := selection.ReleaseFunc
