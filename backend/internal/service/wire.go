@@ -1039,6 +1039,7 @@ var ProviderSet = wire.NewSet(
 	ProvideImageTaskService,
 	NewVideoTaskUserService,
 	NewDailyCheckinService,
+	NewAnnualReportService,
 	NewEasterEggService,
 	NewWelfareService,
 	NewInvoiceService,

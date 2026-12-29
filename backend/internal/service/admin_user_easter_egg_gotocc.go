@@ -9,7 +9,7 @@ import (
 )
 
 // RedeemTypeEasterEgg 是管理员看用户余额记录时彩蛋这一类：每次发现一行，金额是当时送的额度，
-// 取自 easter_egg_finds，与签到奖励同样并进余额记录。
+// 包含控制台彩蛋和年度报告彩蛋，均按实际入账时间合并。
 const RedeemTypeEasterEgg = "easter_egg"
 
 func (s *adminServiceImpl) listEasterEggBalanceHistory(ctx context.Context, userID int64, params pagination.PaginationParams) ([]RedeemCode, int64, error) {
@@ -24,8 +24,10 @@ func (s *adminServiceImpl) listEasterEggBalanceHistoryForMerge(ctx context.Conte
 func (s *adminServiceImpl) queryEasterEggBalanceHistory(ctx context.Context, userID int64, offset, limit int) ([]RedeemCode, int64, error) {
 	rows, err := s.entClient.QueryContext(ctx, `
 SELECT id, to_char(found_date, 'YYYY-MM-DD'), reward::double precision, created_at
-FROM easter_egg_finds
-WHERE user_id = $1
+FROM easter_egg_finds WHERE user_id = $1
+UNION ALL
+SELECT 1000000000000 + id, 'ANNUAL-' || year::text, reward_amount::double precision, claimed_at
+FROM annual_report_egg_claims WHERE user_id = $1 AND reward_amount > 0
 ORDER BY created_at DESC, id DESC
 OFFSET $2
 LIMIT $3`, userID, offset, limit)
@@ -59,7 +61,8 @@ LIMIT $3`, userID, offset, limit)
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
-	countRows, err := s.entClient.QueryContext(ctx, `SELECT COUNT(*) FROM easter_egg_finds WHERE user_id = $1`, userID)
+	countRows, err := s.entClient.QueryContext(ctx, `SELECT (SELECT COUNT(*) FROM easter_egg_finds WHERE user_id = $1) +
+ (SELECT COUNT(*) FROM annual_report_egg_claims WHERE user_id = $1 AND reward_amount > 0)`, userID)
 	if err != nil {
 		return nil, 0, err
 	}

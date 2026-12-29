@@ -351,6 +351,19 @@ const routes: RouteRecordRaw[] = [
       return isFeatureFlagEnabled(FeatureFlags.affiliate) ? true : '/keys'
     }
   },
+  {
+    // 年度报告：全屏独立页，不套控制台布局。不带年份时页面自己跳到当前主推的那一年。
+    path: '/annual-report/:year?',
+    name: 'AnnualReport',
+    component: () => import('@/views/user/GotoCCAnnualReportView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Annual Report',
+      titleKey: 'annualReport.title'
+    }
+  },
+  { path: '/summary/:year?', redirect: to => ({ name: 'AnnualReport', params: to.params }) },
   // 可用渠道并入服务状态：每张分组卡带倍率和可用模型。
   { path: '/available-channels', redirect: '/monitor' },
   {

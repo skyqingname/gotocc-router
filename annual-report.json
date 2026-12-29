@@ -1,0 +1,16 @@
+{
+  "min_year": 2026,
+  "cache_ttl_minutes_current_year": 60,
+  "percentiles_ttl_minutes": 360,
+  "long_context_tokens": 100000,
+  "initial_settings": {
+    "enabled": true,
+    "active_year": 2026,
+    "show_entry_banner": true,
+    "easter_egg_enabled": true,
+    "easter_egg_reward_amount": 2.0,
+    "easter_egg_max_claims": 0,
+    "easter_egg_double_chance": 10,
+    "easter_egg_require_usage": true
+  }
+}

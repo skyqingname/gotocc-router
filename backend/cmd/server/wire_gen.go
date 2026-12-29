@@ -409,6 +409,12 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	openAIVideoTaskUserRepository := repository.NewOpenAIVideoTaskUserRepository(db)
 	videoTaskUserService := service.NewVideoTaskUserService(openAIVideoTaskUserRepository, accountRepository, openAIGatewayService)
 	videoTaskUserHandler := handler.NewVideoTaskUserHandler(videoTaskUserService)
+	annualReportRepository := repository.NewAnnualReportRepository(client)
+	annualReportService, err := service.NewAnnualReportService(annualReportRepository, resellerRepository, settingRepository, settingService, client, billingCacheService, apiKeyAuthCacheInvalidator, configConfig, redisClient)
+	if err != nil {
+		return nil, err
+	}
+	annualReportHandler := handler.NewAnnualReportHandler(annualReportService)
 	dailyCheckinRepository := repository.NewDailyCheckinRepository(client)
 	dailyCheckinService, err := service.NewDailyCheckinService(dailyCheckinRepository, resellerRepository, settingRepository, client, billingCacheService, apiKeyAuthCacheInvalidator)
 	if err != nil {
@@ -430,7 +436,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	serviceStatusHandler := handler.NewServiceStatusHandler(serviceStatusService)
 	idempotencyCleanupService := service.ProvideIdempotencyCleanupService(idempotencyRepository, configConfig)
 	openAIQuotaAutoResetService := service.ProvideOpenAIQuotaAutoResetService(accountRepository, openAIQuotaService, rateLimitService, idempotencyCoordinator, auditLogService, settingService, leaderLockCache)
-	handlers := handler.ProvideHandlers(agentHandler, resellerHandler, authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, usageHandler, redeemHandler, cardShopHandler, canvasCardHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, channelMonitorV3Handler, marketplaceStatsHandler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, modelPlazaHandler, asyncImageHandler, batchImageHandler, handlerTeamHandler, imageTaskUserHandler, videoTaskUserHandler, checkinHandler, invoiceHandler, serviceStatusHandler, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)
+	handlers := handler.ProvideHandlers(agentHandler, resellerHandler, authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, usageHandler, redeemHandler, cardShopHandler, canvasCardHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, channelMonitorV3Handler, marketplaceStatsHandler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, modelPlazaHandler, asyncImageHandler, batchImageHandler, handlerTeamHandler, imageTaskUserHandler, videoTaskUserHandler, annualReportHandler, checkinHandler, invoiceHandler, serviceStatusHandler, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)
 	jwtAuthMiddleware := middleware.NewJWTAuthMiddleware(authService, userService, settingService, auditLogService)
 	optionalJWTAuthMiddleware := middleware.NewOptionalJWTAuthMiddleware(authService, userService, settingService, auditLogService)
 	adminAuthMiddleware := middleware.NewAdminAuthMiddleware(authService, userService, settingService, auditLogService)

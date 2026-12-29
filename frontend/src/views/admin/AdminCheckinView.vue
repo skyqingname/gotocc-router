@@ -106,6 +106,8 @@
             </div>
           </div>
         </form>
+
+        <AdminAnnualReportCard />
       </template>
     </div>
   </AppLayout>
@@ -116,6 +118,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import AdminAnnualReportCard from '@/components/gotocc/annual/AdminAnnualReportCard.vue'
 import AdminWelfarePanel from '@/components/gotocc/welfare/AdminWelfarePanel.vue'
 import {
   getAdminCheckin, getAdminEasterEgg, updateAdminCheckinRules, updateAdminEasterEgg,
