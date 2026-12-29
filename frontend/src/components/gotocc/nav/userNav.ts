@@ -1,9 +1,10 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, GiftIcon, InvoiceIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
+  CalendarCheckIcon, CanvasIcon, ChartIcon, CreditCardIcon, DashboardIcon, DocsIcon, GiftIcon, InvoiceIcon, KeyIcon, MCPIcon, ModelPlazaIcon,
   RechargeSubscriptionIcon, ResellerIcon, RocketIcon, SignalIcon, TaskCenterIcon, TeamIcon, TicketIcon, UserIcon, UsersIcon,
 } from '@/components/gotocc/navIcons'
+import { useAnnualReportMeta } from '@/composables/useAnnualReportMeta'
 import { useResellerAccess } from '@/composables/useResellerAccess'
 import { useResellerCustomer } from '@/composables/useResellerCustomer'
 import { walletTabs, type WalletTab } from '@/router/walletRedirect'
@@ -30,6 +31,8 @@ export interface UserNavEntry {
   iconSvg?: string
   external?: boolean
   hideInSimpleMode?: boolean
+  /** 侧栏里用暖色突出（年度报告）。 */
+  highlight?: boolean
   when?: () => boolean
   /** 侧栏里只展开不跳转的分组。 */
   children?: UserNavEntry[]
@@ -47,6 +50,7 @@ export function useUserNav() {
   const authStore = useAuthStore()
   const resellerAccess = useResellerAccess()
   const resellerCustomer = useResellerCustomer()
+  const annualReport = useAnnualReportMeta()
   const flag = (definition: FeatureFlagDefinition) => () => isFeatureFlagEnabled(definition)
   const walletTab = (tab: WalletTab) => () => walletTabs(appStore.cachedPublicSettings).includes(tab)
 
@@ -124,6 +128,8 @@ export function useUserNav() {
             iconSvg: item.icon_svg,
             tip: t('consoleTips.nav.custom', { name: item.label }),
           })),
+          // 年度报告入口放在个人资料下方、侧栏最底部；站长客户和管理员代看时不可见。
+          { key: 'annualReport', path: `/annual-report/${annualReport.activeYear.value}`, title: t('annualReport.nav.title', { year: annualReport.activeYear.value }), icon: DocsIcon, tip: t('annualReport.nav.tip'), highlight: true, when: () => annualReport.visible.value },
         ],
       },
     ]

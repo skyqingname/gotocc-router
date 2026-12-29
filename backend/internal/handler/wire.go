@@ -313,6 +313,7 @@ func ProvideHandlers(
 	teamHandler *TeamHandler,
 	imageTaskUserHandler *ImageTaskUserHandler,
 	videoTaskUserHandler *VideoTaskUserHandler,
+	annualReportHandler *AnnualReportHandler,
 	checkinHandler *CheckinHandler,
 	invoiceHandler *InvoiceHandler,
 	serviceStatusHandler *ServiceStatusHandler,
@@ -355,6 +356,7 @@ func ProvideHandlers(
 		Team:             teamHandler,
 		ImageTasks:       imageTaskUserHandler,
 		VideoTasks:       videoTaskUserHandler,
+		AnnualReport:     annualReportHandler,
 		Checkin:          checkinHandler,
 		Invoice:          invoiceHandler,
 		ServiceStatus:    serviceStatusHandler,
@@ -395,6 +397,7 @@ var ProviderSet = wire.NewSet(
 	NewTeamHandler,
 	ProvideImageTaskUserHandler,
 	NewVideoTaskUserHandler,
+	NewAnnualReportHandler,
 	NewCheckinHandler,
 	NewServiceStatusHandler,
 

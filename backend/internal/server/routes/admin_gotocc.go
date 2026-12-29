@@ -53,6 +53,8 @@ func registerModelPlazaOverrideRoutes(admin *gin.RouterGroup, h *handler.Handler
 
 // registerAdminCheckinRoutes 注册签到中心管理路由：读规则和发放统计、改规则；彩蛋的规则和统计在同一页。
 func registerAdminCheckinRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	admin.GET("/annual-report/config", h.AnnualReport.Admin)
+	admin.PUT("/annual-report/config", h.AnnualReport.Update)
 	admin.GET("/checkin", h.Checkin.AdminOverview)
 	admin.PUT("/checkin", h.Checkin.AdminUpdateRules)
 	admin.GET("/checkin/welfare", h.Checkin.AdminWelfare)

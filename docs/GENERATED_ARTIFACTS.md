@@ -24,6 +24,7 @@
 | `card-shop.json` | `tools/generate_card_shop.py`，支持 `--check` | `backend/internal/service/card_shop_config_gotocc.go`；商品、支付宝通道缓存和订单恢复间隔，前端读取订单轮询毫秒值。 |
 | `invoice-defaults.json` | `tools/generate_invoice_defaults.py`，支持 `--check` | `backend/internal/service/invoice_defaults_gotocc.go`；默认最低开票金额、单次订单上限、抬头上限、附件格式与默认开票说明。 |
 | `daily-checkin.json` | `tools/generate_daily_checkin.py` | `backend/internal/service/daily_checkin_config_gotocc.go`（首次写入系统设置的签到规则初始值、开启签到认可的充值来源） |
+| `annual-report.json` | `tools/generate_annual_report.py`（支持 `--check`） | `backend/internal/service/annual_report_config_gotocc.go`（年度报告起始年份、缓存时长、长上下文阈值与首次写入的后台配置） |
 | `easter-egg.json` | `tools/generate_easter_egg.py` | `backend/internal/service/easter_egg_config_gotocc.go`（首次写入系统设置的彩蛋规则初始值）；前端直接读取根 JSON 的出现节奏 `cadence` |
 | `festive-theme.json`、`welfare-pack.json` | 无生成器 | 前端直接读取：节日生效日期与飘雪参数，后台新建福利包的表单初值 |
 | `service-status.json` | `tools/generate_service_status.py` | `backend/internal/service/service_status_config_gotocc.go`（最近请求条数、成功率阈值、状态条格数与时长、服务端缓存）；前端直接读取根 JSON 的阈值与刷新间隔 |

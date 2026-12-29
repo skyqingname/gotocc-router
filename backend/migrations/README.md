@@ -1,5 +1,9 @@
 # Database Migrations
 
+Migration `367_annual_reports.sql` adds annual report snapshots and one reward claim
+per user and year. The claim and personal balance credit commit together. Preserve
+both tables on rollback to retain viewing history and prevent duplicate credits.
+
 Migration `361_welfare_packs.sql` adds non-overlapping welfare periods
 (`welfare_packs`), one claim per period and user (`welfare_claims`), and
 links to one or two single-use `welfare_balance` codes per claim

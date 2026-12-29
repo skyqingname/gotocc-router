@@ -32,6 +32,7 @@ import welfare from './welfare'
 import invoice from './invoice'
 import teamUsage from './teamUsage'
 import serviceStatus from './serviceStatus'
+import annualReport from './annualReport'
 
 export default {
   ...workspace,
@@ -49,6 +50,7 @@ export default {
   ...invoice,
   ...teamUsage,
   ...serviceStatus,
+  ...annualReport,
   ...featureExtensions,
   ...canvasCard,
   ...balanceCashback,

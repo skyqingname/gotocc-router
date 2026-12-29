@@ -183,7 +183,7 @@
               :is="item.external ? 'a' : RouterLink"
               v-bind="item.external ? { href: item.path, target: '_blank', rel: 'noopener noreferrer' } : { to: item.path }"
               class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-active': !item.external && isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+              :class="{ 'sidebar-link-active': !item.external && isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed, 'sidebar-link-warm': item.highlight }"
               :data-tip="sidebarCollapsed ? item.label : item.tip"
               data-tip-side="right"
               :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : item.path === '/usage' ? 'sidebar-usage' : undefined"
@@ -340,6 +340,8 @@ interface NavItem {
   icon: unknown
   iconSvg?: string
   external?: boolean
+  /** 暖色突出的入口（年度报告）。 */
+  highlight?: boolean
   /** 悬停提示：展开时说明这一页做什么；收起时提示显示名称。 */
   tip?: string
   hideInSimpleMode?: boolean
@@ -466,6 +468,7 @@ function toNavItem(entry: UserNavEntry): NavItem {
     icon: entry.icon ?? null,
     iconSvg: entry.iconSvg,
     external: entry.external,
+    highlight: entry.highlight,
     tip: entry.tip,
     expandOnly: entry.children ? true : undefined,
     children: entry.children?.map(toNavItem),
@@ -874,6 +877,19 @@ onBeforeUnmount(() => {
   transform: translateX(-4px);
   pointer-events: none;
 }
+
+/* 年度报告入口：清新淡紫到青绿的柔和渐变。 */
+.sidebar-link-warm {
+  font-weight: 600;
+  color: #4a3ea6;
+  background-image: linear-gradient(96deg, rgb(186 176 250 / 38%), rgb(148 232 218 / 38%));
+}
+.sidebar-link-warm:hover { color: #382c8c; }
+.dark .sidebar-link-warm {
+  color: #d6ceff;
+  background-image: linear-gradient(96deg, rgb(124 106 230 / 32%), rgb(42 179 157 / 30%));
+}
+.dark .sidebar-link-warm:hover { color: #eef2ff; }
 
 /* Custom SVG icon in sidebar: constrain size without overriding uploaded SVG colors */
 .sidebar-svg-icon {

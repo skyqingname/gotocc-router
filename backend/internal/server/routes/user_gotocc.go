@@ -58,6 +58,11 @@ func registerUserTaskCenterRoutes(authenticated *gin.RouterGroup, h *handler.Han
 // registerUserCheckinRoutes mounts the check-in center, the console easter egg
 // and the passive, per-group service status that replaced the v1/v2/v3 monitor pages.
 func registerUserCheckinRoutes(authenticated *gin.RouterGroup, h *handler.Handlers, panelRateLimiter *middleware.PanelRateLimiter) {
+	annual := authenticated.Group("/annual-report")
+	annual.GET("/meta", h.AnnualReport.Meta)
+	annual.GET("/:year", h.AnnualReport.Report)
+	annual.POST("/:year/refresh", panelRateLimiter.Heavy(), h.AnnualReport.Refresh)
+	annual.POST("/:year/easter-egg/claim", h.AnnualReport.Claim)
 	authenticated.GET("/checkin", h.Checkin.Overview)
 	authenticated.POST("/checkin", h.Checkin.CheckIn)
 	authenticated.GET("/welfare", h.Checkin.Welfare)

@@ -86,6 +86,7 @@ type Handlers struct {
 	Team             *TeamHandler
 	ImageTasks       *ImageTaskUserHandler
 	VideoTasks       *VideoTaskUserHandler
+	AnnualReport     *AnnualReportHandler
 	Checkin          *CheckinHandler
 	Invoice          *InvoiceHandler
 	ServiceStatus    *ServiceStatusHandler
