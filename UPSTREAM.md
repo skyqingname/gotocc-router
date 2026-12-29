@@ -6,6 +6,14 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.33+custom.001` (2026-12-29) builds on owned main `e04fb888dbe443d7068adc61ae1931a948131ad4`
+(PRs #91 and #109) and integrates `LuckyKuang/sub2api-plus v0.2.33+custom.001`
+at `1132185c8e42f7745871f738ff15c591dfb98caf`. The Vue console, owned release workflow, group and team
+accounting, request replay restrictions and account-specific transport policies
+remain in effect. The optional React client and upstream release workflows are
+excluded. Migration 367 adds annual reports. Plus 329 and 330 are incorporated
+as 368 and 369 for batch image dispatch metadata and 8K usage respectively.
+
 GoToCC `0.2.32+custom.003` (2026-12-26, branch `codex/release-0.2.32-custom.003-invoice-review`)
 builds on owned main `4bc06d2037c23748dfccfd6d48b837e3bbd252ca` (PRs #105 and #106)
 and integrates `LuckyKuang/sub2api-plus v0.2.32+custom.003` at

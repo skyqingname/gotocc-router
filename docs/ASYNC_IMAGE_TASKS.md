@@ -55,9 +55,10 @@ still requires a resolved image model name and is unchanged.
 
 Dedicated asynchronous image execution retains the admitted pricing snapshot.
 When `image_count_billing` overrides a token card, its conservative reservation
-requires identified prices for every potential 1K/2K/4K output size and uses the
-highest price. A missing size cannot borrow another size's price; explicit zero
-remains a valid free price. See [image-count billing](CHANNEL_PRICING.md#image-count-billing)
+requires identified prices for every potential 1K/2K/4K output size (plus 8K
+when the model/configuration uses that tier) and uses the highest price. A
+missing size cannot borrow another size's price; explicit zero remains a valid
+free price. See [image-count billing](CHANNEL_PRICING.md#image-count-billing)
 for the shared synchronous/asynchronous pricing rules.
 
 ## Per-user output-image quota
@@ -652,6 +653,18 @@ identity and signing rules in [Outbound Identity](OUTBOUND_IDENTITY.md).
 Provider cleanup uses server-generated refs and prefix-safe deletion only.
 Public responses and logs never contain provider credentials, service-account
 JSON or image base64; PostgreSQL stores metadata, not image bytes.
+
+Gemini `CreateBatch` and Vertex `CreateBatchPredictionJob` commit dispatch
+evidence only when the final creation request is handed to the HTTP transport.
+Uploads, GCS writes, token requests, status polling, listing, cancellation and
+deletion never create or overwrite the task snapshot. A successful submission
+persists the allowlisted snapshot atomically in the nullable
+`batch_image_jobs.outbound_metadata` JSONB column (GoToCC migration 368, Plus migration 329), and
+settlement copies it into `usage_logs.outbound_metadata`. A submission that
+does not succeed writes no snapshot; a successful submission without a
+committed snapshot records NULL with a structured diagnostic and never infers
+identity from account settings or inbound headers. Legacy jobs and their
+settlement rows remain NULL and are not backfilled.
 
 Official setup references: [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key),
 [Gemini Batch API](https://ai.google.dev/gemini-api/docs/batch-api),

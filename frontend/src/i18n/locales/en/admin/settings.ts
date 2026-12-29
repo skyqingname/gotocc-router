@@ -308,6 +308,10 @@ export default {
         frontendUrlHint: 'Used for password reset links, for example https://example.com. Required when password reset is enabled, unless the server configuration already provides a URL.',
         frontendUrlInvalid: 'Enter a complete http:// or https:// frontend URL.',
         frontendUrlRequired: 'Enter a frontend URL before enabling password reset.',
+        frontendUrlAllowlist: 'Additional Frontend URLs (Allowlist)',
+        frontendUrlAllowlistPlaceholder: 'https://mirror.example.com\nhttps://alt.example.com',
+        frontendUrlAllowlistHint: 'Optional, one http(s) URL per line. When a password reset request Origin matches an allowlisted entry, that configured URL is used instead of the default Frontend URL.',
+        frontendUrlAllowlistInvalid: 'Invalid frontend allowlist URL: {url}. Use an absolute http(s) URL without userinfo, query string, or fragment.',
         totp: 'Two-Factor Authentication (2FA)',
         totpHint: 'Allow users to use authenticator apps like Google Authenticator',
         totpKeyNotConfigured:

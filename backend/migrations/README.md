@@ -539,3 +539,25 @@ Migration 365 adds the rejected account IDs to each existing OpenAI session rout
 Migration 366 preserves earlier plan history and pauses old group-based plans.
 Select an account and review the questions before re-enabling a plan. Back up the
 entire database and invoice attachments before upgrading.
+
+### Batch image dispatch evidence (368)
+
+`368_batch_image_outbound_metadata.sql` adds a nullable
+`batch_image_jobs.outbound_metadata` JSONB column with no default and no
+backfill. It accepts SQL NULL or a `native/gateway_send` object, matching the
+`usage_logs.outbound_metadata` whitelist. The snapshot is written only when the
+final batch creation request is dispatched and is copied into settlement usage
+rows; legacy jobs and auxiliary upload/status requests keep NULL.
+
+### 8K image usage constraint (369)
+
+`369_allow_8k_image_usage.sql` (renumbered from upstream `254`) replaces the
+`usage_logs_image_billing_size_check` constraint so `image_size` accepts `8K`
+alongside `1K`, `2K`, `4K` and `mixed`, while preserving the existing video
+exemptions. The constraint is added `NOT VALID`; existing rows are not rewritten
+and new writes are validated. Apply it with the 8K pricing release before
+recording 8K image usage.
+
+The immutable SQL comment in migration 369 refers to upstream pricing migration
+`253`; its Plus counterpart is `360_group_image_price_8k.sql`. It is not a
+reference to Plus migration 253.

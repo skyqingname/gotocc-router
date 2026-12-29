@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -342,6 +343,12 @@ func (_c *BatchImageJobCreate) SetNillableAllowanceReserved(v *bool) *BatchImage
 // SetBillingRateSnapshot sets the "billing_rate_snapshot" field.
 func (_c *BatchImageJobCreate) SetBillingRateSnapshot(v map[string]interface{}) *BatchImageJobCreate {
 	_c.mutation.SetBillingRateSnapshot(v)
+	return _c
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (_c *BatchImageJobCreate) SetOutboundMetadata(v jsontext.Value) *BatchImageJobCreate {
+	_c.mutation.SetOutboundMetadata(v)
 	return _c
 }
 
@@ -1011,6 +1018,10 @@ func (_c *BatchImageJobCreate) createSpec() (*BatchImageJob, *sqlgraph.CreateSpe
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
 		_node.BillingRateSnapshot = value
 	}
+	if value, ok := _c.mutation.OutboundMetadata(); ok {
+		_spec.SetField(batchimagejob.FieldOutboundMetadata, field.TypeJSON, value)
+		_node.OutboundMetadata = value
+	}
 	if value, ok := _c.mutation.InboundDomain(); ok {
 		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
 		_node.InboundDomain = &value
@@ -1588,6 +1599,24 @@ func (u *BatchImageJobUpsert) SetBillingRateSnapshot(v map[string]interface{}) *
 // UpdateBillingRateSnapshot sets the "billing_rate_snapshot" field to the value that was provided on create.
 func (u *BatchImageJobUpsert) UpdateBillingRateSnapshot() *BatchImageJobUpsert {
 	u.SetExcluded(batchimagejob.FieldBillingRateSnapshot)
+	return u
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (u *BatchImageJobUpsert) SetOutboundMetadata(v jsontext.Value) *BatchImageJobUpsert {
+	u.Set(batchimagejob.FieldOutboundMetadata, v)
+	return u
+}
+
+// UpdateOutboundMetadata sets the "outbound_metadata" field to the value that was provided on create.
+func (u *BatchImageJobUpsert) UpdateOutboundMetadata() *BatchImageJobUpsert {
+	u.SetExcluded(batchimagejob.FieldOutboundMetadata)
+	return u
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (u *BatchImageJobUpsert) ClearOutboundMetadata() *BatchImageJobUpsert {
+	u.SetNull(batchimagejob.FieldOutboundMetadata)
 	return u
 }
 
@@ -2505,6 +2534,27 @@ func (u *BatchImageJobUpsertOne) SetBillingRateSnapshot(v map[string]interface{}
 func (u *BatchImageJobUpsertOne) UpdateBillingRateSnapshot() *BatchImageJobUpsertOne {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateBillingRateSnapshot()
+	})
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (u *BatchImageJobUpsertOne) SetOutboundMetadata(v jsontext.Value) *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetOutboundMetadata(v)
+	})
+}
+
+// UpdateOutboundMetadata sets the "outbound_metadata" field to the value that was provided on create.
+func (u *BatchImageJobUpsertOne) UpdateOutboundMetadata() *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateOutboundMetadata()
+	})
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (u *BatchImageJobUpsertOne) ClearOutboundMetadata() *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.ClearOutboundMetadata()
 	})
 }
 
@@ -3646,6 +3696,27 @@ func (u *BatchImageJobUpsertBulk) SetBillingRateSnapshot(v map[string]interface{
 func (u *BatchImageJobUpsertBulk) UpdateBillingRateSnapshot() *BatchImageJobUpsertBulk {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateBillingRateSnapshot()
+	})
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (u *BatchImageJobUpsertBulk) SetOutboundMetadata(v jsontext.Value) *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetOutboundMetadata(v)
+	})
+}
+
+// UpdateOutboundMetadata sets the "outbound_metadata" field to the value that was provided on create.
+func (u *BatchImageJobUpsertBulk) UpdateOutboundMetadata() *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateOutboundMetadata()
+	})
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (u *BatchImageJobUpsertBulk) ClearOutboundMetadata() *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.ClearOutboundMetadata()
 	})
 }
 

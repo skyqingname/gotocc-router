@@ -551,7 +551,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		CodexRolloutBudgetUnits:  result.Usage.CodexRolloutBudgetUnits,
 		IsComplete:               usageCompletionPtr(input.IsComplete, result.UsageComplete()),
 		UsageSource:              result.UsageSource,
-		Outbound:                 result.Outbound.Clone(),
+		Outbound:                 resolveUsageLogOutbound(ctx, result.Outbound),
 		ImageCount:               result.ImageCount,
 		ImageSize:                optionalTrimmedStringPtr(result.ImageSize),
 		ImageInputSize:           optionalTrimmedStringPtr(result.ImageInputSize),
@@ -834,6 +834,11 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 			if candidate == "" {
 				continue
 			}
+			imageCount, imageCountUnmeasured := 0, false
+			if result != nil {
+				imageCount = result.ImageCount
+				imageCountUnmeasured = result.ImageCountUnmeasured
+			}
 			cost, err := s.calculateOpenAIRecordUsageTokenCost(
 				ctx,
 				apiKey,
@@ -841,6 +846,8 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 				multiplier,
 				pricingAt,
 				tokens,
+				imageCount,
+				imageCountUnmeasured,
 				serviceTier,
 				optionalStringValue(result.ReasoningEffort),
 				longContextBillingGate,
@@ -941,6 +948,8 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCost(
 	multiplier float64,
 	pricingAt time.Time,
 	tokens UsageTokens,
+	imageCount int,
+	imageCountUnmeasured bool,
 	serviceTier string,
 	reasoningEffort string,
 	longContextBillingGate *bool,
@@ -952,6 +961,13 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCost(
 		group = apiKey.Group
 		if group != nil {
 			groupID = &group.ID
+		}
+	}
+	if imageCount == 0 && !imageCountUnmeasured && tokens.ImageOutputTokens == 0 {
+		if resolver := pricingResolverForContext(ctx, s.resolver); resolver != nil && groupID != nil {
+			if resolved := resolver.Resolve(ctx, PricingInput{Model: billingModel, GroupID: groupID, Group: group}); resolved != nil && resolved.Mode == BillingModeImage {
+				return &CostBreakdown{BillingMode: string(BillingModeImage)}, nil
+			}
 		}
 	}
 	return billingServiceForContext(ctx, s.billingService).CalculateCostUnified(CostInput{

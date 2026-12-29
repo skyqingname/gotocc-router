@@ -278,7 +278,7 @@ export function createAnnualAudio(): AnnualAudio {
       })()
     },
     playSuccessFanfare: effect(at => {
-      ;[60, 64, 67, 71, 74, 79].forEach((midi, order) => {
+      [60, 64, 67, 71, 74, 79].forEach((midi, order) => {
         const time = at + order * 0.08
         tone('sine', frequency(midi + 12), time, 0.14, 0.004, 1.35)
         tone('triangle', frequency(midi), time, 0.08, 0.008, 1.0)

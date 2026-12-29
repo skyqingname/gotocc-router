@@ -50,6 +50,7 @@ type SystemSettings struct {
 	LoginAgreementMode                  string                          `json:"login_agreement_mode"`
 	LoginAgreementUpdatedAt             string                          `json:"login_agreement_updated_at"`
 	LoginAgreementDocuments             []LoginAgreementDocument        `json:"login_agreement_documents"`
+	FrontendURLAllowlist                []string                        `json:"frontend_url_allowlist"`
 
 	SMTPHost               string `json:"smtp_host"`
 	SMTPPort               int    `json:"smtp_port"`

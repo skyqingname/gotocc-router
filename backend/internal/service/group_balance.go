@@ -30,7 +30,7 @@ var (
 	ErrGroupBalanceGroupRequired      = infraerrors.BadRequest("GROUP_BALANCE_GROUP_REQUIRED", "group_id is required for group_balance type")
 	ErrGroupBalanceGroupForbidden     = infraerrors.Forbidden("GROUP_BALANCE_GROUP_FORBIDDEN", "you do not have access to this group")
 	ErrGroupBalanceValueInvalid       = infraerrors.BadRequest("GROUP_BALANCE_VALUE_INVALID", "group_balance value must be a positive amount with at most 8 decimal places")
-	ErrGroupBalanceValidityInvalid    = infraerrors.BadRequest("GROUP_BALANCE_VALIDITY_INVALID", "validity_days must be an integer between 1 and 36500, or 0 for a permanent balance")
+	ErrGroupBalanceValidityInvalid    = infraerrors.BadRequest("GROUP_BALANCE_VALIDITY_INVALID", "validity_days must be an integer between 1 and 36500, or omitted for a permanent balance")
 	ErrGroupBalanceOrderForbidden     = infraerrors.BadRequest("GROUP_BALANCE_ORDER_FORBIDDEN", "group_balance codes cannot generate orders")
 	ErrGroupBalanceSimpleMode         = infraerrors.BadRequest("GROUP_BALANCE_SIMPLE_MODE", "group_balance codes are unavailable in simple mode")
 	ErrGroupBalanceImmutable          = infraerrors.BadRequest("GROUP_BALANCE_IMMUTABLE", "group and balance validity of a group_balance code cannot be changed after issuance")

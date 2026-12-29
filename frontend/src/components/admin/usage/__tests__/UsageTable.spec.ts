@@ -45,6 +45,9 @@ const messages: Record<string, string> = {
   'usage.serviceTierStandard': 'Standard',
   'usage.serviceTierFlex': 'Flex',
   'usage.serviceTierUltrafast': 'Ultra Fast',
+  'usage.cacheTtlOverriddenLabel': 'TTL Override',
+  'usage.cacheTtlOverridden5m': 'Billed as 5m',
+  'usage.cacheTtlOverridden1h': 'Billed as 1h',
   'admin.usage.inputCost': 'Input Cost',
   'admin.usage.outputCost': 'Output Cost',
   'admin.usage.cacheCreationCost': 'Cache Creation Cost',
@@ -55,6 +58,16 @@ const messages: Record<string, string> = {
   'admin.usage.inboundEvidence': '入站',
   'admin.usage.outboundEvidence': '出站',
   'admin.usage.outboundNativeEvidence': '出站(原生)',
+  'admin.usage.outboundBridgeEvidence': '出站(CLI 桥)',
+  'admin.usage.outboundCLITaskEvidence': 'CLI 任务（仅进程证据，无 Wire UA）',
+  'admin.usage.outboundUserAgentMissing': 'UA 未记录',
+  'admin.usage.outboundNotRecorded': '未记录出站证据',
+  'admin.usage.outboundOriginator': '客户端标识',
+  'admin.usage.outboundClientVersion': '客户端版本',
+  'admin.usage.outboundCliVersion': 'CLI 版本',
+  'admin.usage.outboundTier': '出站 tier',
+  'admin.usage.outboundTierUndeclared': '未声明',
+  'admin.usage.outboundTierUnknown': '未知',
   'admin.usage.serviceTierRequest': '请求',
   'admin.usage.serviceTierResponse': '响应',
   'admin.usage.serviceTierUnrecorded': '未记录',
@@ -315,6 +328,33 @@ describe('admin UsageTable tooltip', () => {
     }
   })
 
+  it.each([
+    ['5m', 10, 0, 'R-5m', 'Billed as 5m'],
+    ['1h', 0, 10, 'R-1H', 'Billed as 1h'],
+  ] as const)('labels the %s cache TTL override target', async (_ttl, cache5m, cache1h, badge, billingLabel) => {
+    const row = {
+      ...baseImageRow,
+      image_count: 0,
+      billing_mode: 'token',
+      cache_creation_tokens: 10,
+      cache_creation_5m_tokens: cache5m,
+      cache_creation_1h_tokens: cache1h,
+      cache_ttl_overridden: true,
+    }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      await wrapper.find('.group.relative').trigger('mouseenter')
+      await nextTick()
+      const text = wrapper.get('.fixed').text()
+      expect(text).toContain(`TTL Override ${badge}`)
+      expect(text).toContain(billingLabel)
+    } finally {
+      wrapper.unmount()
+    }
+  })
   it('shows output TPS in the latency cell using total duration', () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', output_tokens: 1000, duration_ms: 20_000, first_token_ms: 10_000 }
     const wrapper = mount(UsageTable, {
@@ -1671,42 +1711,88 @@ describe('service tier column', () => {
 
 describe('outbound dispatch evidence', () => {
   const table = { props: ['data'], template: `<div><template v-for="row in data" :key="row.id"><slot name="cell-outbound" :row="row" /></template></div>` }
-  it('shows only inbound and outbound user agents', () => {
-    const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.177.4', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
-        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.177.4',
-        user_agent: 'codex-tui/0.177.4', originator: 'codex_cli_rs', client_version: '0.177.4', tier_known: true, service_tier: 'priority',
-      } }], columns: [], loading: false },
-      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+  const mountCell = (row: Record<string, unknown>) => mount(UsageTable, {
+    props: { data: [{ ...baseImageRow, ...row }], columns: [], loading: false },
+    global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+  })
+
+  it('shows native declarations and outbound tier independently', () => {
+    const wrapper = mountCell({
+      user_agent: 'codex-tui/0.177.4',
+      outbound_transport: 'native',
+      outbound_metadata: {
+        transport: 'native', evidence: 'gateway_send', user_agent: 'native-agent',
+        originator: 'codex_cli_rs', client_version: '0.177.4', tier_known: true, service_tier: 'priority',
+      },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
     expect(text).toContain('入站: codex-tui/0.177.4')
-    expect(text).toContain('出站: codex-tui/0.177.4')
-    expect(text).not.toMatch(/CLI|Originator|Version|发送档位|已在网关|未观测/)
+    expect(text).toContain('出站(原生): native-agent')
+    expect(text).toContain('客户端标识: codex_cli_rs')
+    expect(text).toContain('客户端版本: 0.177.4')
+    expect(text).toContain('出站 tier: priority')
     wrapper.unmount()
   })
-  it.each(['native', 'codex_cli_bridge', 'codex_cli_task'] as const)('labels %s without extra evidence', (transport) => {
-    const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, outbound_transport: transport, outbound_metadata: {
-        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.177.4',
-        user_agent: 'codex-tui/0.177.4', tier_known: true, service_tier: 'priority',
-      } }], columns: [], loading: false },
-      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+
+  it('shows CLI bridge declarations and CLI version', () => {
+    const wrapper = mountCell({
+      outbound_transport: 'codex_cli_bridge',
+      outbound_metadata: {
+        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.177.4',
+        user_agent: 'codex-tui/0.177.4', originator: 'codex_cli_rs', client_version: '0.177.4',
+        tier_known: true, service_tier: 'priority',
+      },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.4`)
-    expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)
+    expect(text).toContain('出站(CLI 桥): codex-tui/0.177.4')
+    expect(text).toContain('CLI 版本: 0.177.4')
+    expect(text).toContain('出站 tier: priority')
     wrapper.unmount()
   })
-  it('uses an em dash when either user agent is missing', () => {
-    const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, user_agent: null, outbound_transport: 'native', outbound_metadata: {
-        transport: 'native', evidence: 'gateway_send', tier_known: false,
-      } }], columns: [], loading: false },
-      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+
+  it('shows CLI task process evidence without wire identity', () => {
+    const wrapper = mountCell({
+      outbound_transport: 'codex_cli_task',
+      outbound_metadata: { transport: 'codex_cli_task', evidence: 'cli_process', cli_version: '0.177.4', tier_known: false },
     })
-    expect(wrapper.get('[data-testid="outbound-cell"]').text()).toContain('入站: —')
-    expect(wrapper.get('[data-testid="outbound-cell"]').text()).toContain('出站(原生): —')
+    const text = wrapper.get('[data-testid="outbound-cell"]').text()
+    expect(text).toContain('CLI 任务（仅进程证据，无 Wire UA）')
+    expect(text).toContain('CLI 版本: 0.177.4')
+    expect(text).not.toContain('UA 未记录')
     wrapper.unmount()
+  })
+
+  it('keeps the send label when the user agent is missing and reports tier states', () => {
+    const wrapper = mountCell({
+      outbound_transport: 'native',
+      outbound_metadata: { transport: 'native', evidence: 'gateway_send', tier_known: false },
+    })
+    const text = wrapper.get('[data-testid="outbound-cell"]').text()
+    expect(text).toContain('入站: —')
+    expect(text).toContain('出站(原生): UA 未记录')
+    expect(text).toContain('出站 tier: 未知')
+    wrapper.unmount()
+
+    const undeclared = mountCell({
+      outbound_transport: 'native',
+      outbound_metadata: { transport: 'native', evidence: 'gateway_send', user_agent: 'agent', tier_known: true },
+    })
+    expect(undeclared.get('[data-testid="outbound-cell"]').text()).toContain('出站 tier: 未声明')
+    undeclared.unmount()
+  })
+
+  it('uses one message for unknown, null or omitted metadata', () => {
+    for (const row of [
+      { outbound_transport: 'unknown', outbound_metadata: null },
+      { outbound_transport: 'unknown' },
+      {},
+    ]) {
+      const wrapper = mountCell(row)
+      const text = wrapper.get('[data-testid="outbound-cell"]').text()
+      expect(text).toContain('未记录出站证据')
+      expect(text).not.toContain('出站(原生)')
+      expect(text).not.toContain('N/A')
+      wrapper.unmount()
+    }
   })
 })

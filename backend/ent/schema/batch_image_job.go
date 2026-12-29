@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/reseller"
 	"time"
 
@@ -56,6 +57,11 @@ func (BatchImageJob) Fields() []ent.Field {
 		field.Float("actual_cost").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "decimal(20,10)"}),
 		field.Bool("allowance_reserved").Default(false),
 		field.JSON("billing_rate_snapshot", map[string]any{}).Default(map[string]any{}),
+		// outbound_metadata is nullable create-request dispatch evidence; no default
+		// and no historical backfill.
+		field.JSON("outbound_metadata", json.RawMessage{}).
+			Optional().
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 		field.String("inbound_domain").MaxLen(253).Optional().Nillable(),
 		field.String("currency").MaxLen(16).Default("USD"),
 		field.String("hold_id").Optional().Nillable().MaxLen(128),

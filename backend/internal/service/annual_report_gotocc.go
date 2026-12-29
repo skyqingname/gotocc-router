@@ -196,8 +196,8 @@ func (s *AnnualReportService) Report(ctx context.Context, id int64, year int, re
 	p := annualPeriod(year, now)
 	var report *AnnualReportResponse
 	if !refresh {
-		// Past reports never expire. Only explicit refresh bypasses a saved edition.
-		var since time.Time
+		// A report cached before the year ended cannot serve as its final edition.
+		since := p.End.Add(-time.Microsecond)
 		if year == now.Year() {
 			since = now.Add(-annualReportTTLMinutes * time.Minute)
 		}

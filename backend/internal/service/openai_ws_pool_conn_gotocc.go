@@ -41,6 +41,7 @@ type openAIWSAcquireRequest struct {
 	WSURL                string
 	Headers              http.Header
 	outboundIdentity     outboundidentity.Identity
+	dispatchTarget outboundDispatchTarget
 	credentialGeneration string
 	// HeadersFactory is evaluated inside dialConn. It exists so credentials
 	// whose authorization is per-dial (Agent Identity) are never cached in

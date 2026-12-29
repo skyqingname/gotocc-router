@@ -23,7 +23,7 @@ type annualCacheEntry struct {
 }
 
 func (s *AnnualReportService) distribution(ctx context.Context, p AnnualPeriod) (*AnnualDistribution, error) {
-	key := fmt.Sprintf("gotocc:annual_report:percentiles:%d", p.Year)
+	key := fmt.Sprintf("gotocc:annual_report:percentiles:%d:%t", p.Year, p.End.Equal(p.Start.AddDate(1, 0, 0)))
 	value, err, _ := s.loads.Do(key, func() (any, error) {
 		if memo, ok := s.distributions.Load(key); ok {
 			entry := memo.(annualCacheEntry)
