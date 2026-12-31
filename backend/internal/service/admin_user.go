@@ -1158,8 +1158,8 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now()) {
 		return nil, ErrRedeemCodeExpired
 	}
-	if input.MaxUses != nil && *input.MaxUses != 1 && (input.Type == RedeemTypeInvitation || input.Type == RedeemTypeGroupBalance || input.GenerateOrder) {
-		return nil, infraerrors.BadRequest("REDEEM_CODE_MAX_USES_UNSUPPORTED", "invitation, group balance and order codes are single-use")
+	if input.MaxUses != nil && *input.MaxUses != 1 && (input.Type == RedeemTypeInvitation || input.GenerateOrder) {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_MAX_USES_UNSUPPORTED", "invitation and order codes are single-use")
 	}
 
 	// 分组余额码：目标分组须为启用的余额计费分组，金额与期限按新类型规则校验。

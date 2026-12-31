@@ -1,5 +1,11 @@
 # Database Migrations
 
+Migration `370_shared_group_balance_codes.sql` replaces the unique index from
+352 with uniqueness per source code and recipient. It leaves all existing
+balances, usage records and single-use limits unchanged. After multiple users
+claim a code, preserve every grant and apply forward fixes. Restoring the old
+unique index would conflict with those grants.
+
 Migration `367_annual_reports.sql` adds annual report snapshots and one reward claim
 per user and year. The claim and personal balance credit commit together. Preserve
 both tables on rollback to retain viewing history and prevent duplicate credits.

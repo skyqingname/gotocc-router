@@ -22,7 +22,8 @@ func (r *redeemCodeRepository) UseShared(ctx context.Context, id, userID int64) 
 	result, err := client.ExecContext(ctx, `UPDATE redeem_codes
 		SET used_count = used_count + 1,
 			status = CASE WHEN max_uses > 0 AND used_count + 1 >= max_uses THEN $2 ELSE status END
-		WHERE id = $1 AND status = $3 AND max_uses <> 1 AND (max_uses = 0 OR used_count < max_uses)`,
+		WHERE id = $1 AND status = $3 AND max_uses <> 1 AND (max_uses = 0 OR used_count < max_uses)
+			AND (expires_at IS NULL OR expires_at > clock_timestamp())`,
 		id, service.StatusUsed, service.StatusUnused)
 	if err != nil {
 		return err
@@ -62,8 +63,9 @@ func (r *redeemCodeRepository) ListUsages(ctx context.Context, id int64, params 
 		return nil, nil, err
 	}
 
-	rows, err = client.QueryContext(ctx, `SELECT u.id, u.redeem_code_id, u.user_id, u.used_at, us.email
+	rows, err = client.QueryContext(ctx, `SELECT u.id, u.redeem_code_id, u.user_id, u.used_at, us.email, gb.expires_at
 		FROM redeem_code_usages u JOIN users us ON us.id = u.user_id
+		LEFT JOIN group_balance_grants gb ON gb.source_redeem_code_id = u.redeem_code_id AND gb.user_id = u.user_id
 		WHERE u.redeem_code_id = $1
 		ORDER BY u.used_at DESC, u.id DESC
 		LIMIT $2 OFFSET $3`, id, params.Limit(), params.Offset())
@@ -74,7 +76,7 @@ func (r *redeemCodeRepository) ListUsages(ctx context.Context, id int64, params 
 	usages := make([]service.RedeemCodeUsage, 0)
 	for rows.Next() {
 		usage := service.RedeemCodeUsage{User: &service.User{}}
-		if err := rows.Scan(&usage.ID, &usage.RedeemCodeID, &usage.UserID, &usage.UsedAt, &usage.User.Email); err != nil {
+		if err := rows.Scan(&usage.ID, &usage.RedeemCodeID, &usage.UserID, &usage.UsedAt, &usage.User.Email, &usage.BalanceExpiresAt); err != nil {
 			return nil, nil, err
 		}
 		usage.User.ID = usage.UserID
@@ -134,8 +136,10 @@ func (r *redeemCodeRepository) presentSharedRedemptions(ctx context.Context, use
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := r.client.QueryContext(ctx, `SELECT redeem_code_id, used_at FROM redeem_code_usages
-		WHERE user_id = $1 AND redeem_code_id = ANY($2)`, userID, pq.Array(ids))
+	rows, err := r.client.QueryContext(ctx, `SELECT u.redeem_code_id, u.used_at, gb.expires_at
+		FROM redeem_code_usages u
+		LEFT JOIN group_balance_grants gb ON gb.source_redeem_code_id = u.redeem_code_id AND gb.user_id = u.user_id
+		WHERE u.user_id = $1 AND u.redeem_code_id = ANY($2)`, userID, pq.Array(ids))
 	if err != nil {
 		return err
 	}
@@ -143,10 +147,12 @@ func (r *redeemCodeRepository) presentSharedRedemptions(ctx context.Context, use
 	for rows.Next() {
 		var codeID int64
 		var usedAt time.Time
-		if err := rows.Scan(&codeID, &usedAt); err != nil {
+		var expiresAt *time.Time
+		if err := rows.Scan(&codeID, &usedAt, &expiresAt); err != nil {
 			return err
 		}
 		target := &codes[positions[codeID]]
+		target.BalanceExpiresAt = expiresAt
 		target.UsedAt = &usedAt
 		target.UsedBy = &userID
 		target.Status = service.StatusUsed

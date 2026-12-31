@@ -499,31 +499,36 @@
             :placeholder="t('admin.redeem.customExpiryDays')"
           />
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.redeem.count') }}</label>
-          <input
-            v-model.number="generateForm.count"
-            type="number"
-            min="1"
-            max="100"
-            required
-            class="input"
-          />
+        <div class="grid gap-x-4 gap-y-1" :class="{ 'grid-cols-2': canSetMaxUses }">
+          <div>
+            <label class="input-label" for="redeem-count">{{ t('admin.redeem.count') }}</label>
+            <input
+              id="redeem-count"
+              v-model.number="generateForm.count"
+              type="number"
+              min="1"
+              max="100"
+              required
+              class="input"
+            />
+          </div>
+          <div v-if="canSetMaxUses">
+            <label class="input-label" for="redeem-max-uses">{{ t('admin.redeem.maxUses') }}</label>
+            <input
+              id="redeem-max-uses"
+              v-model.number="generateForm.max_uses"
+              type="number"
+              min="0"
+              step="1"
+              required
+              aria-describedby="redeem-max-uses-hint"
+              class="input"
+            />
+          </div>
+          <p v-if="canSetMaxUses" id="redeem-max-uses-hint" class="col-span-2 text-xs surface-muted">
+            {{ t('admin.redeem.maxUsesHint') }}
+          </p>
         </div>
-            <div v-if="generateForm.type !== 'invitation' && !generateForm.generate_order && !(generateForm.type === 'balance' && generateForm.balance_purpose === 'group')">
-              <label class="input-label">
-                {{ t('admin.redeem.maxUses') }}
-                <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.redeem.maxUsesHint') }})</span>
-              </label>
-              <input
-                v-model.number="generateForm.max_uses"
-                type="number"
-                min="0"
-                step="1"
-                required
-                class="input"
-              />
-            </div>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -722,6 +727,9 @@
             </p>
             <p class="text-xs text-gray-500 dark:text-gray-400">
               {{ formatDateTime(usage.used_at) }}
+            </p>
+            <p v-if="usage.balance_expires_at" class="text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.redeem.balanceExpiresAt') }}: {{ formatDateTime(usage.balance_expires_at) }}
             </p>
           </div>
         </div>
@@ -1036,6 +1044,8 @@ const generateForm = reactive({
   max_uses: 1
 })
 
+const canSetMaxUses = computed(() => generateForm.type !== 'invitation' && !generateForm.generate_order)
+
 // 监听类型变化，邀请码类型时自动设置 value 为 0
 watch(
   () => generateForm.type,
@@ -1302,7 +1312,7 @@ const handleGenerateCodes = async () => {
         order_currency: generateForm.order_currency,
         order_plan_id: generateForm.order_plan_id == null ? null : Number(generateForm.order_plan_id)
       },
-      isGroupBalance || generateForm.type === 'invitation' || generateForm.generate_order ? 1 : generateForm.max_uses
+      canSetMaxUses.value ? generateForm.max_uses : 1
     )
     showGenerateDialog.value = false
     generatedCodes.value = result

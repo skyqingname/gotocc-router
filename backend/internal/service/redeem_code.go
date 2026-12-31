@@ -72,10 +72,11 @@ func (r *RedeemCode) CanUse() bool {
 
 // RedeemCodeUsage is one user's redemption of a shared code.
 type RedeemCodeUsage struct {
-	ID           int64
-	RedeemCodeID int64
-	UserID       int64
-	UsedAt       time.Time
+	ID               int64
+	RedeemCodeID     int64
+	UserID           int64
+	UsedAt           time.Time
+	BalanceExpiresAt *time.Time
 
 	User *User
 }

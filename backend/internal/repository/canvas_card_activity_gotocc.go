@@ -24,8 +24,9 @@ const redeemActivityRows = `
  UNION ALL
  SELECT rc.id,rc.code,rc.type,rc.value,'used',u.used_at,rc.created_at,'',
    rc.group_id,rc.validity_days,g.name,
-   NULL::bigint,NULL::uuid,NULL::integer,NULL::text,NULL::bigint,NULL::numeric,NULL::text,g.i18n,NULL::timestamptz
+   NULL::bigint,NULL::uuid,NULL::integer,NULL::text,NULL::bigint,NULL::numeric,NULL::text,g.i18n,gb.expires_at
  FROM redeem_code_usages u JOIN redeem_codes rc ON rc.id=u.redeem_code_id LEFT JOIN groups g ON g.id=rc.group_id
+ LEFT JOIN group_balance_grants gb ON gb.source_redeem_code_id=rc.id AND gb.user_id=u.user_id
  WHERE u.user_id=$1
  UNION ALL
  SELECT -o.id,'','canvas_card',-o.denomination,'used',o.created_at,o.created_at,

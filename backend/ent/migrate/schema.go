@@ -1100,9 +1100,9 @@ var (
 		PrimaryKey: []*schema.Column{GroupBalanceGrantsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "idx_group_balance_grants_source_redeem_code",
+				Name:    "idx_group_balance_grants_code_user",
 				Unique:  true,
-				Columns: []*schema.Column{GroupBalanceGrantsColumns[3]},
+				Columns: []*schema.Column{GroupBalanceGrantsColumns[3], GroupBalanceGrantsColumns[1]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "source_redeem_code_id IS NOT NULL",
 				},

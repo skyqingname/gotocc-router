@@ -242,7 +242,8 @@ instead of the general balance used by `type=balance`.
   "type": "group_balance",
   "group_id": 42,
   "value": 10,
-  "count": 2,
+  "count": 1,
+  "max_uses": 100,
   "validity_days": 7,
   "expires_in_days": 30
 }
@@ -254,6 +255,8 @@ instead of the general balance used by `type=balance`.
 | `value` | Required, strictly positive, at most eight decimals, below `1e12`. |
 | `validity_days` | Balance validity in whole days, 1–36500. Omit it (or send `null`) for a permanent balance; an explicit `0` is rejected. Each day is 24 hours and the term starts at the moment of redemption. |
 | `expires_in_days` / `expires_at` | Unchanged: the deadline of the code itself, independent of the balance term. |
+| `count` | Number of distinct codes to generate (1–100). |
+| `max_uses` | Recipients per code. Omit or set to `1` for single use, set to `0` for unlimited users. Each user can redeem a given code once for the full `value`. |
 | `generate_order` | Rejected for this type. Group balance codes are grants without an order. |
 
 The same request is rejected by `create-and-redeem`, by order and subscription
@@ -262,14 +265,17 @@ Batch status, notes and code deadline updates keep their existing rules.
 
 Redemption (`POST /api/v1/redeem`) grants one balance record for the target
 group. A user without access to the group gets `403`
-(`GROUP_BALANCE_GROUP_FORBIDDEN`) and the code stays unused. The response
+(`GROUP_BALANCE_GROUP_FORBIDDEN`) and no slot is consumed. The response
 carries the usual fields plus `group`, `balance_expires_at`
 (`null` for a permanent balance) and keeps `expires_at` for the code deadline.
 Redeeming a `balance` code that still carries a legacy `group_id` keeps the
 original general-balance behavior.
 
 The admin CSV export keeps `group_id`, `validity_days` and the separate
-`balance_expires_at` field. Group-balance values preserve all eight decimals.
+`balance_expires_at` field. Shared codes have no single expiry for their grants.
+The code list and CSV leave that field empty. Each time-limited grant has its own
+`balance_expires_at` in the user's history and the admin `:id/usages` response.
+Group-balance values preserve all eight decimals.
 
 Spending order inside the billing group is: earliest expiry first, then by
 record ID, then permanent batches; any remainder is charged to the general

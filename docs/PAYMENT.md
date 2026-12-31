@@ -521,6 +521,11 @@ groups are rejected.
 Redemption checks the user's current access to the target group, including
 explicit access for exclusive groups and restricted public groups.
 
+`count` sets the number of codes. `max_uses` limits the number of recipients per
+code (default `1`, `0` for unlimited). Each eligible user can claim each code
+once and receives the full amount with their own expiry. Failed or duplicate
+claims consume no slots.
+
 `validity_days` sets the balance term in whole days (1–36500, each day 24 hours)
 counted from the moment of redemption. Omitting it, or sending `null`, issues a
 permanent balance; an explicit `0` is rejected. The code deadline

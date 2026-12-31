@@ -60,9 +60,9 @@ func (GroupBalanceGrant) Fields() []ent.Field {
 
 func (GroupBalanceGrant) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("source_redeem_code_id").
+		index.Fields("source_redeem_code_id", "user_id").
 			Unique().
-			StorageKey("idx_group_balance_grants_source_redeem_code").
+			StorageKey("idx_group_balance_grants_code_user").
 			Annotations(entsql.IndexWhere("source_redeem_code_id IS NOT NULL")),
 		index.Fields("user_id", "group_id", "expires_at").
 			StorageKey("idx_group_balance_grants_user_group_expiry"),
