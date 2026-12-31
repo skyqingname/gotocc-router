@@ -6,6 +6,7 @@ import (
 	"time"
 
 	dbent "github.com/LuckyKuang/sub2api-plus/ent"
+	"github.com/LuckyKuang/sub2api-plus/ent/groupbalancegrant"
 	"github.com/LuckyKuang/sub2api-plus/ent/redeemcode"
 	"github.com/LuckyKuang/sub2api-plus/ent/user"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/pagination"
@@ -317,16 +318,24 @@ func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Cl
 			if code.GenerateOrder {
 				return 0, service.ErrRedeemOrderSnapshotImmutable
 			}
-			// 分组余额码的分组归属与余额期限在发码后固定。
+			// 分组余额码的消费分组在发码后固定。
 			if code.Type == service.RedeemTypeGroupBalance {
 				return 0, service.ErrGroupBalanceImmutable
 			}
 		}
 	}
+	var groupDeadlineIDs []int64
 	if fields.TouchesUsedSensitiveFields() {
 		for _, code := range existing {
 			if code.Type == service.RedeemTypeWelfareBalance {
 				return 0, service.ErrWelfareCodeIssued
+			}
+			if code.Type == service.RedeemTypeGroupBalance && fields.ExpiresAt.Set {
+				groupDeadlineIDs = append(groupDeadlineIDs, code.ID)
+				// 只放开截止时间，已领取的码仍不能改状态或变更消费分组。
+				if fields.Status == nil {
+					continue
+				}
 			}
 			if code.Status == service.StatusUsed || code.UsedCount > 0 {
 				return 0, service.ErrRedeemCodeUsed
@@ -362,6 +371,23 @@ func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Cl
 	}
 	if affected != len(ids) {
 		return 0, service.ErrRedeemCodeNotFound
+	}
+	if len(groupDeadlineIDs) > 0 {
+		// 仅显式改期时退出历史按天规则。与核销共用来源码行锁，已发放和后续领取保持一致。
+		if err := client.RedeemCode.Update().
+			Where(redeemcode.IDIn(groupDeadlineIDs...), redeemcode.ValidityDaysGT(0)).
+			SetValidityDays(0).Exec(ctx); err != nil {
+			return 0, err
+		}
+		grants := client.GroupBalanceGrant.Update().Where(groupbalancegrant.SourceRedeemCodeIDIn(groupDeadlineIDs...))
+		if fields.ExpiresAt.Value == nil {
+			grants.ClearExpiresAt()
+		} else {
+			grants.SetExpiresAt(*fields.ExpiresAt.Value)
+		}
+		if err := grants.Exec(ctx); err != nil {
+			return 0, err
+		}
 	}
 	return int64(affected), nil
 }
@@ -485,6 +511,9 @@ func redeemCodeEntityToService(m *dbent.RedeemCode) *service.RedeemCode {
 		ValidityDays:         m.ValidityDays,
 		MaxUses:              &m.MaxUses,
 		UsedCount:            m.UsedCount,
+	}
+	if m.Type == service.RedeemTypeGroupBalance && m.ValidityDays == 0 {
+		out.BalanceExpiresAt = m.ExpiresAt
 	}
 	if m.Edges.User != nil {
 		out.User = userEntityToService(m.Edges.User)

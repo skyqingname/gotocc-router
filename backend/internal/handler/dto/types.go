@@ -553,8 +553,7 @@ type RedeemCode struct {
 	GroupID      *int64 `json:"group_id"`
 	ValidityDays int    `json:"validity_days"`
 
-	// BalanceExpiresAt 是 group_balance 发放批次的余额到期时间（永久批次为 null），
-	// 与码自身的 expires_at（码截止时间）语义独立。
+	// 分组余额与来源码共用截止时间。未调整的旧限时码按发放记录展示。
 	BalanceExpiresAt *time.Time `json:"balance_expires_at,omitempty"`
 
 	// Notes is only populated for admin_balance/admin_concurrency types

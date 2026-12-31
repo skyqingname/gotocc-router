@@ -198,8 +198,7 @@ func (s *RedeemService) simpleModeEnabled() bool {
 	return s.billingCacheService != nil && s.billingCacheService.SimpleModeEnabled()
 }
 
-// groupBalanceExpiresAt 把余额有效天数换算为到期时刻；0 表示永久（返回 nil）。
-// 限期余额从实际核销时刻起算，每一天为 24 小时。
+// groupBalanceExpiresAt 仅用于未修改过截止时间的旧限时码。
 func groupBalanceExpiresAt(validityDays int, redeemedAt time.Time) *time.Time {
 	if validityDays <= 0 {
 		return nil
@@ -579,6 +578,12 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		return nil, fmt.Errorf("mark code as used: %w", err)
 	}
 
+	// 核销与管理员改期锁定同一行。锁定后回读，确保本次发放与响应使用最新截止时间。
+	claimed, err := s.redeemRepo.GetByID(txCtx, redeemCode.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get updated redeem code: %w", err)
+	}
+
 	// 执行兑换逻辑（兑换码已被锁定，此时可安全操作）
 	var cashbackAmount float64
 	switch redeemCode.Type {
@@ -656,18 +661,26 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		if redeemCode.GroupID == nil {
 			return nil, ErrGroupBalanceGroupRequired
 		}
+		now := time.Now().UTC()
+		deadline := claimed.ExpiresAt
+		if deadline != nil && !deadline.After(now) {
+			return nil, ErrRedeemCodeExpired
+		}
+		if claimed.ValidityDays > 0 {
+			deadline = groupBalanceExpiresAt(claimed.ValidityDays, now)
+		}
 		grant, grantErr := s.groupBalanceRepo.IssueGrant(txCtx, &GroupBalanceGrant{
 			UserID:             userID,
 			GroupID:            *redeemCode.GroupID,
 			SourceRedeemCodeID: &redeemCode.ID,
 			SourceCode:         redeemCode.Code,
 			Amount:             redeemCode.Value,
-			ExpiresAt:          groupBalanceExpiresAt(redeemCode.ValidityDays, time.Now().UTC()),
+			ExpiresAt:          deadline,
 		})
 		if grantErr != nil {
 			return nil, fmt.Errorf("issue group balance: %w", grantErr)
 		}
-		redeemCode.BalanceExpiresAt = grant.ExpiresAt
+		claimed.BalanceExpiresAt = grant.ExpiresAt
 
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
@@ -683,15 +696,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		}
 	}
 
-	// 在事务内回读已核销的记录，确保响应与核销、权益发放一起提交。
-	// 提交后再查询会让已到账的兑换因一次读取失败而向用户报错。
-	balanceExpiresAt := redeemCode.BalanceExpiresAt
-	redeemCode, err = s.redeemRepo.GetByID(txCtx, redeemCode.ID)
-	if err != nil {
-		return nil, fmt.Errorf("get updated redeem code: %w", err)
-	}
-	redeemCode.BalanceExpiresAt = balanceExpiresAt
-	redeemCode.CashbackAmount = cashbackAmount
+	claimed.CashbackAmount = cashbackAmount
 
 	// 提交事务
 	if err := tx.Commit(); err != nil {
@@ -699,9 +704,9 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	}
 
 	// 事务提交成功后失效缓存
-	s.invalidateRedeemCaches(ctx, userID, redeemCode)
+	s.invalidateRedeemCaches(ctx, userID, claimed)
 
-	return redeemCode, nil
+	return claimed, nil
 }
 
 // invalidateRedeemCaches 失效兑换相关的缓存
@@ -894,15 +899,14 @@ func (s *RedeemService) EnrichGroupBalanceExpiry(ctx context.Context, codes []Re
 	s.attachGroupBalanceExpiry(ctx, codes)
 }
 
-// attachGroupBalanceExpiry 仅补充单次码。共享码没有统一到期时间，用户历史按领取人关联批次。
-// 到期时间以持久化记录为准，不从码期限或当前时间重新推算。
+// 仅旧的单次限时码需要额外查询。共享码历史已按领取人关联发放记录。
 func (s *RedeemService) attachGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
 	if s.groupBalanceRepo == nil || len(codes) == 0 {
 		return
 	}
 	ids := make([]int64, 0, len(codes))
 	for i := range codes {
-		if codes[i].Type == RedeemTypeGroupBalance && !codes[i].IsShared() {
+		if codes[i].Type == RedeemTypeGroupBalance && codes[i].ValidityDays > 0 && !codes[i].IsShared() {
 			ids = append(ids, codes[i].ID)
 		}
 	}

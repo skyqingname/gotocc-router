@@ -44,7 +44,7 @@ type GenerateRedeemCodesRequest struct {
 	Value              float64  `json:"value"`
 	GroupID            *int64   `json:"group_id"` // 订阅类型必填；group_balance 为目标分组
 	// ValidityDays 订阅类型使用，正数增加/负数退款扣减；
-	// group_balance 为余额有效天数，省略或 null 表示永久，显式 0 无效。
+	// 旧客户端的 group_balance 天数在发码时折算为统一截止时间。
 	ValidityDays  *int       `json:"validity_days"`
 	ExpiresAt     *time.Time `json:"expires_at"`
 	ExpiresInDays *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`

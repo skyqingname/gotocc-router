@@ -65,6 +65,7 @@ export async function getById(id: number): Promise<RedeemCode> {
  * @param validityDays - Validity days (for subscription type)
  * @param expiresInDays - Days before the code itself expires
  * @param maxUses - Redemptions per code: 1 single-use, 0 unlimited, otherwise each user once
+ * @param expiresAt - Shared redemption and spending deadline for a group balance
  * @returns Array of generated redeem codes
  */
 export async function generate(
@@ -75,7 +76,8 @@ export async function generate(
   validityDays: number | undefined,
   expiresInDays: number | null | undefined,
   order: { generate_order: boolean; order_currency: string; order_plan_id: number | null; affiliate_principal?: number; affiliate_currency?: string } | undefined,
-  maxUses: number
+  maxUses: number,
+  expiresAt?: string
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
@@ -92,14 +94,10 @@ export async function generate(
       payload.validity_days = validityDays
     }
   }
-  // 分组余额：group_id 为消费分组；省略 validity_days 表示永久余额。
   if (type === 'group_balance') {
     payload.group_id = groupId
-    if (validityDays && validityDays > 0) {
-      payload.validity_days = validityDays
-    }
-  }
-  if (expiresInDays && expiresInDays > 0) {
+    payload.expires_at = expiresAt
+  } else if (expiresInDays && expiresInDays > 0) {
     payload.expires_in_days = expiresInDays
   }
 

@@ -43,8 +43,7 @@ func validateGroupBalanceValue(value float64) error {
 	return nil
 }
 
-// resolveGroupBalanceValidityDays 把请求中的 validity_days 解析为余额有效天数。
-// 省略或 null 表示永久（0）；显式值必须是 1..36500 的整数天。
+// resolveGroupBalanceValidityDays 校验旧客户端的发码天数。省略时使用 ExpiresAt。
 func resolveGroupBalanceValidityDays(input *GenerateRedeemCodesInput) (int, error) {
 	if input == nil || !input.ValidityDaysSet {
 		return 0, nil
@@ -56,7 +55,7 @@ func resolveGroupBalanceValidityDays(input *GenerateRedeemCodesInput) (int, erro
 	return days, nil
 }
 
-// validateGroupBalanceCodeInput 校验整批分组余额码的生成条件并返回余额有效天数。
+// validateGroupBalanceCodeInput 校验整批分组余额码的生成条件并返回旧客户端指定的发码天数。
 func (s *adminServiceImpl) validateGroupBalanceCodeInput(ctx context.Context, input *GenerateRedeemCodesInput) (int, error) {
 	if input == nil {
 		return 0, ErrGroupBalanceValueInvalid

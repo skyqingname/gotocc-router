@@ -6,6 +6,12 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+GoToCC `0.2.33+custom.003` (2026-12-31) builds on owned main
+`c09ccd35c50563c392dc3de52e6df46e658cb34f` and retains `LuckyKuang/sub2api-plus v0.2.33+custom.001`
+at `1132185c8e42f7745871f738ff15c591dfb98caf`. Group balance codes share a single
+deadline for redemption and spending. Legacy codes retain their existing rules
+until an administrator edits the deadline. No migration was added.
+
 GoToCC `0.2.33+custom.002` (2026-12-31) builds on owned main
 `7e75fec2f1d34c579001335ff0fdd1928da6f90b` and retains `LuckyKuang/sub2api-plus v0.2.33+custom.001`
 at `1132185c8e42f7745871f738ff15c591dfb98caf`. Migration 370 supports group balance

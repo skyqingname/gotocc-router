@@ -144,14 +144,9 @@
                 <span v-if="row.group" class="ml-1 text-xs surface-muted"
                   >({{ row.group.name }})</span
                 >
-                <span class="ml-1 block text-xs surface-muted">
-                  <template v-if="row.balance_expires_at">
-                    {{ t('admin.redeem.balanceExpiresAt') }}: {{ formatDateTime(row.balance_expires_at) }}
-                  </template>
-                  <template v-else-if="row.validity_days > 0">
-                    {{ t('admin.redeem.groupBalanceValidAfterRedeem', { days: row.validity_days }) }}
-                  </template>
-                  <template v-else>{{ t('admin.redeem.neverExpires') }}</template>
+                <span v-if="row.validity_days > 0" class="ml-1 block text-xs surface-muted">
+                  {{ t('admin.redeem.legacyGroupTerm', { days: row.validity_days }) }}
+                  <template v-if="row.balance_expires_at"> · {{ formatDateTime(row.balance_expires_at) }}</template>
                 </span>
               </template>
               <template v-else-if="row.type === 'subscription'">
@@ -220,6 +215,15 @@
           <template #cell-actions="{ row }">
             <div class="table-actions">
               <button
+                v-if="row.type === 'group_balance'"
+                type="button"
+                class="table-action"
+                @click="openDeadlineEditor(row)"
+              >
+                <Icon name="edit" size="sm" />
+                {{ t('admin.redeem.editDeadline') }}
+              </button>
+              <button
                 v-if="row.status === 'unused' && !row.used_count"
                 @click="handleDelete(row)"
                 class="table-action table-action-danger"
@@ -234,7 +238,7 @@
                 </svg>
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <span v-else class="surface-muted">-</span>
+              <span v-else-if="row.type !== 'group_balance'" class="surface-muted">-</span>
             </div>
           </template>
         </DataTable>
@@ -350,52 +354,37 @@
             <Select v-model="generateForm.affiliate_currency" :options="[{ value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }]" :searchable="false" />
           </div>
         </div>
-        <!-- 指定分组的余额码：选择消费分组并设置到账余额期限 -->
-        <template v-if="generateForm.type === 'balance' && generateForm.balance_purpose === 'group'">
-          <div>
-            <label class="input-label">{{ t('admin.redeem.groupBalanceGroup') }}</label>
-            <Select
-              v-model="generateForm.group_id"
-              :options="balanceGroupOptions"
-              :placeholder="t('admin.redeem.groupBalanceGroupPlaceholder')"
-            >
-              <template #selected="{ option }">
-                <GroupBadge
-                  v-if="option"
-                  :name="(option as unknown as GroupOption).label"
-                  :platform="(option as unknown as GroupOption).platform"
-                  :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                  :rate-multiplier="(option as unknown as GroupOption).rate"
-                />
-                <span v-else class="surface-muted">{{
-                  t('admin.redeem.groupBalanceGroupPlaceholder')
-                }}</span>
-              </template>
-              <template #option="{ option, selected }">
-                <GroupOptionItem
-                  :name="(option as unknown as GroupOption).label"
-                  :platform="(option as unknown as GroupOption).platform"
-                  :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                  :rate-multiplier="(option as unknown as GroupOption).rate"
-                  :description="(option as unknown as GroupOption).description"
-                  :selected="selected"
-                />
-              </template>
-            </Select>
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.redeem.groupBalanceValidity') }}</label>
-            <input
-              v-model="generateForm.group_balance_validity_days"
-              type="number"
-              min="1"
-              max="36500"
-              class="input"
-              :placeholder="t('admin.redeem.groupBalancePermanentPlaceholder')"
-            />
-            <p class="mt-1 text-xs surface-muted">{{ t('admin.redeem.groupBalanceValidityHint') }}</p>
-          </div>
-        </template>
+        <div v-if="isGroupBalance">
+          <label class="input-label">{{ t('admin.redeem.groupBalanceGroup') }}</label>
+          <Select
+            v-model="generateForm.group_id"
+            :options="balanceGroupOptions"
+            :placeholder="t('admin.redeem.groupBalanceGroupPlaceholder')"
+          >
+            <template #selected="{ option }">
+              <GroupBadge
+                v-if="option"
+                :name="(option as unknown as GroupOption).label"
+                :platform="(option as unknown as GroupOption).platform"
+                :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                :rate-multiplier="(option as unknown as GroupOption).rate"
+              />
+              <span v-else class="surface-muted">{{
+                t('admin.redeem.groupBalanceGroupPlaceholder')
+              }}</span>
+            </template>
+            <template #option="{ option, selected }">
+              <GroupOptionItem
+                :name="(option as unknown as GroupOption).label"
+                :platform="(option as unknown as GroupOption).platform"
+                :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                :rate-multiplier="(option as unknown as GroupOption).rate"
+                :description="(option as unknown as GroupOption).description"
+                :selected="selected"
+              />
+            </template>
+          </Select>
+        </div>
         <div v-if="generateForm.generate_order && generateForm.type === 'subscription'">
           <label class="input-label">{{ t('featureExtensions.orderPlan') }}</label>
           <Select v-model="generateForm.order_plan_id" :options="orderPlanOptions" :searchable="false" :placeholder="t('featureExtensions.selectPlan')" />
@@ -470,7 +459,18 @@
             />
           </div>
         </template>
-        <div>
+        <div v-if="isGroupBalance">
+          <label for="group-deadline" class="input-label">{{ t('admin.redeem.groupDeadline') }}</label>
+          <DateTimePicker
+            id="group-deadline"
+            v-model="generateForm.group_deadline_local"
+            :aria-label="t('admin.redeem.groupDeadline')"
+            :placeholder="t('admin.redeem.neverExpires')"
+            :step="1"
+          />
+          <p class="input-hint">{{ t('admin.redeem.groupDeadlineHint', { timezone: browserTimeZone }) }}</p>
+        </div>
+        <div v-else>
           <label class="input-label">{{ t('admin.redeem.codeExpiry') }}</label>
           <div class="flex flex-wrap gap-2">
             <button
@@ -545,16 +545,22 @@
     <!-- Batch Update Dialog -->
     <BaseDialog
       :show="showBatchUpdateDialog"
-      :title="t('admin.redeem.batchUpdateTitle')"
+      :title="editingDeadline ? t('admin.redeem.editDeadline') : t('admin.redeem.batchUpdateTitle')"
       close-on-click-outside
       @close="closeBatchUpdateDialog"
     >
-      <p class="mb-4 text-sm surface-muted">
+      <p v-if="editingDeadline" class="mb-4 break-all text-sm surface-muted">
+        <code>{{ editingDeadline.code }}</code>
+        <span v-if="editingDeadline.validity_days" class="block">
+          {{ t('admin.redeem.legacyGroupTerm', { days: editingDeadline.validity_days }) }}
+        </span>
+      </p>
+      <p v-else class="mb-4 text-sm surface-muted">
         {{ t('admin.redeem.selectedCount', { count: selectedCount }) }}
       </p>
 
       <form id="batch-update-redeem-codes-form" data-test="batch-update-form" class="space-y-4" @submit.prevent="handleBatchUpdate">
-        <div class="space-y-2">
+        <div v-if="!editingDeadline" class="space-y-2">
           <label class="flex items-center gap-2 text-sm font-medium surface-muted">
             <input
               data-test="batch-field-status"
@@ -573,7 +579,8 @@
         </div>
 
         <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium surface-muted">
+          <p v-if="editingDeadline" class="input-label">{{ t('admin.redeem.groupDeadline') }}</p>
+          <label v-else class="flex items-center gap-2 text-sm font-medium surface-muted">
             <input
               v-model="batchUpdateForm.update_expires_at"
               type="checkbox"
@@ -582,20 +589,20 @@
             {{ t('admin.redeem.batchFields.expiresAt') }}
           </label>
           <template v-if="batchUpdateForm.update_expires_at">
-            <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
+            <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" :searchable="false" />
             <DateTimePicker :aria-label="t('admin.redeem.batchFields.expiresAt')"
               v-if="batchUpdateForm.expires_mode === 'custom'"
               v-model="batchUpdateForm.expires_at_local"
-              type="datetime-local"
-              class="input"
+              :step="1"
             />
             <p v-if="batchUpdateForm.expires_mode === 'custom'" class="input-hint">
               {{ t('admin.redeem.localTimeZoneHint', { timezone: browserTimeZone }) }}
             </p>
+            <p v-if="editingDeadline || hasSelectedGroupCode" class="input-hint">{{ t('admin.redeem.groupDeadlineEditHint') }}</p>
           </template>
         </div>
 
-        <div class="space-y-2">
+        <div v-if="!editingDeadline" class="space-y-2">
           <label class="flex items-center gap-2 text-sm font-medium surface-muted">
             <input
               data-test="batch-field-notes"
@@ -615,7 +622,7 @@
           ></textarea>
         </div>
 
-        <div class="space-y-2">
+        <div v-if="!editingDeadline" class="space-y-2">
           <label class="flex items-center gap-2 text-sm font-medium surface-muted">
             <input
               v-model="batchUpdateForm.update_group_id"
@@ -645,7 +652,7 @@
             :disabled="batchUpdating"
             class="btn btn-primary"
           >
-            {{ batchUpdating ? t('common.submitting') : t('admin.redeem.batchUpdate') }}
+            {{ batchUpdating ? t('common.submitting') : editingDeadline ? t('common.save') : t('admin.redeem.batchUpdate') }}
           </button>
         </div>
       </template>
@@ -952,7 +959,7 @@ const batchStatusOptions = computed(() => [
 
 const batchExpiryModeOptions = computed(() => [
   { value: 'clear', label: t('admin.redeem.neverExpires') },
-  { value: 'custom', label: t('admin.redeem.customExpiry') }
+  { value: 'custom', label: t('admin.redeem.specificTime') }
 ])
 
 const codes = ref<RedeemCode[]>([])
@@ -980,6 +987,7 @@ let abortController: AbortController | null = null
 const showDeleteDialog = ref(false)
 const showDeleteUnusedDialog = ref(false)
 const showBatchUpdateDialog = ref(false)
+const editingDeadline = ref<RedeemCode | null>(null)
 const deletingCode = ref<RedeemCode | null>(null)
 const copiedCode = ref<string | null>(null)
 
@@ -995,6 +1003,10 @@ const {
   rows: codes,
   getId: (code) => code.id
 })
+
+const hasSelectedGroupCode = computed(() => codes.value.some(code =>
+  code.type === 'group_balance' && selectedCodeIds.value.has(code.id)
+))
 
 const batchUpdateForm = reactive({
   update_status: false,
@@ -1037,13 +1049,13 @@ const generateForm = reactive({
   count: 1,
   group_id: null as number | null,
   validity_days: 30,
-  // 分组余额的到账期限（天）；留空表示永久余额。
-  group_balance_validity_days: '' as number | string,
+  group_deadline_local: '',
   expiry_option: 'never' as RedeemCodeExpiryOption,
   custom_expiry_days: 7,
   max_uses: 1
 })
 
+const isGroupBalance = computed(() => generateForm.type === 'balance' && generateForm.balance_purpose === 'group')
 const canSetMaxUses = computed(() => generateForm.type !== 'invitation' && !generateForm.generate_order)
 
 // 监听类型变化，邀请码类型时自动设置 value 为 0
@@ -1055,7 +1067,7 @@ watch(
     if (newType !== 'balance') {
       generateForm.balance_purpose = 'general'
       generateForm.group_id = null
-      generateForm.group_balance_validity_days = ''
+      generateForm.group_deadline_local = ''
     }
     generateForm.order_plan_id = null
     if (newType === 'invitation') {
@@ -1075,7 +1087,7 @@ watch(
       generateForm.order_currency = 'CNY'
     } else {
       generateForm.group_id = null
-      generateForm.group_balance_validity_days = ''
+      generateForm.group_deadline_local = ''
     }
   }
 )
@@ -1189,7 +1201,7 @@ const toDatetimeLocalInputValue = (date: Date) => {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
     date.getHours()
-  )}:${pad(date.getMinutes())}`
+  )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 const resetBatchUpdateForm = () => {
@@ -1211,12 +1223,36 @@ const openBatchUpdateDialog = () => {
     appStore.showInfo(t('admin.redeem.selectCodesFirst'))
     return
   }
+  editingDeadline.value = null
   resetBatchUpdateForm()
+  const row = selectedCount.value === 1 ? codes.value.find(code => selectedCodeIds.value.has(code.id)) : null
+  if (hasSelectedGroupCode.value || row?.expires_at) {
+    batchUpdateForm.expires_mode = 'custom'
+    batchUpdateForm.expires_at_local = row?.expires_at ? toDatetimeLocalInputValue(new Date(row.expires_at)) : ''
+  }
+  showBatchUpdateDialog.value = true
+}
+
+const openDeadlineEditor = (row: RedeemCode) => {
+  editingDeadline.value = row
+  resetBatchUpdateForm()
+  batchUpdateForm.update_expires_at = true
+  batchUpdateForm.expires_mode = 'custom'
+  batchUpdateForm.expires_at_local = row.expires_at ? toDatetimeLocalInputValue(new Date(row.expires_at)) : ''
   showBatchUpdateDialog.value = true
 }
 
 const closeBatchUpdateDialog = () => {
   showBatchUpdateDialog.value = false
+}
+
+const readDeadline = (value: string) => {
+  const seconds = parseDateTimeLocalInput(value)
+  if (seconds === null || seconds * 1000 <= Date.now()) {
+    appStore.showError(t('admin.redeem.futureDeadlineRequired'))
+    return null
+  }
+  return new Date(seconds * 1000).toISOString()
 }
 
 const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
@@ -1229,12 +1265,9 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
     if (batchUpdateForm.expires_mode === 'clear') {
       fields.expires_at = null
     } else {
-      const expiresAt = parseDateTimeLocalInput(batchUpdateForm.expires_at_local)
-      if (expiresAt === null) {
-        appStore.showError(t('admin.redeem.expiryDateRequired'))
-        return null
-      }
-      fields.expires_at = new Date(expiresAt * 1000).toISOString()
+      const deadline = readDeadline(batchUpdateForm.expires_at_local)
+      if (!deadline) return null
+      fields.expires_at = deadline
     }
   }
   if (batchUpdateForm.update_notes) {
@@ -1256,19 +1289,8 @@ const handleGenerateCodes = async () => {
     return
   }
 
-  // 指定分组的余额码必须选择分组；期限留空表示永久。
-  const isGroupBalance = generateForm.type === 'balance' && generateForm.balance_purpose === 'group'
-  if (isGroupBalance && !generateForm.group_id) {
+  if (isGroupBalance.value && !generateForm.group_id) {
     appStore.showError(t('admin.redeem.groupBalanceGroupRequired'))
-    return
-  }
-  const groupBalanceValidityDays = isGroupBalance ? Number(generateForm.group_balance_validity_days) : undefined
-  if (
-    isGroupBalance &&
-    generateForm.group_balance_validity_days !== '' &&
-    (!Number.isInteger(groupBalanceValidityDays) || (groupBalanceValidityDays ?? 0) < 1 || (groupBalanceValidityDays ?? 0) > 36500)
-  ) {
-    appStore.showError(t('admin.redeem.groupBalanceValidityInvalid'))
     return
   }
 
@@ -1278,23 +1300,20 @@ const handleGenerateCodes = async () => {
     appStore.showError(t('admin.redeem.affiliatePrincipalInvalid'))
     return
   }
-  const expiresInDays = getRedeemCodeExpiresInDays()
+  const expiresInDays = isGroupBalance.value ? undefined : getRedeemCodeExpiresInDays()
   if (expiresInDays === null) {
     appStore.showError(t('admin.redeem.expiryDaysRequired'))
     return
   }
+  const deadline = isGroupBalance.value && generateForm.group_deadline_local
+    ? readDeadline(generateForm.group_deadline_local)
+    : undefined
+  if (deadline === null) return
 
-  const requestType: RedeemCodeType = isGroupBalance ? 'group_balance' : generateForm.type
-  const requestGroupID = isGroupBalance
-    ? generateForm.group_id
-    : generateForm.type === 'subscription' && !generateForm.generate_order
-      ? generateForm.group_id
-      : undefined
-  const requestValidityDays = isGroupBalance
-    ? groupBalanceValidityDays
-    : generateForm.type === 'subscription' && !generateForm.generate_order
-      ? generateForm.validity_days
-      : undefined
+  const requestType: RedeemCodeType = isGroupBalance.value ? 'group_balance' : generateForm.type
+  const isSubscription = generateForm.type === 'subscription' && !generateForm.generate_order
+  const requestGroupID = isGroupBalance.value || isSubscription ? generateForm.group_id : undefined
+  const requestValidityDays = isSubscription ? generateForm.validity_days : undefined
 
   generating.value = true
   try {
@@ -1306,13 +1325,14 @@ const handleGenerateCodes = async () => {
       requestValidityDays,
       expiresInDays,
       {
-        generate_order: isGroupBalance ? false : generateForm.generate_order,
+        generate_order: isGroupBalance.value ? false : generateForm.generate_order,
         affiliate_principal: principal ? Number(principal) : undefined,
         affiliate_currency: principal ? generateForm.affiliate_currency : undefined,
         order_currency: generateForm.order_currency,
         order_plan_id: generateForm.order_plan_id == null ? null : Number(generateForm.order_plan_id)
       },
-      canSetMaxUses.value ? generateForm.max_uses : 1
+      canSetMaxUses.value ? generateForm.max_uses : 1,
+      deadline
     )
     showGenerateDialog.value = false
     generatedCodes.value = result
@@ -1325,7 +1345,7 @@ const handleGenerateCodes = async () => {
     generateForm.affiliate_currency = 'CNY'
     generateForm.group_id = null
     generateForm.validity_days = 30
-    generateForm.group_balance_validity_days = ''
+    generateForm.group_deadline_local = ''
     generateForm.expiry_option = 'never'
     generateForm.custom_expiry_days = 7
     generateForm.max_uses = 1
@@ -1433,7 +1453,7 @@ const loadUsages = async () => {
 }
 
 const handleBatchUpdate = async () => {
-  const ids = Array.from(selectedCodeIds.value)
+  const ids = editingDeadline.value ? [editingDeadline.value.id] : Array.from(selectedCodeIds.value)
   if (ids.length === 0) {
     appStore.showInfo(t('admin.redeem.selectCodesFirst'))
     return
@@ -1459,10 +1479,12 @@ const handleBatchUpdate = async () => {
     const result = await adminAPI.redeem.batchUpdate(ids, fields)
     appStore.showSuccess(t('admin.redeem.batchUpdateSuccess', { count: result.updated }))
     showBatchUpdateDialog.value = false
-    clearSelectedCodes()
+    if (!editingDeadline.value) clearSelectedCodes()
     loadCodes()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.redeem.failedToBatchUpdate'))
+    appStore.showError(error.reason === 'REDEEM_CODE_USED'
+      ? t('admin.redeem.usedBatchRestriction')
+      : error.message || t('admin.redeem.failedToBatchUpdate'))
     console.error('Error batch updating codes:', error)
   } finally {
     batchUpdating.value = false

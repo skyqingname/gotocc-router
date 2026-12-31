@@ -35,8 +35,7 @@ type RedeemCode struct {
 	// single-use code, 0 is unlimited, other values make a shared code.
 	MaxUses   *int
 	UsedCount int
-	// BalanceExpiresAt 是 group_balance 发放批次的余额到期时间；永久批次为 nil。
-	// 与码自身的 ExpiresAt（码截止时间）语义独立。
+	// 分组余额与来源码共用截止时间。未调整的旧限时码按发放记录展示。
 	BalanceExpiresAt *time.Time
 
 	User  *User
