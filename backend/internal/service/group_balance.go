@@ -93,7 +93,7 @@ type GroupBalanceSettlement struct {
 // 发放、预留、增额与结算都必须在调用方的事务内执行；实现依赖 context 中的
 // Ent 事务或显式传入的 SQL 事务，以保证与兑换码核销、扣费去重和用量落库原子提交。
 type GroupBalanceRepository interface {
-	// IssueGrant 发放一笔分组余额。同一来源兑换码最多成功一次。
+	// IssueGrant 发放一笔分组余额。同一用户对同一来源兑换码最多成功一次。
 	IssueGrant(ctx context.Context, grant *GroupBalanceGrant) (*GroupBalanceGrant, error)
 	// Available 返回用户在某分组当前可用（未过期、未占用）的分组余额。
 	Available(ctx context.Context, userID, groupID int64) (float64, error)
@@ -105,7 +105,7 @@ type GroupBalanceRepository interface {
 	Release(ctx context.Context, requestID string, apiKeyID int64) error
 	Renew(ctx context.Context, requestID string, apiKeyID int64, maxIdle time.Duration) error
 	ReleaseExpired(ctx context.Context, maxIdle time.Duration) error
-	// ExpiriesByRedeemCodeIDs 返回已核销分组码发放批次的到期时间（永久批次为 nil）。
+	// ExpiriesByRedeemCodeIDs 返回单次分组码发放批次的到期时间（永久批次为 nil）。
 	ExpiriesByRedeemCodeIDs(ctx context.Context, codeIDs []int64) (map[int64]*time.Time, error)
 }
 

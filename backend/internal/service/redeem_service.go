@@ -460,12 +460,6 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		}
 	}
 
-	// 获取分布式锁，防止同一兑换码并发使用
-	if !s.acquireRedeemLock(ctx, code) {
-		return nil, ErrRedeemCodeLocked
-	}
-	defer s.releaseRedeemLock(ctx, code)
-
 	// 查找兑换码
 	redeemCode, err := s.redeemRepo.GetByCode(ctx, code)
 	if err != nil {
@@ -476,6 +470,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			return nil, ErrRedeemCodeNotFound
 		}
 		return nil, fmt.Errorf("get redeem code: %w", err)
+	}
+
+	// 分组共享码允许不同用户同时领取。UseShared 在同一事务中锁行计数、按用户去重。
+	if redeemCode.Type != RedeemTypeGroupBalance || !redeemCode.IsShared() {
+		if !s.acquireRedeemLock(ctx, code) {
+			return nil, ErrRedeemCodeLocked
+		}
+		defer s.releaseRedeemLock(ctx, code)
 	}
 
 	// 检查兑换码状态和码本身的过期时间
@@ -892,7 +894,7 @@ func (s *RedeemService) EnrichGroupBalanceExpiry(ctx context.Context, codes []Re
 	s.attachGroupBalanceExpiry(ctx, codes)
 }
 
-// attachGroupBalanceExpiry 为分组余额码补充发放批次的到期时间。
+// attachGroupBalanceExpiry 仅补充单次码。共享码没有统一到期时间，用户历史按领取人关联批次。
 // 到期时间以持久化记录为准，不从码期限或当前时间重新推算。
 func (s *RedeemService) attachGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
 	if s.groupBalanceRepo == nil || len(codes) == 0 {
@@ -900,7 +902,7 @@ func (s *RedeemService) attachGroupBalanceExpiry(ctx context.Context, codes []Re
 	}
 	ids := make([]int64, 0, len(codes))
 	for i := range codes {
-		if codes[i].Type == RedeemTypeGroupBalance {
+		if codes[i].Type == RedeemTypeGroupBalance && !codes[i].IsShared() {
 			ids = append(ids, codes[i].ID)
 		}
 	}

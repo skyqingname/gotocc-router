@@ -111,7 +111,7 @@ func (r *groupBalanceRepository) IssueGrant(ctx context.Context, grant *service.
 			grant.Amount, groupBalanceNullableTime(grant.ExpiresAt))
 		if err != nil {
 			if isGroupBalanceSourceConflict(err) {
-				// 同一兑换码已有发放记录：并发核销或重放，调用方按已核销处理。
+				// 同一用户在该兑换码下已有发放记录：并发核销或重放，调用方按已核销处理。
 				return service.ErrRedeemCodeUsed
 			}
 			return err
@@ -618,9 +618,9 @@ func isGroupBalanceSourceConflict(err error) bool {
 	// 只按唯一索引名判定，避免把其他唯一冲突误报为重复核销。
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
-		return pqErr.Code == "23505" && pqErr.Constraint == "idx_group_balance_grants_source_redeem_code"
+		return pqErr.Code == "23505" && pqErr.Constraint == "idx_group_balance_grants_code_user"
 	}
-	return strings.Contains(err.Error(), "idx_group_balance_grants_source_redeem_code")
+	return strings.Contains(err.Error(), "idx_group_balance_grants_code_user")
 }
 
 func groupBalanceNullableInt64(v *int64) any {

@@ -2039,6 +2039,7 @@ export interface RedeemCodeUsage {
   redeem_code_id: number
   user_id: number
   used_at: string
+  balance_expires_at?: string
   user?: User
 }
 
