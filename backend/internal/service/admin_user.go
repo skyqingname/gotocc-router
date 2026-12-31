@@ -1165,13 +1165,19 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 	// 分组余额码：目标分组须为启用的余额计费分组，金额与期限按新类型规则校验。
 	// 整批共用同一份校验结果，任一失败即不生成任何码。校验先于订单快照，
 	// 以便对不支持订单的类型给出明确错误。
-	groupBalanceValidityDays := 0
 	if input.Type == RedeemTypeGroupBalance {
 		days, err := s.validateGroupBalanceCodeInput(ctx, input)
 		if err != nil {
 			return nil, err
 		}
-		groupBalanceValidityDays = days
+		// 旧客户端仅传天数时，在发码时一次性确定整批的截止时间。
+		if days > 0 {
+			if input.ExpiresAt != nil {
+				return nil, infraerrors.BadRequest("REDEEM_CODE_EXPIRY_CONFLICT", "group_balance accepts only one deadline")
+			}
+			deadline := time.Now().UTC().AddDate(0, 0, days)
+			input.ExpiresAt = &deadline
+		}
 	}
 
 	snapshot := RedeemCode{Type: input.Type, Value: input.Value, GenerateOrder: input.GenerateOrder, AffiliatePrincipal: input.AffiliatePrincipal, AffiliateCurrency: input.AffiliateCurrency, AffiliateConfirmedBy: input.AffiliateConfirmedBy, OrderCurrency: input.OrderCurrency, OrderPlanID: input.OrderPlanID, GroupID: input.GroupID, ValidityDays: input.ValidityDays}
@@ -1231,10 +1237,10 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 				code.ValidityDays = 30 // 默认30天
 			}
 		}
-		// 分组余额码：group_id 为消费分组，validity_days 为余额有效天数（0 表示永久）。
+		// 分组码和余额共用 ExpiresAt。仅未调整的历史码保留按领取时间起算的天数。
 		if input.Type == RedeemTypeGroupBalance {
 			code.GroupID = input.GroupID
-			code.ValidityDays = groupBalanceValidityDays
+			code.BalanceExpiresAt = code.ExpiresAt
 		}
 		if err := s.redeemCodeRepo.Create(txCtx, &code); err != nil {
 			return nil, err
@@ -1268,6 +1274,17 @@ func (s *adminServiceImpl) ExpireRedeemCode(ctx context.Context, id int64) (*Red
 	}
 	if code.Type == RedeemTypeWelfareBalance {
 		return nil, ErrWelfareCodeIssued
+	}
+	if code.Type == RedeemTypeGroupBalance {
+		// 立即到期也走同一条更新路径，保留已兑满状态和领取记录。
+		now := time.Now().UTC()
+		_, err := s.redeemCodeRepo.BatchUpdate(ctx, []int64{id}, RedeemCodeBatchUpdateFields{
+			ExpiresAt: NullableTimeUpdate{Set: true, Value: &now},
+		})
+		if err != nil {
+			return nil, err
+		}
+		return s.redeemCodeRepo.GetByID(ctx, id)
 	}
 	code.Status = StatusExpired
 	if err := s.redeemCodeRepo.Update(ctx, code); err != nil {

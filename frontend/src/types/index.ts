@@ -2024,9 +2024,9 @@ export interface RedeemCode {
   updated_at?: string
   notes?: string
   group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
-  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  // 订阅有效天数。历史分组码改期前保留原天数。
   validity_days?: number
-  // group_balance 发放批次的余额到期时间；永久批次为空。与 expires_at（码截止时间）语义独立。
+  // 分组余额实际到期时间，永久余额为空。
   balance_expires_at?: string | null
   max_uses?: number // 管理员接口：1 单次，0 不限，其他为多人共享码
   used_count?: number
@@ -2053,7 +2053,7 @@ export interface GenerateRedeemCodesRequest {
   type: RedeemCodeType
   value: number
   group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
-  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  // 仅订阅使用有效天数。分组码使用 expires_at。
   validity_days?: number
   expires_at?: string | null
   expires_in_days?: number
